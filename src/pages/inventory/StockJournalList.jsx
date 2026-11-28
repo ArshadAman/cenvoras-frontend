@@ -1,5 +1,6 @@
 import React, { useState } from "react"; // Fixed import path
 import { useQuery } from "@tanstack/react-query";
+import { TableRowSkeleton } from "../../components/common/TableSkeleton";
 import { getStockJournals } from "../../api/stock_journal";
 import { PlusIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 import StockJournalForm from "../../components/inventory/StockJournalForm";
@@ -146,7 +147,7 @@ export default function StockJournalList() {
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
                 {isLoading ? (
-                    <tr><td colSpan="5" className="px-6 py-12 text-center text-[var(--text-muted)] text-sm">Loading stock journals...</td></tr>
+                    <TableRowSkeleton rows={5} columns={5} messages={["Loading stock journals…", "Syncing warehouse adjustments…"]} />
                 ) : journals.length === 0 ? (
                     <tr><td colSpan="5" className="px-6 py-12 text-center text-[var(--text-muted)] text-sm">No journals found matching filters.</td></tr>
                 ) : (

@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import Loader from '../components/Loader';
 import { CardGridSkeleton, FormSkeleton } from '../components/common/Skeletons';
+import ErrorState from '../components/common/ErrorState';
 import { 
   UserIcon, 
   EnvelopeIcon, 
@@ -1021,20 +1022,15 @@ const Profile = ({ onLogout }) => {
 
   if (error) {
     return (
-      <>
-        <div className="page-bg">
-          <div className="container mx-auto px-4 py-8">
-            <div className="max-w-2xl mx-auto">
-              <div className="glass-card p-8 text-center">
-                <h2 className="text-2xl font-bold text-red-400 mb-4">Error Loading Profile</h2>
-                <p className="text-[var(--text-secondary)] text-sm">
-                  {error.response?.data?.detail || 'Failed to load profile data'}
-                </p>
-              </div>
-            </div>
-          </div>
+      <div className="page-bg">
+        <div className="container mx-auto px-4 py-8 max-w-2xl">
+          <ErrorState
+            title="Error Loading Profile"
+            description={error.response?.data?.detail || 'Failed to load profile data'}
+            onRetry={() => window.location.reload()}
+          />
         </div>
-      </>
+      </div>
     );
   }
 

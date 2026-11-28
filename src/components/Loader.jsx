@@ -44,7 +44,7 @@ export default function Loader({ messages = DEFAULT_MESSAGES }) {
             className="flex flex-col items-center gap-3 w-full max-w-xs px-6 py-6 rounded-2xl bg-[var(--bg-elevated)] border border-[var(--border-default)] shadow-2xl"
           >
             <CenvyMascot
-              state="thinking"
+              state={shouldShowProgress ? 'waiting' : 'thinking'}
               size="md"
               message={messages[msgIndex]}
             />

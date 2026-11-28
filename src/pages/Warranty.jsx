@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import TableSkeleton from '../components/common/TableSkeleton';
 import api from '../api/api';
 import { ShieldCheckIcon, ExclamationTriangleIcon, ClockIcon, XCircleIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 
@@ -87,7 +88,7 @@ export default function Warranty() {
         {/* Warranty Table (Responsive) */}
         <div className="bento-card !p-0 overflow-hidden bg-transparent border-none shadow-none">
           {isLoading ? (
-            <div className="bento-card p-12 text-center text-[var(--text-muted)]">Loading warranty data...</div>
+            <TableSkeleton rows={5} columns={5} messages={["Loading warranty claims…", "Checking serial numbers…"]} />
           ) : filteredItems.length === 0 ? (
             <div className="bento-card p-12 text-center text-[var(--text-muted)]">
               <ShieldCheckIcon className="w-12 h-12 mx-auto mb-3 opacity-30" />

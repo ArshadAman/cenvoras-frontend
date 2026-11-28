@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import { FormSkeleton } from "../common/Skeletons";
+import ErrorState from "../common/ErrorState";
 import { useQuery } from "@tanstack/react-query";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import { getCreditNote } from "../../api/gst";
@@ -113,7 +114,7 @@ export default function CreditNoteDetailsModal({ isOpen, onClose, creditNoteId }
           {isLoading ? (
             <FormSkeleton fields={4} />
           ) : isError || !note ? (
-            <div className="py-12 text-center text-[var(--status-danger)] text-sm">Failed to load credit note.</div>
+            <ErrorState title="Failed to load credit note" description="Could not retrieve credit note details. Please close and try again." />
           ) : (
             <>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import TableSkeleton from "../components/common/TableSkeleton";
 import { getUnpaidPurchaseBills, createVendorPayment, getRule37Itc, applyRule37Itc } from "../api/purchase";
 import { getAccounts } from "../api/ledger";
 import { showErrorToast, showSuccessToast } from "../utils/toastUtils";
@@ -188,7 +189,7 @@ export default function VendorPayments() {
       <section className="space-y-3">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">Unpaid Bills</h2>
         {loading ? (
-          <p className="text-[var(--text-muted)] text-sm">Loading…</p>
+          <TableSkeleton rows={5} columns={5} messages={["Loading unpaid vendor bills…", "Checking payment allocations…"]} />
         ) : (
           <div className="overflow-x-auto border border-[var(--border-subtle)] rounded-2xl bg-[var(--bg-surface)] shadow-sm">
             <table className="w-full table-fixed divide-y divide-[var(--border-subtle)] text-sm">

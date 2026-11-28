@@ -1,4 +1,5 @@
 import { taxLocked, documentTitle, salesFormDocName } from '../../utils/gstStatus';
+import { triggerMilestone } from '../motion/milestoneBus';
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import { Formik, Form, Field, FieldArray, ErrorMessage } from "formik";
 import * as Yup from "yup";
@@ -1583,6 +1584,9 @@ export default function SalesForm({
         toast.success(`${isSalesOrder ? 'Sales Order' : isDeliveryChallan ? 'Delivery Challan' : isQuotation ? 'Quotation' : 'Invoice'} saved as draft`);
       } else {
         toast.success(`${isSalesOrder ? 'Sales Order' : isDeliveryChallan ? 'Delivery Challan' : isQuotation ? 'Quotation' : 'Sales bill'} created successfully!`);
+        if (!isSalesOrder && !isDeliveryChallan && !isQuotation) {
+          triggerMilestone('first_invoice_created', 'First Sales Bill Issued!', 'Your GST-compliant invoice is recorded and ready.');
+        }
       }
       if (typeof onSaved === 'function') {
         const savedStatus = submitActionRef.current === 'draft' ? 'draft' : (data?.status || finalSubmitStatus);

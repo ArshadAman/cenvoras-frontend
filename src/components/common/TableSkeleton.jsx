@@ -1,15 +1,19 @@
 import React from 'react';
+import LoadingCompanion from './LoadingCompanion';
 
 /**
  * Universal Table Skeleton Component
- * Strictly adheres to Cenvora's semantic color tokens with GPU-composited directional shimmer.
+ * Strictly adheres to Cenvora's semantic color tokens with GPU-composited directional shimmer
+ * and an active Lottie companion bar.
  */
-export default function TableSkeleton({ rows = 6, columns = 5 }) {
+export default function TableSkeleton({ rows = 6, columns = 5, companion = true, messages }) {
   return (
-    <div
-      className="w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 cenvora-shimmer"
-      aria-hidden="true"
-    >
+    <div className="space-y-3 w-full">
+      {companion && <LoadingCompanion messages={messages} />}
+      <div
+        className="w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 cenvora-shimmer"
+        aria-hidden="true"
+      >
       <div className="grid gap-2">
         <div className="grid pb-2 border-b border-[var(--border-subtle)]" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
           {Array.from({ length: columns }).map((_, idx) => (
@@ -37,15 +41,24 @@ export default function TableSkeleton({ rows = 6, columns = 5 }) {
         ))}
       </div>
     </div>
+    </div>
   );
 }
 
 /**
- * Valid <tbody> skeleton rows for inline table loading states.
+ * Valid <tbody> skeleton rows for inline table loading states,
+ * with a compact Lottie companion header row.
  */
-export function TableRowSkeleton({ rows = 5, columns = 5 }) {
+export function TableRowSkeleton({ rows = 5, columns = 5, companion = true, messages }) {
   return (
     <>
+      {companion && (
+        <tr>
+          <td colSpan={columns} className="px-4 pt-3 pb-1">
+            <LoadingCompanion messages={messages} />
+          </td>
+        </tr>
+      )}
       {Array.from({ length: rows }).map((_, rowIndex) => (
         <tr
           key={`tr-skel-${rowIndex}`}

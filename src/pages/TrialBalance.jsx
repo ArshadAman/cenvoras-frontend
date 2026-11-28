@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import TableSkeleton from '../components/common/TableSkeleton';
+import ErrorState from '../components/common/ErrorState';
 import { Link } from 'react-router-dom';
 import { getTrialBalance, repairRoundOffEntries } from '../api/ledger';
 import { getCurrencySymbol } from '../utils/currency';
@@ -227,17 +228,11 @@ export default function TrialBalance() {
       </div>
 
       {isError && (
-        <div className="bg-[var(--status-danger)]/10 border border-[var(--status-danger)]/30 rounded-2xl p-6 text-center text-[var(--status-danger)]">
-          <ExclamationTriangleIcon className="w-10 h-10 mx-auto mb-2 text-[var(--status-danger)]" />
-          <h3 className="text-base font-bold text-[var(--text-primary)] mb-1">Failed to load Trial Balance</h3>
-          <p className="text-xs text-[var(--text-secondary)] mb-4">An error occurred while fetching double-entry account balances.</p>
-          <button
-            onClick={() => refetch()}
-            className="btn-danger text-xs px-4 py-2 inline-block"
-          >
-            Retry
-          </button>
-        </div>
+        <ErrorState
+          title="Failed to load Trial Balance"
+          description="An error occurred while fetching double-entry account balances."
+          onRetry={() => refetch()}
+        />
       )}
 
       {/* KPI Cards */}
