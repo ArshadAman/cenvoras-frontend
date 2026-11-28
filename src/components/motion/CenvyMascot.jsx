@@ -3,20 +3,23 @@ import { Lottie } from 'lottie-react';
 import { motion as Motion, useReducedMotion } from 'framer-motion';
 import { SPRING_SNAPPY } from './motionTokens';
 import thinkingAnim from '../../assets/lottie/thinking.json';
+import waitingAnim from '../../assets/lottie/waiting.json';
 import emptyAnim from '../../assets/lottie/empty.json';
 import celebratingAnim from '../../assets/lottie/celebrating.json';
 import idleAnim from '../../assets/lottie/idle.json';
 import alertAnim from '../../assets/lottie/alert.json';
 
 const SIZE_MAP = {
-  sm: 56,
-  md: 84,
-  lg: 112,
+  xs: 32,
+  sm: 48,
+  md: 80,
+  lg: 108,
 };
 
 const ANIMATION_MAP = {
   idle: idleAnim,
   thinking: thinkingAnim,
+  waiting: waitingAnim,
   celebrating: celebratingAnim,
   empty: emptyAnim,
   alert: alertAnim,
@@ -30,6 +33,7 @@ export default function CenvyMascot({
   state = 'idle',
   size = 'md',
   message = null,
+  inline = false,
   className = '',
 }) {
   const prefersReduced = useReducedMotion();
@@ -37,9 +41,13 @@ export default function CenvyMascot({
   const animationData = ANIMATION_MAP[state] || ANIMATION_MAP.idle;
 
   return (
-    <div className={`inline-flex flex-col items-center gap-2 select-none ${className}`}>
+    <div
+      className={`inline-flex ${
+        inline ? 'flex-row items-center gap-2.5' : 'flex-col items-center gap-2'
+      } select-none ${className}`}
+    >
       <div
-        className="relative flex items-center justify-center"
+        className="relative flex items-center justify-center shrink-0"
         style={{ width: px, height: px }}
         aria-hidden="true"
       >
@@ -54,8 +62,8 @@ export default function CenvyMascot({
       {message && (
         <Motion.div
           key={message}
-          initial={prefersReduced ? false : { opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
+          initial={prefersReduced ? false : { opacity: 0, y: inline ? 0 : 4, x: inline ? -4 : 0 }}
+          animate={{ opacity: 1, y: 0, x: 0 }}
           transition={SPRING_SNAPPY}
           className="px-3 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-secondary)] text-center shadow-sm"
         >

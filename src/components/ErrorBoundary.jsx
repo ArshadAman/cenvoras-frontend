@@ -1,4 +1,5 @@
 import React from 'react'
+import CenvyMascot from './motion/CenvyMascot'
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -23,10 +24,8 @@ export default class ErrorBoundary extends React.Component {
       return (
         <div className="min-h-[60vh] flex items-center justify-center p-4 sm:p-8">
           <div className="w-full max-w-lg rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 sm:p-8 shadow-2xl">
-            <div className="w-12 h-12 rounded-2xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger)] flex items-center justify-center mb-4">
-              <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
-              </svg>
+            <div className="mb-4">
+              <CenvyMascot state="alert" size="sm" />
             </div>
             <h2 className="text-lg sm:text-xl font-bold text-[var(--text-primary)] tracking-tight mb-2">
               This view ran into an unexpected issue

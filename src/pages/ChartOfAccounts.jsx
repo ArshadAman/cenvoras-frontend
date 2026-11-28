@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import EmptyState from '../components/common/EmptyState';
+import ErrorState from '../components/common/ErrorState';
 import { getAccounts, deleteAccount, setupDefaultAccounts, bulkDeleteAccounts } from '../api/ledger';
 import Loader from '../components/Loader';
 import AccountForm from '../components/ledger/AccountForm';
@@ -195,12 +196,13 @@ export default function ChartOfAccounts() {
 
   if (isError) {
     return (
-      <>
-        <div className="text-center py-12">
-          <div className="text-red-500 text-lg mb-4">Error loading accounts</div>
-          <div className="text-gray-500">{error?.message || 'Something went wrong'}</div>
-        </div>
-      </>
+      <div className="max-w-2xl mx-auto p-6">
+        <ErrorState
+          title="Error loading accounts"
+          description={error?.message || 'Something went wrong while fetching your chart of accounts.'}
+          onRetry={() => window.location.reload()}
+        />
+      </div>
     );
   }
 

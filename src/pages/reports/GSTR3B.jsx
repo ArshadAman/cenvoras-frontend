@@ -1,6 +1,7 @@
 import { table4Rows } from '../../utils/gstr3bTable4';
 import React, { useState, useMemo } from 'react';
 import CenvyMascot from '../../components/motion/CenvyMascot';
+import ErrorState from '../../components/common/ErrorState';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { getGSTR3BSummary } from '../../api/gst';
@@ -254,10 +255,11 @@ export default function GSTR3B() {
           <CenvyMascot state="thinking" size="md" message="Calculating GSTR-3B summary from invoices and bills…" />
         </div>
       ) : isError ? (
-        <div className="bento-card p-12 text-center text-[var(--status-danger)]">
-          <ExclamationCircleIcon className="w-10 h-10 mx-auto mb-3" />
-          Failed to load GSTR-3B summary.
-        </div>
+        <ErrorState
+          title="Failed to load GSTR-3B summary"
+          description="We could not compute the GSTR-3B summary right now. Please try again."
+          onRetry={() => refetch()}
+        />
       ) : (
         <div className="space-y-6">
           {/* Table 3.1: Details of Outward Supplies */}

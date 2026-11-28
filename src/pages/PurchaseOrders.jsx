@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import ErrorState from '../components/common/ErrorState'
 import { listPurchaseOrders, deletePurchaseOrder, convertPurchaseOrder } from '../api/purchase_orders'
 import PurchaseOrderTable from '../components/purchase/PurchaseOrderTable'
 import PurchaseOrderForm from '../components/purchase/PurchaseOrderForm'
@@ -83,14 +84,13 @@ export default function PurchaseOrders() {
 
   if (error) {
     return (
-      <>
-        <div className="p-6">
-          <div className="rounded-xl bg-[var(--status-danger)]/10 border border-[var(--status-danger)]/30 p-4">
-            <h3 className="text-[var(--status-danger)] font-semibold">Error loading purchase orders</h3>
-            <p className="text-[var(--status-danger)]/80 text-sm mt-1">{error?.message || 'Unknown error'}</p>
-          </div>
-        </div>
-      </>
+      <div className="p-6 max-w-2xl mx-auto">
+        <ErrorState
+          title="Error loading purchase orders"
+          description={error?.message || 'Unable to fetch purchase orders right now.'}
+          onRetry={() => window.location.reload()}
+        />
+      </div>
     )
   }
 

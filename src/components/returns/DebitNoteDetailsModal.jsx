@@ -1,6 +1,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { FormSkeleton } from "../common/Skeletons";
+import ErrorState from "../common/ErrorState";
 import { useQuery } from "@tanstack/react-query";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import { getDebitNote } from "../../api/gst";
@@ -105,7 +106,7 @@ export default function DebitNoteDetailsModal({ isOpen, onClose, debitNoteId }) 
           {isLoading ? (
             <FormSkeleton fields={4} />
           ) : isError || !note ? (
-            <div className="py-12 text-center text-[var(--status-danger)] text-sm">Failed to load debit note.</div>
+            <ErrorState title="Failed to load debit note" description="Could not retrieve debit note details. Please close and try again." />
           ) : (
             <>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
