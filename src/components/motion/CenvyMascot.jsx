@@ -52,7 +52,7 @@ export default function CenvyMascot({
         aria-hidden="true"
       >
         <Lottie
-          animationData={animationData}
+          src={animationData}
           loop={state !== 'celebrating'}
           autoplay={!prefersReduced}
           style={{ width: px, height: px }}
