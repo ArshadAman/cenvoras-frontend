@@ -1,5 +1,6 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
+import { FormSkeleton } from "../common/Skeletons";
 import { getProduct, getProductBatches } from "../../api/inventory";
 import { getCurrencySymbol, formatCurrency } from '../../utils/currency';
 import useEscKey from "../../hooks/useEscStack";
@@ -67,9 +68,7 @@ export default function ProductDetailsModal({ productId, onClose }) {
         {/* Product Details */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 bg-[var(--bg-surface)] text-[var(--text-primary)]">
           {isLoading ? (
-            <div className="flex items-center justify-center py-8">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--accent-primary)]"></div>
-            </div>
+            <div className="p-4"><FormSkeleton fields={4} /></div>
           ) : (
             <div>
               {/* Header */}

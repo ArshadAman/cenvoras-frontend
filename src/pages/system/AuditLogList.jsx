@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { TableRowSkeleton } from "../../components/common/TableSkeleton";
 import { getAuditLogs } from "../../api/audit";
 import { 
     ClockIcon, 
@@ -189,12 +190,7 @@ export default function AuditLogList() {
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
                 {isLoading ? (
-                  <tr><td colSpan="6" className="p-20 text-center">
-                    <div className="flex flex-col items-center gap-3">
-                       <ClockIcon className="w-8 h-8 text-[var(--accent-primary)] animate-spin" />
-                       <div className="text-[var(--text-secondary)] font-medium">Reading logs...</div>
-                    </div>
-                  </td></tr>
+                  <TableRowSkeleton rows={6} columns={6} />
                 ) : logs.length === 0 ? (
                   <tr><td colSpan="6" className="p-20 text-center text-[var(--text-muted)] italic">No activity recorded yet.</td></tr>
                 ) : (

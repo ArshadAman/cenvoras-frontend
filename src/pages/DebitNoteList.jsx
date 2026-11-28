@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { TableRowSkeleton } from "../components/common/TableSkeleton";
+import { ListRowSkeleton } from "../components/common/Skeletons";
 import { getDebitNotes, deleteDebitNote } from "../api/gst";
 import { ArrowUturnRightIcon, TrashIcon, PlusIcon, EyeIcon } from '@heroicons/react/24/outline';
 import { toast } from "react-toastify";
@@ -186,7 +188,7 @@ export default function DebitNoteList() {
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
                 {isLoading ? (
-                  <tr><td colSpan="8" className="px-6 py-12 text-center text-[var(--text-muted)] text-sm">Loading debit notes...</td></tr>
+                  <TableRowSkeleton rows={5} columns={8} />
                 ) : sortedNotes.length === 0 ? (
                   <tr>
                     <td colSpan="8" className="px-6 py-12 text-center text-[var(--text-muted)] text-sm">
@@ -264,7 +266,7 @@ export default function DebitNoteList() {
 
           <div className="lg:hidden p-4 space-y-4">
             {isLoading ? (
-              <div className="text-center py-12 text-[var(--text-muted)] text-sm">Loading debit notes...</div>
+              <ListRowSkeleton rows={4} />
             ) : sortedNotes.length === 0 ? (
               <div className="text-center py-12 text-[var(--text-muted)] text-sm bg-[var(--bg-primary)]/40 rounded-xl border border-[var(--border-subtle)] p-6">
                 <ArrowUturnRightIcon className="w-8 h-8 mx-auto mb-2 opacity-40 text-[var(--text-muted)]" />

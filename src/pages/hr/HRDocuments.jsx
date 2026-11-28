@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { hrApi } from "../../api/hr";
+import { TableRowSkeleton } from "../../components/common/TableSkeleton";
 import {
   FolderIcon, PlusIcon, TrashIcon, DocumentArrowDownIcon,
   XMarkIcon, ArrowPathIcon
@@ -225,7 +226,7 @@ export default function HRDocuments() {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan="5" className="px-6 py-8 text-center text-[var(--text-muted)]">Loading vault...</td></tr>
+                  <TableRowSkeleton rows={5} columns={5} />
                 ) : documents.length === 0 ? (
                   <tr><td colSpan="5" className="px-6 py-10 text-center text-[var(--text-muted)]">No documents uploaded yet.</td></tr>
                 ) : (

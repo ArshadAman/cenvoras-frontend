@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { TableRowSkeleton } from '../../components/common/TableSkeleton';
 import { getTeamMembers, createTeamMember, deleteTeamMember, updateTeamMember } from '../../api/team';
 import { getUserProfile } from '../../api/users';
 import { UserPlusIcon, TrashIcon, ShieldCheckIcon, AdjustmentsHorizontalIcon, CurrencyDollarIcon, PencilSquareIcon } from '@heroicons/react/24/outline';
@@ -231,7 +232,7 @@ export default function TeamSettings() {
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
                 {isLoading ? (
-                  <tr><td colSpan="5" className="p-8 text-center text-[var(--text-secondary)]">Loading team...</td></tr>
+                  <TableRowSkeleton rows={5} columns={5} />
                 ) : teamMembersList.length === 0 ? (
                   <tr>
                     <td colSpan="5" className="p-12 text-center">

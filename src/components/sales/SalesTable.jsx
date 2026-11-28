@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
+import { TableRowSkeleton } from "../common/TableSkeleton";
+import { ListRowSkeleton } from "../common/Skeletons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getSalesInvoices, deleteSalesInvoice, exportSalesInvoicesCsv, getSalesCsvJobStatus, downloadSalesCsv } from "../../api/sales";
 import { format } from "date-fns";
@@ -897,11 +899,7 @@ export default function SalesTable({
             <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan="10" className="px-6 py-12 text-center">
-                  <div className="flex justify-center items-center">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--accent-primary)]"></div>
-                  </div>
-                </td>
+                <TableRowSkeleton rows={6} columns={10} />
               </tr>
             ) : filteredInvoices.length === 0 ? (
               <tr>
@@ -1129,9 +1127,7 @@ export default function SalesTable({
       {/* Mobile Card Layout */}
       <div className="lg:hidden space-y-3 px-2">
         {isLoading ? (
-          <div className="flex justify-center items-center py-12 bg-[var(--bg-surface)] rounded-xl border border-[var(--border-subtle)]">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--accent-primary)]"></div>
-          </div>
+          <ListRowSkeleton rows={4} />
         ) : filteredInvoices.length === 0 ? (
           <div className="text-center py-12 px-4 text-[var(--text-muted)] bg-[var(--bg-surface)] rounded-xl border border-[var(--border-subtle)]">
             {search?.trim() && otherMatches.length > 0 ? (

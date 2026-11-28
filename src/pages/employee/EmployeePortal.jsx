@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { hrApi } from "../../api/hr";
+import EmptyState from "../../components/common/EmptyState";
+import { CardGridSkeleton, ListRowSkeleton } from "../../components/common/Skeletons";
 import { toast } from "react-toastify";
 import {
   UserIcon, ClockIcon, CalendarDaysIcon, BriefcaseIcon, 
@@ -317,7 +319,12 @@ export default function EmployeePortal() {
   };
 
   if (loading && !profile) {
-    return <div className="p-8 text-gray-400">Loading portal...</div>;
+    return (
+      <div className="max-w-6xl mx-auto p-6 space-y-6">
+        <CardGridSkeleton count={3} columns="grid-cols-1 md:grid-cols-3" />
+        <ListRowSkeleton rows={4} />
+      </div>
+    );
   }
 
   const ic = "w-full px-4 py-2 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)] text-sm";
@@ -491,7 +498,11 @@ export default function EmployeePortal() {
               
               <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-sm overflow-hidden">
                 {leaves.length === 0 ? (
-                  <div className="p-8 text-center text-[var(--text-muted)] text-sm">No leave applications found.</div>
+                  <EmptyState
+                    title="No leave applications yet"
+                    description="When you apply for time off, your requests and approval status will appear here."
+                    className="!my-0 !border-0 !rounded-none"
+                  />
                 ) : (
                   <table className="min-w-full divide-y divide-[var(--border-subtle)] text-sm text-left text-[var(--text-secondary)]">
                     <thead className="text-xs uppercase bg-[var(--bg-primary)] text-[var(--text-muted)] font-semibold border-b border-[var(--border-subtle)]">
@@ -627,7 +638,11 @@ export default function EmployeePortal() {
               </div>
               <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-sm overflow-hidden">
                 {attendance.length === 0 ? (
-                  <div className="p-8 text-center text-[var(--text-muted)] text-sm">No past attendance records found.</div>
+                  <EmptyState
+                    title="No attendance history yet"
+                    description="Your daily check-in and check-out logs will appear here once recorded."
+                    className="!my-0 !border-0 !rounded-none"
+                  />
                 ) : (
                   <table className="min-w-full divide-y divide-[var(--border-subtle)] text-sm text-left text-[var(--text-secondary)]">
                     <thead className="text-xs uppercase bg-[var(--bg-primary)] text-[var(--text-muted)] font-semibold border-b border-[var(--border-subtle)]">

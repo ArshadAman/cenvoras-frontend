@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { hrApi } from "../../api/hr";
+import { TableRowSkeleton } from "../../components/common/TableSkeleton";
 import {
   DocumentTextIcon, ArrowDownTrayIcon, EyeIcon, XMarkIcon,
   MagnifyingGlassIcon, FunnelIcon, UserIcon, ArrowPathIcon
@@ -421,7 +422,7 @@ export default function Payslips() {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan="6" className="px-6 py-8 text-center text-[var(--text-muted)]">Loading payslips...</td></tr>
+                  <TableRowSkeleton rows={6} columns={6} />
                 ) : filteredPayslips.length === 0 ? (
                   <tr><td colSpan="6" className="px-6 py-10 text-center text-[var(--text-muted)]">No payslips match your filter criteria</td></tr>
                 ) : (

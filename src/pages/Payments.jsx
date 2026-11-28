@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import EmptyState from '../components/common/EmptyState';
+import { ListRowSkeleton } from '../components/common/Skeletons';
 import { useLoadingPolicy } from '../hooks/useLoadingPolicy';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -932,7 +934,7 @@ function AllocatePaymentModal({ isOpen, onClose, payment, onSuccess }) {
             Select Invoice to Apply
           </label>
           {loading ? (
-            <div className="py-4 text-center text-xs text-[var(--text-muted)]">Loading open invoices...</div>
+            <ListRowSkeleton rows={2} />
           ) : (
             <select
               value={selectedInvoice}
@@ -1276,25 +1278,22 @@ export default function Payments() {
             ))}
           </div>
         ) : sortedAndFilteredPayments.length === 0 ? (
-          <div className="text-center py-16 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl">
-            <BanknotesIcon className="w-16 h-16 text-[var(--text-muted)] mx-auto mb-4" />
-            <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-2">No payments found</h3>
-            <p className="text-[var(--text-secondary)] text-sm mb-6">
-              {searchQuery || filterMode !== 'all' 
-                ? 'Try adjusting your search or filters'
-                : 'Start recording customer payments to track cash flow'}
-            </p>
-            <button
-              onClick={() => {
+          <EmptyState
+            title="No payments found"
+            description={
+              searchQuery || filterMode !== 'all'
+                ? 'Try adjusting your search or filters to find matching transactions.'
+                : 'Start recording customer payments to track cash flow and settle invoices.'
+            }
+            action={{
+              label: 'Record First Payment',
+              icon: PlusIcon,
+              onClick: () => {
                 setSelectedPayment(null);
                 setIsModalOpen(true);
-              }}
-              className="btn-primary text-sm py-2.5 px-6 inline-flex items-center gap-2"
-            >
-              <PlusIcon className="w-5 h-5" />
-              Record First Payment
-            </button>
-          </div>
+              },
+            }}
+          />
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {sortedAndFilteredPayments.map((payment) => (

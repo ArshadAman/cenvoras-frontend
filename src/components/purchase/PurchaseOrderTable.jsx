@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from "react";
+import TableSkeleton from '../common/TableSkeleton';
 import { getCurrencySymbol, formatCurrency } from '../../utils/currency';
 import { format } from "date-fns";
 import {
@@ -62,12 +63,7 @@ export default function PurchaseOrderTable({ onEdit, onDelete, onConvert, orders
   }, [orders, searchTerm, statusFilter, sortConfig]);
 
   if (isLoading) {
-    return (
-      <div className="flex justify-center p-8 text-[var(--text-muted)]">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--accent-primary)] mr-3"></div>
-        Loading purchase orders...
-      </div>
-    );
+    return <TableSkeleton rows={6} columns={6} />;
   }
 
   return (

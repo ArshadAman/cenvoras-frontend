@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import TableSkeleton from '../common/TableSkeleton';
 import { useQuery } from '@tanstack/react-query';
 import { getGeneralLedger } from '../../api/ledger';
 import { format } from 'date-fns';
@@ -249,9 +250,7 @@ export default function GeneralLedgerModal({
 
         <div className="flex-1 overflow-hidden flex flex-col bg-[var(--bg-surface)]">
           {isLoading ? (
-            <div className="flex-1 flex items-center justify-center">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--accent-primary)]"></div>
-            </div>
+            <div className="p-4 flex-1"><TableSkeleton rows={6} columns={5} /></div>
           ) : isError ? (
             <div className="flex-1 flex items-center justify-center">
               <div className="text-center p-8 bg-[var(--status-danger)]/15 border border-[var(--status-danger)]/30 rounded-xl">

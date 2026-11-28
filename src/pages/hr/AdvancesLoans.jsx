@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { hrApi } from "../../api/hr";
+import { TableRowSkeleton } from "../../components/common/TableSkeleton";
 import {
   BanknotesIcon, PlusIcon, CheckBadgeIcon, XMarkIcon,
   ArrowPathIcon, CurrencyRupeeIcon, CheckCircleIcon, EyeIcon
@@ -378,7 +379,7 @@ export default function AdvancesLoans() {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan="7" className="px-6 py-8 text-center text-[var(--text-muted)]">Loading records...</td></tr>
+                  <TableRowSkeleton rows={5} columns={7} />
                 ) : loans.length === 0 ? (
                   <tr><td colSpan="7" className="px-6 py-10 text-center text-[var(--text-muted)]">No advance or loan records found.</td></tr>
                 ) : (

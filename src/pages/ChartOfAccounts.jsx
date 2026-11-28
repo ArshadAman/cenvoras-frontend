@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import EmptyState from '../components/common/EmptyState';
 import { getAccounts, deleteAccount, setupDefaultAccounts, bulkDeleteAccounts } from '../api/ledger';
 import Loader from '../components/Loader';
 import AccountForm from '../components/ledger/AccountForm';
@@ -542,41 +543,21 @@ export default function ChartOfAccounts() {
 
           {/* No results */}
           {accounts.length === 0 && (
-            <div className="text-center py-20">
-              <div className="w-24 h-24 mx-auto mb-6 bg-[var(--border-subtle)]/20 rounded-full flex items-center justify-center">
-                <svg className="h-12 w-12 text-[var(--text-muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-                </svg>
-              </div>
-              <h3 className="text-xl font-bold text-[var(--text-primary)] mb-2">No accounts found</h3>
-              <p className="text-[var(--text-muted)] max-w-sm mx-auto mb-8">
-                Get started by setting up default accounts or creating your first account manually.
-              </p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                <button
-                  onClick={() => setupDefaultsMutation.mutate()}
-                  disabled={setupDefaultsMutation.isPending}
-                  className="btn-secondary"
-                >
-                  <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                  </svg>
-                  {setupDefaultsMutation.isPending ? 'Setting up...' : 'Setup Defaults'}
-                </button>
-                <button
-                  onClick={() => {
-                    setEditingAccount(null);
-                    setIsAccountFormOpen(true);
-                  }}
-                  className="btn-primary"
-                >
-                  <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                  </svg>
-                  Add Account
-                </button>
-              </div>
-            </div>
+            <EmptyState
+              title="No accounts found"
+              description="Get started by setting up default Indian accounting ledgers or creating your first account manually."
+              secondaryAction={{
+                label: setupDefaultsMutation.isPending ? 'Setting up...' : 'Setup Defaults',
+                onClick: () => setupDefaultsMutation.mutate(),
+              }}
+              action={{
+                label: 'Add Account',
+                onClick: () => {
+                  setEditingAccount(null);
+                  setIsAccountFormOpen(true);
+                },
+              }}
+            />
           )}
 
           {/* Pagination */}

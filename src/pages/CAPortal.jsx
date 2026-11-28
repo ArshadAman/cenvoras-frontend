@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import CenvyMascot from '../components/motion/CenvyMascot';
 import axios from 'axios';
 import {
   ArchiveBoxArrowDownIcon as Archive,
@@ -158,9 +159,8 @@ export default function CAPortal() {
 
       <main className="mx-auto max-w-6xl px-6 py-8">
         {loading && !data ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-800 bg-slate-900/40 py-24">
-            <Loader2 className="h-8 w-8 animate-spin text-blue-400 mb-3" />
-            <p className="text-sm text-slate-300">Verifying CA Portal access...</p>
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-800 bg-slate-900/40 py-20">
+            <CenvyMascot state="thinking" size="md" message="Verifying CA Portal access…" />
           </div>
         ) : error ? (
           <div className="mx-auto max-w-xl rounded-2xl border border-rose-500/30 bg-rose-950/20 p-8 text-center">

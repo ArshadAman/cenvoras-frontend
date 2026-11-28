@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import EmptyState from "../common/EmptyState";
 import { getPurchaseBills } from "../../api/purchase";
 import { format } from "date-fns";
 import AdvancedPurchaseFilters from "./AdvancedPurchaseFilters";
@@ -608,11 +609,12 @@ export default function PurchaseTable({ onEdit, onView, onDelete }) {
               ? data.length === 0
               : ((!data.data || data.data.length === 0) &&
                   (!data.results || data.results.length === 0)))) && (
-          <div className="p-8 text-center text-[var(--text-muted)] font-medium">
-            <p>No purchase bills found.</p>
-            <p className="text-sm mt-2">
-              Click "New Purchase" to create your first purchase bill.
-            </p>
+          <div className="p-4">
+            <EmptyState
+              title="No purchase bills yet"
+              description='Click "New Purchase" to record your first vendor bill and track input tax credit.'
+              className="!my-0"
+            />
           </div>
         )}
       </div>

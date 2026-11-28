@@ -1,5 +1,6 @@
 import React, { useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { FormSkeleton } from "../common/Skeletons";
 import { getPurchaseBill } from "../../api/purchase";
 import { useReactToPrint } from "react-to-print";
 import jsPDF from "jspdf";
@@ -219,12 +220,7 @@ export default function PurchaseDetailsModal({ billId, onClose }) {
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-6">
           {isLoading ? (
-            <div className="flex flex-col items-center justify-center py-20 gap-3">
-              <div className="w-10 h-10 border-3 border-[var(--border-subtle)] border-t-[var(--accent-primary)] rounded-full animate-spin"></div>
-              <span className="text-xs font-medium text-[var(--text-muted)] uppercase tracking-wider">
-                Loading Bill Details...
-              </span>
-            </div>
+            <FormSkeleton fields={4} />
           ) : (
             <div ref={printRef} data-print-target className="space-y-6">
               {/* Supplier & Invoice Context Cards */}

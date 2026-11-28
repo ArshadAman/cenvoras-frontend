@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { hrApi } from "../../api/hr";
 import { TableRowSkeleton } from "../../components/common/TableSkeleton";
+import { ListRowSkeleton } from "../../components/common/Skeletons";
 import {
   UserGroupIcon, PlusIcon, PencilIcon, TrashIcon,
   CurrencyRupeeIcon, ClockIcon, XMarkIcon, ArrowTrendingUpIcon,
@@ -498,7 +499,7 @@ function SalaryHistoryModal({ isOpen, onClose, employee }) {
 
         <div className="p-5 max-h-96 overflow-y-auto">
           {loading ? (
-            <p className="text-center py-8 text-[var(--text-muted)] text-sm">Loading history...</p>
+            <ListRowSkeleton rows={4} />
           ) : history.length === 0 ? (
             <p className="text-center py-8 text-[var(--text-muted)] text-sm">No revisions recorded for this employee.</p>
           ) : (

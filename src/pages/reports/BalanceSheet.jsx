@@ -1,5 +1,7 @@
 import StockWarningBanner from '../../components/reports/StockWarningBanner';
 import React, { useState } from "react";
+import EmptyState from '../../components/common/EmptyState';
+import { CardGridSkeleton, ListRowSkeleton } from '../../components/common/Skeletons';
 import { getCurrencySymbol, formatCurrency } from '../../utils/currency';
 import { getTodayKolkata } from '../../utils/date';
 import DateInputField from '../../components/common/DateInputField';
@@ -280,12 +282,12 @@ export default function BalanceSheet() {
         <StockWarningBanner inventory={data?.inventory} />
 
         {isLoading ? (
-          <div className="bento-card p-12 text-center">
-            <div className="w-8 h-8 border-2 border-[var(--accent-primary)]/30 border-t-[var(--accent-primary)] rounded-full animate-spin mx-auto mb-3" />
-            <div className="text-[var(--text-muted)] text-sm">Generating balance sheet...</div>
-          </div>
+          <CardGridSkeleton count={4} columns="grid-cols-1 lg:grid-cols-2" />
         ) : !data ? (
-          <div className="bento-card p-12 text-center text-[var(--text-muted)]">No data available for the selected date.</div>
+          <EmptyState
+            title="No Balance Sheet data"
+            description="No accounting entries were found for the selected date. Try choosing a different date or recording journal entries."
+          />
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Left: Assets */}
@@ -357,7 +359,7 @@ export default function BalanceSheet() {
 
               <div className="overflow-auto max-h-[65vh]">
                 {accountDetailLoading ? (
-                  <div className="p-8 text-center text-[var(--text-muted)]">Loading account details...</div>
+                  <div className="p-4"><ListRowSkeleton rows={4} /></div>
                 ) : !accountDetail ? (
                   <div className="p-8 text-center text-[var(--text-muted)]">Unable to load account details.</div>
                 ) : (
