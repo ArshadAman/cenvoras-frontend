@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRightIcon } from '@heroicons/react/24/outline';
 import api from '../api/api';
 import Loader from '../components/Loader';
+import CenvyMascot from '../components/motion/CenvyMascot';
 import Seo from '../components/Seo';
 
 const requestSchema = Yup.object().shape({
@@ -35,7 +36,10 @@ export default function ForgotPassword() {
       />
       {loading && <Loader />}
       <div className="w-full max-w-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-6 sm:p-8 shadow-2xl">
-        <h1 className="text-2xl font-extrabold text-[var(--text-primary)] font-display tracking-tight">Forgot Password</h1>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-2xl font-extrabold text-[var(--text-primary)] font-display tracking-tight">Forgot Password</h1>
+          <CenvyMascot state={loading ? 'thinking' : otpSent ? 'celebrating' : 'idle'} size="sm" />
+        </div>
         <p className="text-[var(--text-secondary)] mt-1.5 text-sm">
           {otpSent
             ? 'Enter the OTP sent to your email and set a new password.'

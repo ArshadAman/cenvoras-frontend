@@ -4,7 +4,8 @@ import ErrorBoundary from './ErrorBoundary'
 import { Link, useLocation } from "react-router-dom";
 import { AnimatePresence, motion as Motion } from 'framer-motion';
 import { EASE_SMOOTH } from './motion/motionTokens';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useIsFetching, useIsMutating } from '@tanstack/react-query';
+import CenvyMascot from './motion/CenvyMascot';
 import { getUserProfile } from '../api/users';
 import GstStatusConfirmBanner from './GstStatusConfirmBanner';
 import { getSubscriptionEntitlements } from '../api/subscription';
@@ -55,6 +56,9 @@ import ThemeToggle from './common/ThemeToggle';
 import BrandLogo from './common/BrandLogo';
 
 export default function Layout({ children, onLogout }) {
+  const isFetching = useIsFetching();
+  const isMutating = useIsMutating();
+  const isSyncing = isFetching + isMutating > 0;
   const location = useLocation();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
     try {
@@ -702,6 +706,19 @@ export default function Layout({ children, onLogout }) {
                 <span className="text-sm flex-1 truncate">Coming Soon</span>
                 <span className="px-1.5 py-0.5 rounded text-xs font-bold tracking-wider bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-default)] uppercase shrink-0">New</span>
               </Link>
+
+              {/* Live Workspace Companion */}
+              <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[var(--bg-surface)]/70 border border-[var(--border-subtle)]">
+                <CenvyMascot state={isSyncing ? 'thinking' : 'idle'} size={34} />
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                    {isSyncing ? 'Syncing workspace…' : 'Workspace live'}
+                  </div>
+                  <div className="text-[10px] text-[var(--text-muted)] truncate">
+                    {currentPlanName} plan
+                  </div>
+                </div>
+              </div>
 
               {/* Sign Out */}
               <button

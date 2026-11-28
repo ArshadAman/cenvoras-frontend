@@ -8,6 +8,7 @@ import { ArrowRightIcon, ShieldCheckIcon, CheckCircleIcon } from '@heroicons/rea
 import Seo from '../components/Seo';
 import AuthPrismCanvas from '../components/3d/AuthPrismCanvas';
 import BrandLogo from '../components/common/BrandLogo';
+import CenvyMascot from '../components/motion/CenvyMascot';
 
 const LoginSchema = Yup.object().shape({
   username: Yup.string().required('Please enter your email address'),
@@ -146,9 +147,12 @@ export default function Login({ onLogin }) {
 
             {/* Auth Glass Card */}
             <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-6 sm:p-8 shadow-2xl backdrop-blur-xl">
-              <div className="mb-6">
-                <h1 className="text-2xl font-extrabold text-[var(--text-primary)] tracking-tight font-display">Welcome back</h1>
-                <p className="text-xs text-[var(--text-muted)] mt-1.5">Sign in to your account to access your workspace</p>
+              <div className="mb-6 flex items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-2xl font-extrabold text-[var(--text-primary)] tracking-tight font-display">Welcome back</h1>
+                  <p className="text-xs text-[var(--text-muted)] mt-1.5">Sign in to your account to access your workspace</p>
+                </div>
+                <CenvyMascot state={loading ? 'thinking' : googleError ? 'alert' : 'idle'} size="sm" />
               </div>
 
               <Formik
