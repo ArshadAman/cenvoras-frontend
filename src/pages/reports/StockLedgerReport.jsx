@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import TableSkeleton from '../../components/common/TableSkeleton';
 import { useQuery } from '@tanstack/react-query';
 import { getStockLedger } from '../../api/reports';
 import { getProducts } from '../../api/inventory';
@@ -79,7 +80,7 @@ export default function StockLedgerReport() {
                     </div>
                 </div>
 
-                {isLoading && <div className="text-[var(--text-secondary)] text-center py-10">Loading ledger...</div>}
+                {isLoading && <div className="p-4"><TableSkeleton rows={6} columns={5} /></div>}
 
                 {!isLoading && selectedProduct && (
                     <div className="bento-card overflow-x-auto border border-[var(--border-subtle)]">

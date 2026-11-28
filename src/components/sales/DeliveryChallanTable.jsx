@@ -1,5 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { TableRowSkeleton } from "../common/TableSkeleton";
+import { ListRowSkeleton } from "../common/Skeletons";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getDeliveryChallans, deleteDeliveryChallan, convertToInvoice, bulkConvertToInvoice, bulkDeleteDeliveryChallans } from "../../api/delivery_challan";
 import { format } from "date-fns";
@@ -565,11 +567,7 @@ export default function DeliveryChallanTable({ onEdit, onView, onViewInvoice, on
           <tbody>
             {isLoading ? (
               <tr>
-                <td colSpan={visibleColumnCount} className="px-6 py-12 text-center">
-                  <div className="flex justify-center items-center">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--accent-primary)]"></div>
-                  </div>
-                </td>
+                <TableRowSkeleton rows={5} columns={6} />
               </tr>
             ) : filteredChallans.length === 0 ? (
               <tr>
@@ -771,9 +769,7 @@ export default function DeliveryChallanTable({ onEdit, onView, onViewInvoice, on
       {/* Mobile Card Layout */}
       <div className="lg:hidden space-y-3">
         {isLoading ? (
-          <div className="text-center py-12">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--accent-primary)] mx-auto"></div>
-          </div>
+          <ListRowSkeleton rows={4} />
         ) : filteredChallans.length === 0 ? (
           <div className="text-center py-12 text-[var(--text-muted)] bg-[var(--bg-surface)] rounded-xl border border-[var(--border-subtle)]">
             No delivery challans found.

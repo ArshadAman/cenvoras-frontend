@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { ListRowSkeleton } from '../components/common/Skeletons';
 import LedgerSummary from '../components/ledger/LedgerSummary';
 import LedgerTable from '../components/ledger/LedgerTable';
 import PaymentForm from '../components/ledger/PaymentForm';
@@ -330,7 +331,7 @@ const Ledger = () => {
                 </div>
                 <div className="p-4 space-y-3 max-h-72 overflow-y-auto custom-scrollbar">
                   {isOverdueLoading ? (
-                    <p className="text-sm text-[var(--text-muted)]">Loading overdue invoices...</p>
+                    <ListRowSkeleton rows={3} />
                   ) : overdueInvoices.length === 0 ? (
                     <p className="text-sm text-[var(--text-muted)]">No overdue invoices found for current filters.</p>
                   ) : (
@@ -359,7 +360,7 @@ const Ledger = () => {
                 </div>
                 <div className="p-4 space-y-3 max-h-72 overflow-y-auto custom-scrollbar">
                   {isReconciliationLoading ? (
-                    <p className="text-sm text-[var(--text-muted)]">Loading reconciliation gaps...</p>
+                    <ListRowSkeleton rows={3} />
                   ) : topMismatches.length === 0 ? (
                     <p className="text-sm text-[var(--text-muted)]">No balance mismatch found. Customer balances match invoice outstanding.</p>
                   ) : (

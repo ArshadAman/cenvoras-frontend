@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { TableRowSkeleton } from "../../components/common/TableSkeleton";
+import { FormSkeleton } from "../../components/common/Skeletons";
+import CenvyMascot from "../../components/motion/CenvyMascot";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getTaxRegister, getHSNSummary, getGSTR1Export, getTaxRegisterInvoiceDetail, getGSTR1Filing, setGSTR1Filing, downloadGSTR1AdvancesCSV, portalGSTR1 } from "../../api/gst";
 import { extractServerMessage } from "../../utils/fieldErrors";
@@ -330,7 +332,9 @@ export default function TaxRegister() {
         {activeTab === 'gstr1' && (
           <div className="space-y-4">
             {gstr1Loading ? (
-              <div className="bento-card p-8 text-center text-[var(--text-muted)] font-medium">Generating GSTR-1 data...</div>
+              <div className="bento-card p-10 flex flex-col items-center justify-center">
+                <CenvyMascot state="thinking" size="md" message="Generating GSTR-1 return data…" />
+              </div>
             ) : !gstr1Data ? (
               <div className="bento-card p-8 text-center text-[var(--text-muted)] font-medium">No data available.</div>
             ) : (
@@ -504,7 +508,7 @@ export default function TaxRegister() {
 
               <div className="overflow-auto max-h-[70vh]">
                 {invoiceDetailLoading ? (
-                  <div className="p-8 text-center text-[var(--text-muted)] font-medium">Loading invoice details...</div>
+                  <div className="p-4"><FormSkeleton fields={4} /></div>
                 ) : !invoiceDetail ? (
                   <div className="p-8 text-center text-[var(--text-muted)] font-medium">Unable to load invoice details.</div>
                 ) : (

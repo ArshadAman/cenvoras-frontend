@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { hrApi } from "../../api/hr";
+import CenvyMascot from "../../components/motion/CenvyMascot";
 import {
   BookOpenIcon, ArrowDownTrayIcon, ArrowPathIcon, EyeIcon, InformationCircleIcon, DocumentTextIcon
 } from '@heroicons/react/24/outline';
@@ -358,7 +359,9 @@ export default function HRReports() {
       {/* Report Tables */}
       <section className="relative rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0 overflow-hidden shadow-sm">
         {loading ? (
-          <div className="p-16 text-center text-[var(--text-muted)] text-sm">Generating report...</div>
+          <div className="p-16 flex flex-col items-center justify-center">
+            <CenvyMascot state="thinking" size="md" message="Compiling payroll & statutory report…" />
+          </div>
         ) : !reportData ? (
           <div className="p-16 text-center text-[var(--text-muted)] text-sm">No report data generated.</div>
         ) : reportType === 'payroll_register' ? (

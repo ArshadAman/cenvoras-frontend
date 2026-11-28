@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { CardGridSkeleton, ChartSkeleton } from "../../components/common/Skeletons";
+import EmptyState from "../../components/common/EmptyState";
 import { useQuery } from "@tanstack/react-query";
 import { getProfitLossStatement } from "../../api/gst";
 import { ArrowTrendingUpIcon, ArrowTrendingDownIcon, ArrowLeftIcon, ChartBarIcon } from '@heroicons/react/24/outline';
@@ -59,7 +60,10 @@ export default function ProfitLossStatement() {
             <ChartSkeleton height="h-64" />
           </div>
         ) : !data ? (
-          <div className="bento-card p-8 text-center text-[var(--text-muted)] font-medium">No data available.</div>
+          <EmptyState
+            title="No Profit & Loss data yet"
+            description="Adjust the reporting period or record sales and purchase transactions to generate this statement."
+          />
         ) : (
           <>
             {/* Summary Cards */}

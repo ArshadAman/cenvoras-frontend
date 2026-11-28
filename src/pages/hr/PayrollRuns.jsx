@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
+import { TableRowSkeleton } from "../../components/common/TableSkeleton";
+import { ListRowSkeleton } from "../../components/common/Skeletons";
 import { Link } from "react-router-dom";
 import { hrApi } from "../../api/hr";
 import PfWagesBanner from "../../components/hr/PfWagesBanner";
@@ -482,7 +484,7 @@ function PayrollCycleDetailsModal({ isOpen, onClose, payrollRun, onActionRefresh
               {/* List */}
               <div className="flex-1 overflow-y-auto divide-y divide-[var(--border-subtle)]">
                 {loading ? (
-                  <div className="p-8 text-center text-xs text-[var(--text-muted)]">Loading employee payments...</div>
+                  <div className="p-4"><ListRowSkeleton rows={4} /></div>
                 ) : filteredPayslips.length === 0 ? (
                   <div className="p-8 text-center text-xs text-[var(--text-muted)]">No employee records match</div>
                 ) : (
@@ -1373,7 +1375,7 @@ export default function PayrollRuns() {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan="6" className="px-6 py-4 text-center text-[var(--text-muted)]">Loading payroll runs...</td></tr>
+                  <TableRowSkeleton rows={5} columns={6} />
                 ) : runs.length === 0 ? (
                   <tr><td colSpan="6" className="px-6 py-10 text-center text-[var(--text-muted)]">No payroll cycles created yet. Click "New Payroll Cycle" to start.</td></tr>
                 ) : (

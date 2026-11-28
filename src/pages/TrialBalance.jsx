@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import TableSkeleton from '../components/common/TableSkeleton';
 import { Link } from 'react-router-dom';
 import { getTrialBalance, repairRoundOffEntries } from '../api/ledger';
 import { getCurrencySymbol } from '../utils/currency';
@@ -345,10 +346,7 @@ export default function TrialBalance() {
 
       {/* Main Grouped Tables */}
       {isLoading ? (
-        <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-12 text-center text-[var(--text-muted)] animate-pulse">
-          <ScaleIcon className="w-10 h-10 mx-auto mb-3 opacity-30 animate-spin" />
-          Loading Trial Balance...
-        </div>
+        <TableSkeleton rows={8} columns={5} />
       ) : isError ? (
         <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-12 text-center text-[var(--status-danger)]">
           <ExclamationTriangleIcon className="w-10 h-10 mx-auto mb-3" />

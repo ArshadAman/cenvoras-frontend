@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { TableRowSkeleton } from "../../components/common/TableSkeleton";
 import { getProfitLoss } from "../../api/reports";
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 import { Link } from "react-router-dom";
@@ -87,7 +88,7 @@ export default function ProfitLossReport() {
               </thead>
               <tbody>
                 {isLoading ? (
-                  <tr><td colSpan="6" className="p-8 text-center text-[var(--text-muted)]">Loading financial data...</td></tr>
+                  <TableRowSkeleton rows={6} columns={6} />
                 ) : results.length === 0 ? (
                   <tr><td colSpan="6" className="p-8 text-center text-[var(--text-muted)]">No sales found in this period.</td></tr>
                 ) : (

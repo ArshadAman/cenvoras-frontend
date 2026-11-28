@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { FormSkeleton, ListRowSkeleton } from "../common/Skeletons";
 import { getVendor } from "../../api/vendors";
 import { getPurchaseBills } from "../../api/purchase";
 import { listPurchaseOrders } from "../../api/purchase_orders";
@@ -254,10 +255,7 @@ export default function VendorDetailsModal({ isOpen, onClose, vendor }) {
         {/* Content */}
         <div ref={printRef} data-print-target className="statement-print-root flex-1 overflow-y-auto p-5 sm:p-8">
           {isLoading ? (
-            <div className="flex flex-col items-center justify-center py-24 space-y-4">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[var(--accent-primary)]"></div>
-              <div className="text-[var(--text-muted)] text-xs font-bold uppercase tracking-wider">Loading Profile...</div>
-            </div>
+            <div className="p-4"><FormSkeleton fields={4} /></div>
           ) : (
             <div className="space-y-6 sm:space-y-8">
               {/* Executive Statement Header */}
@@ -419,9 +417,7 @@ export default function VendorDetailsModal({ isOpen, onClose, vendor }) {
                   </div>
 
                   {isLoadingBills ? (
-                    <div className="py-12 flex justify-center items-center">
-                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--accent-primary)]"></div>
-                    </div>
+                    <div className="py-4"><ListRowSkeleton rows={3} /></div>
                   ) : vendorBills.length === 0 ? (
                     <div className="py-12 text-center text-[var(--text-muted)] text-xs font-bold uppercase tracking-wider">
                       No purchase bills recorded for this vendor yet.
@@ -553,9 +549,7 @@ export default function VendorDetailsModal({ isOpen, onClose, vendor }) {
                   </div>
 
                   {isLoadingOrders ? (
-                    <div className="py-12 flex justify-center items-center">
-                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--accent-primary)]"></div>
-                    </div>
+                    <div className="py-4"><ListRowSkeleton rows={3} /></div>
                   ) : vendorOrders.length === 0 ? (
                     <div className="py-12 text-center text-[var(--text-muted)] text-xs font-bold uppercase tracking-wider">
                       No purchase orders recorded for this vendor yet.

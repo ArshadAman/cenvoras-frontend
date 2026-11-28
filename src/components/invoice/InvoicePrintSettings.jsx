@@ -1,5 +1,6 @@
 import React, { useEffect } from "react";
 import { Formik, Form, Field } from "formik";
+import { FormSkeleton } from "../common/Skeletons";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getInvoiceSettings, updateInvoiceSettings } from "../../api/invoice_settings";
 import { toast } from "react-toastify";
@@ -35,7 +36,7 @@ export default function InvoicePrintSettings({ isOpen, onClose }) {
         <h2 className="text-xl font-bold text-[var(--text-primary)] mb-6">Invoice Print Configuration</h2>
 
         {isLoading ? (
-             <div className="text-center text-[var(--text-secondary)]">Loading settings...</div>
+            <FormSkeleton fields={4} />
         ) : (
             <Formik
             enableReinitialize

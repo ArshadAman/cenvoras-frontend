@@ -1,5 +1,6 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
+import { TableRowSkeleton } from "../../components/common/TableSkeleton";
 import { getStockValuation } from "../../api/reports";
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 import { Link } from "react-router-dom";
@@ -45,7 +46,7 @@ export default function StockValuation() {
               </thead>
               <tbody>
                 {isLoading ? (
-                  <tr><td colSpan="4" className="p-8 text-center text-[var(--text-muted)]">Loading valuation...</td></tr>
+                  <TableRowSkeleton rows={6} columns={4} />
                 ) : data?.items?.length === 0 ? (
                   <tr><td colSpan="4" className="p-8 text-center text-[var(--text-muted)]">No stock found.</td></tr>
                 ) : (

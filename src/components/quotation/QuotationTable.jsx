@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
+import TableSkeleton from '../common/TableSkeleton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import {
@@ -154,7 +155,7 @@ export default function QuotationTable({ onEdit, onView, onAddNewQuotation }) {
       </div>
 
       {isLoading ? (
-        <p className="text-[var(--text-secondary)] text-sm">Loading quotations...</p>
+        <TableSkeleton rows={6} columns={6} />
       ) : (
         <>
           {/* Desktop Table */}

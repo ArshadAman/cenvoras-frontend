@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import TableSkeleton from '../../components/common/TableSkeleton';
 import { getProductBatches } from '../../api/inventory';
 import Pagination from '../../components/common/Pagination';
 import { CubeIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
@@ -74,7 +75,7 @@ export default function BatchListPage() {
         {/* Table */}
         <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-sm overflow-hidden">
           {isLoading ? (
-            <div className="p-12 text-center text-[var(--text-muted)] text-sm">Loading batches...</div>
+            <div className="p-4"><TableSkeleton rows={6} columns={5} /></div>
           ) : batches.length === 0 ? (
             <div className="p-12 text-center text-[var(--text-muted)] text-sm">
               <CubeIcon className="w-12 h-12 mx-auto mb-3 opacity-40 text-[var(--text-muted)]" />

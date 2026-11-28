@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { FormSkeleton, ListRowSkeleton } from "../common/Skeletons";
 import { useQuery } from "@tanstack/react-query";
 import { getCustomer } from "../../api/customers";
 import { getSalesInvoices } from "../../api/sales";
@@ -340,10 +341,7 @@ export default function CustomerDetailsModal({ isOpen, onClose, customer }) {
         {/* Content */}
         <div ref={printRef} data-print-target className="statement-print-root flex-1 overflow-y-auto p-5 sm:p-8">
           {isLoading ? (
-            <div className="flex flex-col items-center justify-center py-24 space-y-4">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[var(--accent-primary)]"></div>
-              <div className="text-[var(--text-muted)] text-xs font-bold uppercase tracking-wider">Loading Profile...</div>
-            </div>
+            <div className="p-4"><FormSkeleton fields={4} /></div>
           ) : (
             <div className="space-y-6 sm:space-y-8">
               {/* Executive Statement Header */}
@@ -531,9 +529,7 @@ export default function CustomerDetailsModal({ isOpen, onClose, customer }) {
                   </div>
 
                   {isLoadingInvoices ? (
-                    <div className="py-12 flex justify-center items-center">
-                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--accent-primary)]"></div>
-                    </div>
+                    <div className="py-4"><ListRowSkeleton rows={3} /></div>
                   ) : customerInvoices.length === 0 ? (
                     <div className="py-12 text-center text-[var(--text-muted)] text-xs font-bold uppercase tracking-wider">
                       No invoices recorded for this customer yet.
@@ -695,9 +691,7 @@ export default function CustomerDetailsModal({ isOpen, onClose, customer }) {
                   </div>
 
                   {isLoadingChallans ? (
-                    <div className="py-12 flex justify-center items-center">
-                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--accent-primary)]"></div>
-                    </div>
+                    <div className="py-4"><ListRowSkeleton rows={3} /></div>
                   ) : customerChallans.length === 0 ? (
                     <div className="py-12 text-center text-[var(--text-muted)] text-xs font-bold uppercase tracking-wider">
                       No delivery challans issued for this customer yet.
@@ -841,9 +835,7 @@ export default function CustomerDetailsModal({ isOpen, onClose, customer }) {
                   </div>
 
                   {isLoadingOrders ? (
-                    <div className="py-12 flex justify-center items-center">
-                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--accent-primary)]"></div>
-                    </div>
+                    <div className="py-4"><ListRowSkeleton rows={3} /></div>
                   ) : customerOrders.length === 0 ? (
                     <div className="py-12 text-center text-[var(--text-muted)] text-xs font-bold uppercase tracking-wider">
                       No sales orders recorded for this customer yet.
@@ -935,9 +927,7 @@ export default function CustomerDetailsModal({ isOpen, onClose, customer }) {
                   </div>
 
                   {isLoadingQuotations ? (
-                    <div className="py-12 flex justify-center items-center">
-                      <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[var(--accent-primary)]"></div>
-                    </div>
+                    <div className="py-4"><ListRowSkeleton rows={3} /></div>
                   ) : customerQuotations.length === 0 ? (
                     <div className="py-12 text-center text-[var(--text-muted)] text-xs font-bold uppercase tracking-wider">
                       No quotations recorded for this customer yet.

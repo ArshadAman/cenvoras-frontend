@@ -1,5 +1,6 @@
 import { documentTitle } from '../../utils/gstStatus';
 import React, { useRef, useState, useEffect } from "react";
+import { FormSkeleton } from "../common/Skeletons";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getSalesInvoice, downloadSalesInvoicePDF, patchSalesInvoice } from "../../api/sales";
@@ -914,10 +915,7 @@ export default function SalesDetailsModal({ isOpen, onClose, invoice, businessIn
           {/* Invoice Content */}
           <div ref={previewContainerRef} className="flex-1 overflow-auto p-2 sm:p-8 bg-[var(--bg-primary)] flex justify-center items-start print:overflow-visible print:p-0 print:bg-white print:block">
             {isLoading ? (
-              <div className="flex flex-col items-center justify-center py-20">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[var(--accent-primary)] mb-4" />
-                <p className="text-[var(--text-muted)]">{isDeliveryChallan ? "Loading delivery challan..." : isQuotation ? "Loading quotation..." : "Loading invoice..."}</p>
-              </div>
+              <div className="w-full max-w-3xl"><FormSkeleton fields={6} /></div>
             ) : previewTemplate ? (
               <div className="w-full flex justify-center pb-10 print:block print:pb-0">
                 <style type="text/css" media="print" data-modal-print-style="true">{INVOICE_INLINE_PRINT_STYLE}</style>

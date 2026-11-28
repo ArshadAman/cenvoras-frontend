@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
+import { TableRowSkeleton } from "../../components/common/TableSkeleton";
+import { ListRowSkeleton } from "../../components/common/Skeletons";
 import { hrApi } from "../../api/hr";
 import {
   CalendarDaysIcon, PlusIcon, XMarkIcon, MagnifyingGlassIcon,
@@ -342,7 +344,7 @@ function EmployeeMonthlyAttendanceModal({ isOpen, onClose, employee }) {
         {/* Content */}
         <div className="p-6 overflow-y-auto space-y-6 flex-1">
           {loading ? (
-            <div className="text-center py-16 text-[var(--text-muted)] text-sm">Loading attendance details...</div>
+            <div className="p-4"><ListRowSkeleton rows={4} /></div>
           ) : !summary ? (
             <div className="text-center py-16 text-[var(--text-muted)] text-sm">No summary data available.</div>
           ) : (
@@ -465,7 +467,7 @@ export default function Attendance() {
 
   const fetchEmployees = async () => {
     try {
-      const res = await hrApi.getEmployees({ status: 'active', limit: 100 });
+      const res = await hrApi.getEmployees({ status: 'active', page_size: 100, slim: 1 });
       setEmployees(res.data?.results || res.data || []);
     } catch (e) {
       // silently ignore
@@ -640,7 +642,7 @@ export default function Attendance() {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan="4" className="px-6 py-10 text-center text-[var(--text-muted)]">Loading attendance records...</td></tr>
+                  <TableRowSkeleton rows={6} columns={4} />
                 ) : records.length === 0 ? (
                   <tr><td colSpan="4" className="px-6 py-12 text-center text-[var(--text-muted)]">No attendance records found matching filters</td></tr>
                 ) : (

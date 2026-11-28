@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { hrApi } from "../../api/hr";
+import { FormSkeleton } from "../../components/common/Skeletons";
 import {
   AdjustmentsHorizontalIcon, CheckBadgeIcon, ArrowPathIcon
 } from '@heroicons/react/24/outline';
@@ -53,8 +54,8 @@ export default function HRMSSettings() {
 
   if (loading || !settings) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh] text-[var(--text-muted)]">
-        Loading HRMS settings...
+      <div className="max-w-4xl mx-auto p-6">
+        <FormSkeleton fields={6} />
       </div>
     );
   }

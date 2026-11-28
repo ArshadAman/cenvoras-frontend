@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { TableRowSkeleton } from "../../components/common/TableSkeleton";
 import { getExpiryReport } from "../../api/reports";
 import { ArrowLeftIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 import { Link } from "react-router-dom";
@@ -68,7 +69,7 @@ export default function ExpiryReport() {
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
                 {isLoading ? (
-                  <tr><td colSpan="7" className="p-8 text-center text-[var(--text-muted)]">Loading report...</td></tr>
+                  <TableRowSkeleton rows={6} columns={7} />
                 ) : results.length === 0 ? (
                   <tr><td colSpan="7" className="p-8 text-center text-[var(--text-muted)]">No expiring batches found in this window.</td></tr>
                 ) : (

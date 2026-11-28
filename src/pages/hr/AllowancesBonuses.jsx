@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { hrApi } from "../../api/hr";
+import { TableRowSkeleton } from "../../components/common/TableSkeleton";
 import {
   GiftIcon, PlusIcon, CheckBadgeIcon, XMarkIcon,
   TrashIcon, CheckCircleIcon, SparklesIcon, CurrencyRupeeIcon
@@ -403,7 +404,7 @@ export default function AllowancesBonuses() {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan="7" className="px-6 py-10 text-center text-[var(--text-muted)]">Loading records...</td></tr>
+                  <TableRowSkeleton rows={5} columns={7} />
                 ) : filteredItems.length === 0 ? (
                   <tr><td colSpan="7" className="px-6 py-10 text-center text-[var(--text-muted)]">No allowances or bonus records found.</td></tr>
                 ) : (

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { createPortal } from "react-dom";
+import { FormSkeleton } from "../common/Skeletons";
 import { useQuery } from "@tanstack/react-query";
 import { XMarkIcon } from "@heroicons/react/24/outline";
 import { getCreditNote } from "../../api/gst";
@@ -110,7 +111,7 @@ export default function CreditNoteDetailsModal({ isOpen, onClose, creditNoteId }
 
         <div className="p-6 overflow-y-auto space-y-8 flex-1">
           {isLoading ? (
-            <div className="py-12 text-center text-[var(--text-muted)] text-sm">Loading credit note...</div>
+            <FormSkeleton fields={4} />
           ) : isError || !note ? (
             <div className="py-12 text-center text-[var(--status-danger)] text-sm">Failed to load credit note.</div>
           ) : (

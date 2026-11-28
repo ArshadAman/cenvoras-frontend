@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { CardGridSkeleton } from "../../components/common/Skeletons";
 import { getPriceLists, deletePriceList } from "../../api/inventory";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -56,7 +57,7 @@ export default function PriceListList() {
         {/* List */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {isLoading ? (
-             <p className="text-[var(--text-muted)] text-sm">Loading price lists...</p>
+             <div className="col-span-full"><CardGridSkeleton count={3} columns="grid-cols-1 md:grid-cols-2 lg:grid-cols-3" /></div>
           ) : priceLists?.length === 0 ? (
              <p className="text-[var(--text-muted)] text-sm">No price lists found.</p>
           ) : (

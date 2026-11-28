@@ -1,5 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import EmptyState from "../components/common/EmptyState";
+import { ListRowSkeleton } from "../components/common/Skeletons";
+import { TableRowSkeleton } from "../components/common/TableSkeleton";
 import { getCreditNotes, deleteCreditNote } from "../api/gst";
 import { ArrowUturnLeftIcon, TrashIcon, PlusIcon, EyeIcon } from '@heroicons/react/24/outline';
 import { toast } from "react-toastify";
@@ -193,7 +196,7 @@ export default function CreditNoteList() {
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
                 {isLoading ? (
-                  <tr><td colSpan="7" className="px-6 py-12 text-center text-[var(--text-muted)] text-sm">Loading credit notes...</td></tr>
+                  <TableRowSkeleton rows={5} columns={7} />
                 ) : sortedNotes.length === 0 ? (
                   <tr>
                     <td colSpan="7" className="px-6 py-12 text-center text-[var(--text-muted)] text-sm">
@@ -266,12 +269,13 @@ export default function CreditNoteList() {
 
           <div className="lg:hidden p-4 space-y-4">
             {isLoading ? (
-              <div className="text-center py-12 text-[var(--text-muted)] text-sm">Loading credit notes...</div>
+              <ListRowSkeleton rows={4} />
             ) : sortedNotes.length === 0 ? (
-              <div className="text-center py-12 text-[var(--text-muted)] text-sm bg-[var(--bg-primary)]/40 rounded-xl border border-[var(--border-subtle)] p-6">
-                <ArrowUturnLeftIcon className="w-8 h-8 mx-auto mb-2 opacity-40 text-[var(--text-muted)]" />
-                No credit notes found.
-              </div>
+              <EmptyState
+                title="No credit notes found"
+                description="Issued sales returns and credit notes will appear here."
+                className="!my-0"
+              />
             ) : (
               sortedNotes.map((cn) => {
                 const formattedDate = formatCnDate(cn.date);

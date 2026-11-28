@@ -3,6 +3,7 @@ import { GST_STATUS_OPTIONS } from '../utils/gstStatus';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import Loader from '../components/Loader';
+import { CardGridSkeleton, FormSkeleton } from '../components/common/Skeletons';
 import { 
   UserIcon, 
   EnvelopeIcon, 
@@ -1009,13 +1010,12 @@ const Profile = ({ onLogout }) => {
 
   if (isLoading) {
     return (
-      <>
-        <div className="page-bg">
-          <div className="container mx-auto px-4 py-8">
-            <Loader />
-          </div>
+      <div className="page-bg">
+        <div className="container mx-auto px-4 py-8 max-w-5xl space-y-6">
+          <CardGridSkeleton count={3} columns="grid-cols-1 md:grid-cols-3" />
+          <FormSkeleton fields={6} />
         </div>
-      </>
+      </div>
     );
   }
 

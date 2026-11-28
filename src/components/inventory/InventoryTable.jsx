@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import EmptyState from "../common/EmptyState";
 import { downloadProductCsvTemplate, getProducts, bulkDeleteProducts, bulkRestoreProducts, updateProduct, restoreProduct, getManufacturers } from "../../api/inventory";
 import Pagination from "../common/Pagination";
 import { toast } from "react-toastify";
@@ -1119,11 +1120,12 @@ export default function InventoryTable({ onEdit, onView, onDelete, onStockAdjust
               ? data.length === 0
               : ((!data.data || data.data.length === 0) &&
                   (!data.results || data.results.length === 0)))) && (
-          <div className="p-8 text-center text-[var(--text-muted)]">
-            <p>No products found.</p>
-            <p className="text-sm mt-2">
-              Click "Add Product" to create your first inventory item.
-            </p>
+          <div className="p-4">
+            <EmptyState
+              title="No products in inventory"
+              description='Click "Add Product" to create your first SKU and start tracking stock.'
+              className="!my-0"
+            />
           </div>
         )}
       </div>
@@ -1295,11 +1297,12 @@ export default function InventoryTable({ onEdit, onView, onDelete, onStockAdjust
 
         {/* No data message for mobile */}
         {!isLoading && filteredProducts.length === 0 && (
-          <div className="p-8 text-center text-[var(--text-muted)]">
-            <p>No products found.</p>
-            <p className="text-sm mt-2">
-              Click "Add Product" to create your first inventory item.
-            </p>
+          <div className="p-4">
+            <EmptyState
+              title="No products in inventory"
+              description='Click "Add Product" to create your first SKU and start tracking stock.'
+              className="!my-0"
+            />
           </div>
         )}
       </div>
