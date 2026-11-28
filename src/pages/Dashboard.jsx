@@ -31,6 +31,7 @@ import { getCurrencySymbol, formatCurrency } from '../utils/currency';
 import { FINANCIAL_SERIES_COLORS, getChartColor } from '../utils/chartColors';
 import { ListRowSkeleton } from '../components/common/Skeletons';
 import { AnimatedNumber } from '../components/motion/MotionPrimitives';
+import CenvyMascot from '../components/motion/CenvyMascot';
 
 // Skeleton for loading
 function SkeletonCard() {
@@ -254,7 +255,7 @@ export default function Dashboard({ onLogout }) {
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-[var(--text-primary)] mb-1 flex items-center gap-2.5 sm:gap-3">
-              <SparklesIcon className="w-6 h-6 sm:w-8 sm:h-8 text-[var(--accent-primary)] shrink-0" />
+              <CenvyMascot state={isRefreshing || loadingSmart ? 'thinking' : 'idle'} size={42} className="shrink-0" />
               <span className="break-words">
                 {(profileData?.profile?.business_name || profileData?.profile?.parent_business_name) 
                   ? `${profileData.profile.business_name || profileData.profile.parent_business_name} Smart Dashboard` 

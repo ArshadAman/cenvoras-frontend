@@ -9,6 +9,7 @@ import { State, City } from 'country-state-city';
 import Seo from '../components/Seo';
 import AuthPrismCanvas from '../components/3d/AuthPrismCanvas';
 import BrandLogo from '../components/common/BrandLogo';
+import CenvyMascot from '../components/motion/CenvyMascot';
 import { yupGstinOptional } from '../utils/gstin';
 
 const selectStyles = {
@@ -292,9 +293,12 @@ export default function Signup() {
             </div>
 
             <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-6 sm:p-8 shadow-2xl backdrop-blur-xl">
-              <div className="mb-6">
-                <h1 className="text-2xl font-extrabold text-[var(--text-primary)] tracking-tight font-display">Create your account</h1>
-                <p className="text-xs text-[var(--text-muted)] mt-1.5">Start your 14-day full free trial in less than a minute</p>
+              <div className="mb-6 flex items-center justify-between gap-4">
+                <div>
+                  <h1 className="text-2xl font-extrabold text-[var(--text-primary)] tracking-tight font-display">Create your account</h1>
+                  <p className="text-xs text-[var(--text-muted)] mt-1.5">Start your 14-day full free trial in less than a minute</p>
+                </div>
+                <CenvyMascot state={loading ? 'thinking' : 'idle'} size="sm" />
               </div>
 
               {/* Google Sign-Up Gate */}
