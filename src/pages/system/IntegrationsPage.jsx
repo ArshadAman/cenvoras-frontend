@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { ListRowSkeleton } from '../../components/common/Skeletons';
 import { Html5QrcodeScanner } from 'html5-qrcode';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -236,7 +237,7 @@ function EmailTab() {
           </button>
         </div>
         {logsLoading ? (
-          <div className="p-8 text-center text-[var(--text-muted)]">Loading...</div>
+          <div className="p-4"><ListRowSkeleton rows={4} /></div>
         ) : logList.length === 0 ? (
           <div className="p-8 text-center text-[var(--text-muted)]">
             <EnvelopeIcon className="w-10 h-10 mx-auto mb-2 opacity-20" />

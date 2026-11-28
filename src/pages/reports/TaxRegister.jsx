@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
+import { TableRowSkeleton } from "../../components/common/TableSkeleton";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getTaxRegister, getHSNSummary, getGSTR1Export, getTaxRegisterInvoiceDetail, getGSTR1Filing, setGSTR1Filing, downloadGSTR1AdvancesCSV, portalGSTR1 } from "../../api/gst";
 import { extractServerMessage } from "../../utils/fieldErrors";
@@ -207,7 +208,7 @@ export default function TaxRegister() {
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)]/50">
                   {regLoading ? (
-                    <tr><td colSpan="9" className="p-8 text-center text-[var(--text-muted)] font-medium">Loading...</td></tr>
+                    <TableRowSkeleton rows={6} columns={9} />
                   ) : !registerData?.results?.length ? (
                     <tr><td colSpan="9" className="p-8 text-center text-[var(--text-muted)] font-medium">No invoices found for this period.</td></tr>
                   ) : (
@@ -279,7 +280,7 @@ export default function TaxRegister() {
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)]/50">
                   {hsnLoading ? (
-                    <tr><td colSpan="8" className="p-8 text-center text-[var(--text-muted)] font-medium">Loading...</td></tr>
+                    <TableRowSkeleton rows={6} columns={8} />
                   ) : !hsnData?.results?.length ? (
                     <tr><td colSpan="8" className="p-8 text-center text-[var(--text-muted)] font-medium">No HSN data found.</td></tr>
                   ) : (

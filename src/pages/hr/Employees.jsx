@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { hrApi } from "../../api/hr";
+import { TableRowSkeleton } from "../../components/common/TableSkeleton";
 import {
   UserGroupIcon, PlusIcon, PencilIcon, TrashIcon,
   CurrencyRupeeIcon, ClockIcon, XMarkIcon, ArrowTrendingUpIcon,
@@ -552,13 +553,18 @@ export default function Employees() {
   };
   const refreshAfterSave = () => fetchEmployees({ soft: true });
 
+  const lastFocusFetch = React.useRef(0);
   useEffect(() => {
     fetchEmployees();
-    // Salary can also change on other screens (Salary Assignments): refresh when the tab regains focus.
-    const onFocus = () => { if (document.visibilityState === 'visible') fetchEmployees({ soft: true }); };
-    document.addEventListener('visibilitychange', onFocus);
-    window.addEventListener('focus', onFocus);
-    return () => { document.removeEventListener('visibilitychange', onFocus); window.removeEventListener('focus', onFocus); };
+    // Salary can also change on other screens (Salary Assignments): refresh when the tab becomes visible (debounced).
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastFocusFetch.current > 30000) {
+        lastFocusFetch.current = Date.now();
+        fetchEmployees({ soft: true });
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { document.removeEventListener('visibilitychange', onVisible); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
@@ -601,7 +607,7 @@ export default function Employees() {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan="7" className="px-6 py-4 text-center text-[var(--text-muted)]">Loading...</td></tr>
+                  <TableRowSkeleton rows={6} columns={7} />
                 ) : employees.length === 0 ? (
                   <tr><td colSpan="7" className="px-6 py-4 text-center text-[var(--text-muted)]">No employees found</td></tr>
                 ) : (
