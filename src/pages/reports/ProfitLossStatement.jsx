@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
+import { CardGridSkeleton, ChartSkeleton } from "../../components/common/Skeletons";
 import { useQuery } from "@tanstack/react-query";
 import { getProfitLossStatement } from "../../api/gst";
 import { ArrowTrendingUpIcon, ArrowTrendingDownIcon, ArrowLeftIcon, ChartBarIcon } from '@heroicons/react/24/outline';
@@ -53,7 +54,10 @@ export default function ProfitLossStatement() {
         </div>
 
         {isLoading ? (
-          <div className="bento-card p-8 text-center text-[var(--text-muted)] font-medium">Loading...</div>
+          <div className="space-y-6">
+            <CardGridSkeleton count={4} />
+            <ChartSkeleton height="h-64" />
+          </div>
         ) : !data ? (
           <div className="bento-card p-8 text-center text-[var(--text-muted)] font-medium">No data available.</div>
         ) : (

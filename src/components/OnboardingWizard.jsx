@@ -1,5 +1,9 @@
 import React, { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'framer-motion';
+import CenvyMascot from './motion/CenvyMascot';
+import { triggerMilestone } from './motion/milestoneBus';
+import { SPRING_EXPRESSIVE, EASE_SMOOTH } from './motion/motionTokens';
 import { toast } from 'react-toastify';
 import Select from 'react-select';
 import { State, City } from 'country-state-city';
@@ -105,6 +109,11 @@ export default function OnboardingWizard({ profile, onClose }) {
       queryClient.invalidateQueries(['userProfile']);
       localStorage.removeItem('onboarding_wizard_draft'); // Clean up draft on success
       toast.success('Business profile ready — you can now issue GST-compliant invoices.');
+      triggerMilestone(
+        'onboarding_complete',
+        'Workspace Ready!',
+        'Your business profile is configured. You are ready to issue GST-compliant invoices.'
+      );
       
       setIsOpen(false);
       if (onClose) onClose();
@@ -242,10 +251,11 @@ export default function OnboardingWizard({ profile, onClose }) {
         </button>
 
         {/* Brand Header */}
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-2xl bg-[var(--accent-primary)]/15 flex items-center justify-center border border-[var(--accent-primary)]/30">
-            <SparklesIcon className="w-6 h-6 text-[var(--accent-primary)]" />
-          </div>
+        <div className="flex items-center gap-3.5 mb-6">
+          <CenvyMascot
+            state={setupProfileMutation.isPending ? 'thinking' : currentStep === 3 ? 'celebrating' : 'idle'}
+            size="sm"
+          />
           <div>
             <h3 className="text-xl font-bold text-[var(--text-primary)] tracking-wide">Complete Business Onboarding</h3>
             <p className="text-xs text-[var(--accent-primary)] font-semibold tracking-wider uppercase mt-0.5">Step {currentStep} of 3</p>

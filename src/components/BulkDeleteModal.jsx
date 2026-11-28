@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { AnimatePresence, motion as Motion } from 'framer-motion';
+import { SPRING_SNAPPY, EASE_SMOOTH } from './motion/motionTokens';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
@@ -81,13 +83,26 @@ const BulkDeleteModal = ({
     }
   };
 
-  if (!isOpen) return null;
-
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-      <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose}></div>
-      <div className="relative w-full max-w-md bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-2xl shadow-2xl animate-fade-up overflow-hidden my-auto">
-        <div className="p-5 sm:p-6">
+    <AnimatePresence>
+      {isOpen && (
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+          <Motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15, ease: EASE_SMOOTH }}
+            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
+            onClick={onClose}
+          />
+          <Motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 4 }}
+            transition={SPRING_SNAPPY}
+            className="relative w-full max-w-md bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-2xl shadow-2xl overflow-hidden my-auto"
+          >
+            <div className="p-5 sm:p-6">
           <div className="flex items-center gap-4">
             <div className="flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)]">
               <svg className="h-6 w-6 text-[var(--status-danger)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -177,8 +192,10 @@ const BulkDeleteModal = ({
             )}
           </button>
         </div>
-      </div>
-    </div>,
+          </Motion.div>
+        </div>
+      )}
+    </AnimatePresence>,
     document.body
   );
 };

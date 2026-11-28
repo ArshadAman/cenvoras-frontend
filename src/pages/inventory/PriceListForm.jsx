@@ -1,5 +1,6 @@
 import React from "react";
 import { Formik, Form, Field, FieldArray, ErrorMessage } from "formik";
+import { FormSkeleton } from "../../components/common/Skeletons";
 import * as Yup from "yup";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createPriceList, getPriceList, updatePriceList, getProducts } from "../../api/inventory";
@@ -48,7 +49,7 @@ export default function PriceListForm() {
     onError: (err) => toast.error(err.message || "Failed to save price list"),
   });
 
-  if (isEdit && isLoading) return <><div className="p-10 text-white">Loading...</div></>;
+  if (isEdit && isLoading) return <div className="p-6 max-w-4xl mx-auto"><FormSkeleton fields={6} /></div>;
 
   const initialValues = {
     name: priceList?.name || "",

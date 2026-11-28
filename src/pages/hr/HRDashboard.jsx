@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { CardGridSkeleton, ChartSkeleton } from "../../components/common/Skeletons";
 import { Link, useNavigate } from "react-router-dom";
 import { hrApi } from "../../api/hr";
 import {
@@ -800,26 +801,44 @@ export default function HRDashboard() {
       setDeptModal({ open: false, item: null }); fetchAll();
     } catch (e) { toast.error(e.response?.data?.name?.[0] || "Failed"); }
   };
+  const refreshMetrics = async () => {
+    try { const res = await hrApi.getHRDashboard(); setMetrics(res.data); } catch {}
+  };
   const handleDeleteDept = async (dept) => {
     if (!window.confirm(`Delete "${dept.name}"?`)) return;
-    try { await hrApi.deleteDepartment(dept.id); toast.success("Deleted"); fetchAll(); }
+    try {
+      await hrApi.deleteDepartment(dept.id);
+      toast.success("Deleted");
+      setDepartments(prev => prev.filter(d => d.id !== dept.id));
+    }
     catch (e) { toast.error(e.response?.data?.detail || "Cannot delete — employees assigned"); }
   };
   const handleSaveDesig = async (name) => {
     try {
       if (desigModal.item) { await hrApi.updateDesignation(desigModal.item.id, { name }); toast.success("Updated"); }
       else { await hrApi.createDesignation({ name }); toast.success("Created"); }
-      setDesigModal({ open: false, item: null }); fetchAll();
+      setDesigModal({ open: false, item: null });
+      const res = await hrApi.getDesignations();
+      setDesignations(res.data?.results || res.data || []);
     } catch (e) { toast.error(e.response?.data?.name?.[0] || "Failed"); }
   };
   const handleDeleteDesig = async (d) => {
     if (!window.confirm(`Delete "${d.name}"?`)) return;
-    try { await hrApi.deleteDesignation(d.id); toast.success("Deleted"); fetchAll(); }
+    try {
+      await hrApi.deleteDesignation(d.id);
+      toast.success("Deleted");
+      setDesignations(prev => prev.filter(item => item.id !== d.id));
+    }
     catch (e) { toast.error(e.response?.data?.detail || "Cannot delete — employees assigned"); }
   };
   const handleDeleteEmployee = async (emp) => {
     if (!window.confirm(`Delete "${emp.full_name}"?`)) return;
-    try { await hrApi.deleteEmployee(emp.id); toast.success("Deleted"); fetchAll(); }
+    try {
+      await hrApi.deleteEmployee(emp.id);
+      toast.success("Deleted");
+      setEmployees(prev => prev.filter(e => e.id !== emp.id));
+      refreshMetrics();
+    }
     catch (e) { toast.error(e.response?.data?.detail || "Failed to delete employee"); }
   };
   const handleDeleteNotification = async (id) => {
@@ -827,7 +846,7 @@ export default function HRDashboard() {
     try {
       await hrApi.deleteNotification(id);
       toast.success("Notification deleted successfully");
-      fetchAll();
+      setNotifications(prev => prev.filter(n => n.id !== id));
     } catch (err) {
       toast.error("Failed to delete notification");
     }
@@ -838,25 +857,43 @@ export default function HRDashboard() {
       await hrApi.deleteTask(id);
       toast.success("Task deleted successfully");
       setSelectedTask(null);
-      fetchAll();
+      setTasks(prev => prev.filter(t => t.id !== id));
     } catch (err) {
       toast.error("Failed to delete task");
     }
   };
   const handleApproveLeave = async (id) => {
-    try { await hrApi.approveLeave(id); toast.success("Approved"); fetchAll(); }
+    try {
+      await hrApi.approveLeave(id);
+      toast.success("Approved");
+      setLeaves(prev => prev.map(l => l.id === id ? { ...l, status: 'approved' } : l));
+      refreshMetrics();
+    }
     catch { toast.error("Failed to approve"); }
   };
   const handleRejectLeave = async (id) => {
-    try { await hrApi.rejectLeave(id); toast.success("Rejected"); fetchAll(); }
+    try {
+      await hrApi.rejectLeave(id);
+      toast.success("Rejected");
+      setLeaves(prev => prev.map(l => l.id === id ? { ...l, status: 'rejected' } : l));
+      refreshMetrics();
+    }
     catch { toast.error("Failed to reject"); }
   };
   const handleResolveQuery = async (id) => {
-    try { await hrApi.updateQuery(id, { status: 'resolved' }); toast.success("Query resolved"); fetchAll(); }
+    try {
+      await hrApi.updateQuery(id, { status: 'resolved' });
+      toast.success("Query resolved");
+      setQueries(prev => prev.map(q => q.id === id ? { ...q, status: 'resolved' } : q));
+    }
     catch { toast.error("Failed to resolve query"); }
   };
   const handleRejectQuery = async (id) => {
-    try { await hrApi.updateQuery(id, { status: 'rejected' }); toast.success("Query rejected"); fetchAll(); }
+    try {
+      await hrApi.updateQuery(id, { status: 'rejected' });
+      toast.success("Query rejected");
+      setQueries(prev => prev.map(q => q.id === id ? { ...q, status: 'rejected' } : q));
+    }
     catch { toast.error("Failed to reject query"); }
   };
 
@@ -900,7 +937,10 @@ export default function HRDashboard() {
       </div>
 
       {loading ? (
-        <div className="text-center text-[var(--text-muted)] py-20">Loading...</div>
+        <div className="space-y-6">
+          <CardGridSkeleton count={4} />
+          <ChartSkeleton height="h-72" />
+        </div>
       ) : (
         <>
           {/* ── OVERVIEW ── */}

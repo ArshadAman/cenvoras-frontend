@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { hrApi } from "../../api/hr";
+import { TableRowSkeleton } from "../../components/common/TableSkeleton";
 import { PaperAirplaneIcon, PlusIcon, CheckIcon, XMarkIcon, EyeIcon } from '@heroicons/react/24/outline';
 import { showErrorToast, showSuccessToast } from "../../utils/toastUtils";
 
@@ -496,7 +497,7 @@ export default function LeaveApplications() {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan="5" className="px-6 py-4 text-center text-[var(--text-muted)]">Loading...</td></tr>
+                  <TableRowSkeleton rows={5} columns={5} />
                 ) : applications.length === 0 ? (
                   <tr><td colSpan="5" className="px-6 py-10 text-center text-[var(--text-muted)]">No leave applications found</td></tr>
                 ) : (

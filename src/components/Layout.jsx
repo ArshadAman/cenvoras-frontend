@@ -2,6 +2,8 @@ import { canAccessModule } from '../utils/modulePermissions';
 import React, { useState, useEffect } from "react";
 import ErrorBoundary from './ErrorBoundary'
 import { Link, useLocation } from "react-router-dom";
+import { AnimatePresence, motion as Motion } from 'framer-motion';
+import { EASE_SMOOTH } from './motion/motionTokens';
 import { useQuery } from '@tanstack/react-query';
 import { getUserProfile } from '../api/users';
 import GstStatusConfirmBanner from './GstStatusConfirmBanner';
@@ -1067,7 +1069,17 @@ export default function Layout({ children, onLogout }) {
           ) : (
             <>
               <GstStatusConfirmBanner profileData={profileData} isAdmin={role === 'admin'} />
-              {children}
+              <AnimatePresence mode="wait" initial={false}>
+                <Motion.div
+                  key={location.pathname}
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.14, ease: EASE_SMOOTH }}
+                >
+                  {children}
+                </Motion.div>
+              </AnimatePresence>
             </>
           )}
           </main>

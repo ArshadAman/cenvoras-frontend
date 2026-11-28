@@ -84,6 +84,7 @@ import BankReconciliation from './pages/financial/BankReconciliation'
 import ManualJournal from './pages/financial/ManualJournal'
 import ReAuthenticateModal from './components/auth/ReAuthenticateModal'
 import OfflineBanner from './components/common/OfflineBanner'
+import MilestoneCelebrationListener from './components/motion/MilestoneCelebration'
 import { ToastContainer } from 'react-toastify'
 import 'react-toastify/dist/ReactToastify.css'
 
@@ -122,6 +123,7 @@ function App() {
     <Router>
       <ToastContainer position="top-right" autoClose={3000} limit={2} pauseOnFocusLoss={false} theme="dark" newestOnTop style={{ zIndex: 2147483647 }} />
       <OfflineBanner />
+      <MilestoneCelebrationListener />
       <ReAuthenticateModal />
       <Routes>
         <Route

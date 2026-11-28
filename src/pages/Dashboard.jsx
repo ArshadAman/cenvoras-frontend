@@ -29,17 +29,19 @@ import { getKolkataMonthBounds } from '../utils/date'
 import { getGSTR1Export } from '../api/gst'
 import { getCurrencySymbol, formatCurrency } from '../utils/currency';
 import { FINANCIAL_SERIES_COLORS, getChartColor } from '../utils/chartColors';
+import { ListRowSkeleton } from '../components/common/Skeletons';
+import { AnimatedNumber } from '../components/motion/MotionPrimitives';
 
 // Skeleton for loading
 function SkeletonCard() {
   return (
-    <div className="bento-card !p-4 sm:!p-5 flex flex-col justify-between h-36 sm:h-40 animate-pulse bg-[var(--bg-surface)] border-[var(--border-subtle)]">
+    <div className="bento-card !p-4 sm:!p-5 flex flex-col justify-between h-36 sm:h-40 cenvora-shimmer bg-[var(--bg-surface)] border-[var(--border-subtle)]">
       <div className="flex justify-between items-start">
-        <div className="h-8 w-8 sm:h-9 sm:w-9 bg-white/10 rounded-xl"></div>
+        <div className="h-8 w-8 sm:h-9 sm:w-9 bg-[var(--text-muted)]/15 rounded-xl"></div>
       </div>
       <div className="space-y-2 sm:space-y-2.5">
-        <div className="h-6 sm:h-7 w-24 sm:w-28 bg-white/10 rounded-lg"></div>
-        <div className="h-3 sm:h-3.5 w-16 sm:w-20 bg-white/5 rounded"></div>
+        <div className="h-6 sm:h-7 w-24 sm:w-28 bg-[var(--text-muted)]/20 rounded-lg"></div>
+        <div className="h-3 sm:h-3.5 w-16 sm:w-20 bg-[var(--text-muted)]/10 rounded"></div>
       </div>
     </div>
   )
@@ -497,15 +499,7 @@ export default function Dashboard({ onLogout }) {
               {(() => {
                 const salesList = Array.isArray(sales) ? sales : sales?.data || sales?.results || [];
                 if (loadingSales) {
-                  return Array(5).fill({}).map((_, i) => (
-                    <div key={i} className="p-4 animate-pulse flex gap-4">
-                      <div className="h-10 w-10 bg-[var(--border-subtle)] rounded-full"></div>
-                      <div className="flex-1 space-y-2">
-                        <div className="h-4 w-1/3 bg-[var(--border-subtle)] rounded"></div>
-                        <div className="h-3 w-1/4 bg-[var(--border-subtle)] rounded"></div>
-                      </div>
-                    </div>
-                  ));
+                  return <div className="p-4"><ListRowSkeleton rows={5} /></div>;
                 }
                 if (salesList.length === 0) {
                   return (
@@ -551,15 +545,7 @@ export default function Dashboard({ onLogout }) {
               {(() => {
                 const purchasesList = Array.isArray(purchases) ? purchases : purchases?.data || purchases?.results || [];
                 if (loadingPurchases) {
-                  return Array(5).fill({}).map((_, i) => (
-                    <div key={i} className="p-4 animate-pulse flex gap-4">
-                      <div className="h-10 w-10 bg-[var(--border-subtle)] rounded-full"></div>
-                      <div className="flex-1 space-y-2">
-                        <div className="h-4 w-1/3 bg-[var(--border-subtle)] rounded"></div>
-                        <div className="h-3 w-1/4 bg-[var(--border-subtle)] rounded"></div>
-                      </div>
-                    </div>
-                  ));
+                  return <div className="p-4"><ListRowSkeleton rows={5} /></div>;
                 }
                 if (purchasesList.length === 0) {
                   return (

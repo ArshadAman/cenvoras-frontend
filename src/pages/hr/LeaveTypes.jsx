@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { hrApi } from "../../api/hr";
+import { TableRowSkeleton } from "../../components/common/TableSkeleton";
 import { TagIcon, PlusIcon, PencilIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { toast } from "react-toastify";
 import LeaveTypeModal from "./LeaveTypeModal";
@@ -81,7 +82,7 @@ export default function LeaveTypes() {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan="5" className="px-6 py-4 text-center">Loading...</td></tr>
+                  <TableRowSkeleton rows={5} columns={5} />
                 ) : leaveTypes.length === 0 ? (
                   <tr><td colSpan="5" className="px-6 py-4 text-center">No leave types found</td></tr>
                 ) : (

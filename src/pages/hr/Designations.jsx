@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { hrApi } from "../../api/hr";
+import { TableRowSkeleton } from "../../components/common/TableSkeleton";
 import { BriefcaseIcon, PlusIcon, PencilIcon, TrashIcon, CloudArrowDownIcon } from '@heroicons/react/24/outline';
 import { toast } from "react-toastify";
 import SimpleFormModal from "./SimpleFormModal";
@@ -91,7 +92,7 @@ export default function Designations() {
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan="2" className="px-6 py-4 text-center">Loading...</td></tr>
+                  <TableRowSkeleton rows={5} columns={2} />
                 ) : designations.length === 0 ? (
                   <tr>
                     <td colSpan="2" className="px-6 py-12 text-center">

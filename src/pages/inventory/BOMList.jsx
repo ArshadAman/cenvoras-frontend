@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { TableRowSkeleton } from "../../components/common/TableSkeleton";
 import { getBOMs } from "../../api/bom";
 import { PlusIcon, PencilSquareIcon, TrashIcon } from '@heroicons/react/24/outline';
 import BOMForm from "../../components/inventory/BOMForm";
@@ -59,7 +60,7 @@ export default function BOMList() {
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
                 {isLoading ? (
-                    <tr><td colSpan="5" className="p-8 text-center text-[var(--text-muted)]">Loading...</td></tr>
+                    <TableRowSkeleton rows={5} columns={5} />
                 ) : boms.length === 0 ? (
                     <tr><td colSpan="5" className="p-8 text-center text-[var(--text-muted)]">No BOMs found. Create one to get started.</td></tr>
                 ) : (
