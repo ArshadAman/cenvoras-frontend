@@ -1,51 +1,46 @@
 import React from 'react';
 import { motion as Motion, useReducedMotion } from 'framer-motion';
 
+function getCompanyInitials(name) {
+  const cleaned = String(name || '').trim();
+  if (!cleaned) return 'C';
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length === 1) {
+    return words[0].slice(0, 1).toUpperCase();
+  }
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
+}
+
 /**
- * CenvoraMonogram — Crisp geometric CV monogram emblem for page/company headers.
- * Replaces the generic blue dot with an architectural brand mark that subtly animates while syncing.
+ * CompanyMonogram — Dynamic initials emblem for any workspace/company header
+ * (e.g. "RE" for Raj Enterprise, "KB" for Kamal Builders, "G" for Google).
  */
-export function CenvoraMonogram({ isActive = false, size = 42, className = '' }) {
+export function CompanyMonogram({ name = '', isActive = false, size = 42, className = '' }) {
   const prefersReduced = useReducedMotion();
+  const initials = getCompanyInitials(name);
+  const fontSize = initials.length === 1 ? Math.round(size * 0.44) : Math.round(size * 0.36);
 
   return (
     <div
-      className={`relative inline-flex items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-sm shrink-0 overflow-hidden ${className}`}
+      className={`relative inline-flex items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-sm shrink-0 overflow-hidden select-none ${className}`}
       style={{ width: size, height: size }}
       aria-hidden="true"
     >
       {/* Subtle ambient corner sheen */}
       <div
-        className="pointer-events-none absolute inset-0 opacity-20"
+        className="pointer-events-none absolute inset-0 opacity-15"
         style={{
           background:
-            'radial-gradient(circle at 20% 20%, var(--accent-primary), transparent 68%)',
+            'radial-gradient(circle at 20% 15%, var(--accent-primary), transparent 70%)',
         }}
       />
 
-      {/* Geometric interlocking C + V ledger mark */}
-      <svg
-        viewBox="0 0 36 36"
-        fill="none"
-        className="relative z-10 w-[68%] h-[68%]"
-        xmlns="http://www.w3.org/2000/svg"
+      <span
+        className="relative z-10 font-bold tracking-tight text-[var(--text-primary)] leading-none"
+        style={{ fontSize }}
       >
-        {/* Outer architectural C arc */}
-        <path
-          d="M23.5 10.2A9.5 9.5 0 1 0 23.5 25.8"
-          stroke="var(--accent-primary)"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-        />
-        {/* Inner precision V / ledger check */}
-        <path
-          d="M13.5 15.2L18.2 21.8L27.5 11.2"
-          stroke="var(--text-primary)"
-          strokeWidth="2.4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+        {initials}
+      </span>
 
       {/* Subtle orbital activity ring when refreshing/syncing */}
       {isActive && !prefersReduced && (
@@ -61,79 +56,25 @@ export function CenvoraMonogram({ isActive = false, size = 42, className = '' })
 }
 
 /**
- * WorkspaceLiveIcon — Sleek telemetry waveform emblem for the Workspace Live status card.
- * Uses animated equalizer bars instead of a plain dot.
+ * LiveBeacon — Crisp emerald-green live status indicator.
  */
-export function WorkspaceLiveIcon({ isSyncing = false, size = 34, className = '' }) {
+export function LiveBeacon({ isSyncing = false, className = '' }) {
   const prefersReduced = useReducedMotion();
 
-  const bars = [
-    { x: 7, minH: 6, maxH: 13, delay: 0 },
-    { x: 13, minH: 11, maxH: 16, delay: 0.15 },
-    { x: 19, minH: 8, maxH: 14, delay: 0.3 },
-  ];
-
   return (
-    <div
-      className={`relative inline-flex items-center justify-center rounded-lg border border-[var(--accent-primary)]/25 bg-[var(--accent-primary)]/10 text-[var(--accent-primary)] shrink-0 ${className}`}
-      style={{ width: size, height: size }}
-      aria-hidden="true"
-    >
-      <svg
-        viewBox="0 0 28 24"
-        fill="none"
-        className="w-[64%] h-[64%]"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        {bars.map((bar, idx) => {
-          const restH = bar.minH;
-          const restY = (24 - restH) / 2;
-          const activeH = bar.maxH;
-          const activeY = (24 - activeH) / 2;
-
-          if (prefersReduced) {
-            return (
-              <rect
-                key={idx}
-                x={bar.x}
-                y={restY}
-                width="3"
-                height={restH}
-                rx="1.5"
-                fill="currentColor"
-              />
-            );
-          }
-
-          return (
-            <Motion.rect
-              key={idx}
-              x={bar.x}
-              width="3"
-              rx="1.5"
-              fill="currentColor"
-              initial={{ height: restH, y: restY }}
-              animate={
-                isSyncing
-                  ? {
-                      height: [restH, activeH, restH],
-                      y: [restY, activeY, restY],
-                    }
-                  : {
-                      height: [restH, restH + 2.5, restH],
-                      y: [restY, restY - 1.25, restY],
-                    }
-              }
-              transition={{
-                duration: isSyncing ? 0.75 : 2.2,
-                repeat: Infinity,
-                delay: bar.delay,
-                ease: 'easeInOut',
-              }}
-            />
-          );
-        })}
-      </svg>
-    </div>
+    <span className={`relative inline-flex h-2.5 w-2.5 shrink-0 ${className}`} aria-hidden="true">
+      {!prefersReduced && (
+        <span
+          className={`absolute inline-flex h-full w-full rounded-full opacity-75 animate-ping ${
+            isSyncing ? 'bg-amber-400' : 'bg-emerald-400'
+          }`}
+        />
+      )}
+      <span
+        className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
+          isSyncing ? 'bg-amber-500' : 'bg-emerald-500'
+        }`}
+      />
+    </span>
   );
 }
