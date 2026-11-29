@@ -1,11 +1,11 @@
 import { canAccessModule } from '../utils/modulePermissions';
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import ErrorBoundary from './ErrorBoundary'
 import { Link, useLocation } from "react-router-dom";
 import { AnimatePresence, motion as Motion } from 'framer-motion';
 import { EASE_SMOOTH } from './motion/motionTokens';
 import { useQuery, useIsFetching, useIsMutating } from '@tanstack/react-query';
-import { WorkspaceLiveIcon } from './common/BrandMarks';
+import { LiveBeacon } from './common/BrandMarks';
 import { getUserProfile } from '../api/users';
 import GstStatusConfirmBanner from './GstStatusConfirmBanner';
 import { getSubscriptionEntitlements } from '../api/subscription';
@@ -68,25 +68,30 @@ export default function Layout({ children, onLogout }) {
     }
   });
 
-  const [isFooterDrawerOpen, setIsFooterDrawerOpen] = useState(() => {
-    try {
-      return localStorage.getItem("sidebar_footer_expanded") === "true";
-    } catch {
-      return false;
-    }
-  });
+  const [isFooterMenuOpen, setIsFooterMenuOpen] = useState(false);
+  const footerMenuRef = useRef(null);
 
-  const toggleFooterDrawer = () => {
-    setIsFooterDrawerOpen((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem("sidebar_footer_expanded", String(next));
-      } catch {
-        // Ignore storage write errors in restricted contexts
+  useEffect(() => {
+    setIsFooterMenuOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!isFooterMenuOpen) return undefined;
+    const handlePointerDown = (e) => {
+      if (footerMenuRef.current && !footerMenuRef.current.contains(e.target)) {
+        setIsFooterMenuOpen(false);
       }
-      return next;
-    });
-  };
+    };
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') setIsFooterMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleEscape);
+    };
+  }, [isFooterMenuOpen]);
 
   const toggleSidebar = () => {
     setIsSidebarCollapsed((prev) => {
@@ -684,107 +689,85 @@ export default function Layout({ children, onLogout }) {
           })}
         </nav>
         
-        {/* Bottom section — always visible, never scrolls away */}
-        <div className={`flex-shrink-0 pt-2.5 pb-4 border-t border-[var(--border-default)] space-y-2 transition-all duration-300 ${
-          isSidebarCollapsed ? 'px-2 flex flex-col items-center' : 'px-3.5'
-        }`}>
+        {/* Bottom section — sleek single-row dock + upward floating popover */}
+        <div
+          ref={footerMenuRef}
+          className={`relative flex-shrink-0 pt-2.5 pb-3.5 border-t border-[var(--border-default)] transition-all duration-300 ${
+            isSidebarCollapsed ? 'px-2 flex flex-col items-center space-y-2' : 'px-3.5'
+          }`}
+        >
           {!isSidebarCollapsed ? (
             <>
-              {/* Collapsible Preferences & More Drawer Toggle */}
-              <button
-                type="button"
-                onClick={toggleFooterDrawer}
-                aria-expanded={isFooterDrawerOpen}
-                aria-controls="sidebar-footer-drawer"
-                className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/70 border border-transparent hover:border-[var(--border-subtle)] transition-all duration-150 cursor-pointer select-none"
-              >
-                <span className="flex items-center gap-2 min-w-0">
-                  <AdjustmentsHorizontalIcon className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
-                  <span className="truncate">Preferences &amp; More</span>
-                </span>
-                <span className="flex items-center gap-1.5 shrink-0">
-                  {!isFooterDrawerOpen && planBadgeReady && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
-                      {isVipAccess ? 'VIP' : displayPlanName}
-                    </span>
-                  )}
-                  <ChevronDownIcon
-                    className={`w-3.5 h-3.5 text-[var(--text-muted)] transition-transform duration-200 ${
-                      isFooterDrawerOpen ? 'rotate-180' : 'rotate-0'
-                    }`}
-                  />
-                </span>
-              </button>
-
-              <AnimatePresence initial={false}>
-                {isFooterDrawerOpen && (
+              <AnimatePresence>
+                {isFooterMenuOpen && (
                   <Motion.div
-                    id="sidebar-footer-drawer"
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.2, ease: EASE_SMOOTH }}
-                    className="overflow-hidden space-y-2"
+                    id="sidebar-footer-popover"
+                    role="menu"
+                    initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                    transition={{ duration: 0.16, ease: EASE_SMOOTH }}
+                    className="absolute bottom-full left-3.5 right-3.5 mb-2 z-[60] rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)]/95 backdrop-blur-xl shadow-2xl p-2 space-y-1"
                   >
-                    {/* Theme Toggle */}
-                    <div className="w-full flex justify-center py-1">
-                      <ThemeToggle showLabel />
+                    {/* Workspace Live Status + Theme Toggle */}
+                    <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[var(--bg-primary)]/70 border border-[var(--border-subtle)]">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <LiveBeacon isSyncing={isSyncing} />
+                        <div className="min-w-0">
+                          <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                            {isSyncing ? 'Syncing workspace…' : 'Workspace live'}
+                          </div>
+                          <div className="text-[10px] text-[var(--text-muted)] truncate">
+                            {currentPlanName} plan
+                          </div>
+                        </div>
+                      </div>
+                      <ThemeToggle showLabel={false} />
                     </div>
+
+                    <div className="my-1 border-t border-[var(--border-subtle)]" />
 
                     <Link
                       to="/contact"
-                      className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition-all duration-200 w-full ${
+                      onClick={() => setIsFooterMenuOpen(false)}
+                      className={`flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition-colors w-full ${
                         location.pathname === '/contact'
-                          ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--accent-primary)] font-bold shadow-sm'
-                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/60'
+                          ? 'bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--accent-primary)] font-semibold'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-primary)]/60'
                       }`}
-                      title="Contact Us"
                     >
-                      <ChatBubbleLeftRightIcon className={`w-5 h-5 shrink-0 transition-colors duration-200 ${
+                      <ChatBubbleLeftRightIcon className={`w-4 h-4 shrink-0 ${
                         location.pathname === '/contact' ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'
                       }`} />
-                      <span className="text-sm flex-1 truncate">Contact Us</span>
+                      <span className="flex-1 truncate">Contact Us</span>
                     </Link>
 
-                    {/* Coming Soon Button */}
                     <Link
                       to="/coming-soon"
-                      className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition-all duration-200 w-full ${
+                      onClick={() => setIsFooterMenuOpen(false)}
+                      className={`flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium transition-colors w-full ${
                         location.pathname === '/coming-soon'
-                          ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--accent-primary)] font-bold shadow-sm'
-                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/60'
+                          ? 'bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--accent-primary)] font-semibold'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-primary)]/60'
                       }`}
-                      title="Coming Soon"
                     >
-                      <BeakerIcon className={`w-5 h-5 shrink-0 transition-colors duration-200 ${
+                      <BeakerIcon className={`w-4 h-4 shrink-0 ${
                         location.pathname === '/coming-soon' ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'
                       }`} />
-                      <span className="text-sm flex-1 truncate">Coming Soon</span>
-                      <span className="px-1.5 py-0.5 rounded text-xs font-bold tracking-wider bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-default)] uppercase shrink-0">New</span>
+                      <span className="flex-1 truncate">Coming Soon</span>
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold tracking-wider bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-default)] uppercase shrink-0">New</span>
                     </Link>
 
-                    {/* Live Workspace Status */}
-                    <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[var(--bg-surface)]/70 border border-[var(--border-subtle)]">
-                      <WorkspaceLiveIcon isSyncing={isSyncing} size={34} />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
-                          {isSyncing ? 'Syncing workspace…' : 'Workspace live'}
-                        </div>
-                        <div className="text-[10px] text-[var(--text-muted)] truncate">
-                          {currentPlanName} plan
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Keyboard Shortcuts */}
                     <button
                       type="button"
-                      onClick={() => setIsShortcutsOpen(true)}
-                      className="w-full flex items-center justify-between px-4 py-2 rounded-xl text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/60 transition-colors cursor-pointer"
-                      title="Keyboard Shortcuts (?)"
+                      onClick={() => {
+                        setIsFooterMenuOpen(false);
+                        setIsShortcutsOpen(true);
+                      }}
+                      className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-primary)]/60 transition-colors cursor-pointer"
                     >
-                      <span className="flex items-center gap-2">
-                        <CommandLineIcon className="w-4 h-4 text-[var(--text-muted)]" />
+                      <span className="flex items-center gap-2.5">
+                        <CommandLineIcon className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
                         <span>Keyboard Shortcuts</span>
                       </span>
                       <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)] font-mono text-[10px]">?</kbd>
@@ -793,16 +776,49 @@ export default function Layout({ children, onLogout }) {
                 )}
               </AnimatePresence>
 
-              {/* Sign Out — always visible */}
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="btn-secondary !w-full !text-xs !py-2.5 flex items-center justify-center gap-2 cursor-pointer"
-                title="Sign Out"
-              >
-                <ArrowRightOnRectangleIcon className="w-4 h-4 shrink-0" />
-                <span>Sign Out</span>
-              </button>
+              {/* Single-row compact bottom dock */}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsFooterMenuOpen((prev) => !prev)}
+                  aria-expanded={isFooterMenuOpen}
+                  aria-controls="sidebar-footer-popover"
+                  aria-haspopup="menu"
+                  className={`flex-1 min-w-0 flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition-all duration-150 cursor-pointer select-none ${
+                    isFooterMenuOpen
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--accent-primary)] shadow-sm'
+                      : 'bg-[var(--bg-surface)]/70 text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-[var(--border-default)] hover:border-[var(--border-hover)]'
+                  }`}
+                  title="Workspace status, theme & tools"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <LiveBeacon isSyncing={isSyncing} />
+                    <span className="truncate">More</span>
+                  </span>
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    {planBadgeReady && (
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[var(--bg-primary)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
+                        {isVipAccess ? 'VIP' : displayPlanName}
+                      </span>
+                    )}
+                    <ChevronDownIcon
+                      className={`w-3.5 h-3.5 text-[var(--text-muted)] transition-transform duration-200 ${
+                        isFooterMenuOpen ? 'rotate-0' : 'rotate-180'
+                      }`}
+                    />
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="btn-secondary !w-auto !px-3 !py-2 !text-xs flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                  title="Sign Out"
+                >
+                  <ArrowRightOnRectangleIcon className="w-4 h-4 shrink-0" />
+                  <span>Sign Out</span>
+                </button>
+              </div>
             </>
           ) : (
             <>
