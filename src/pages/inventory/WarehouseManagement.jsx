@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
 import { getWarehouses, createWarehouse, getStockPoints } from "../../api/inventory";
 import { updateWarehouse, deleteWarehouse } from "../../api/reports";
+import { toast } from "react-toastify";
 import {
   BuildingStorefrontIcon,
   PlusIcon,
@@ -99,7 +100,7 @@ export default function WarehouseManagement() {
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [editingWarehouse, setEditingWarehouse] = useState(null);
-  const [formData, setFormData] = useState({ name: "", address: "" });
+  const [formData, setFormData] = useState({ name: "", address: "", gstin: "" });
   const [expandedWarehouse, setExpandedWarehouse] = useState(null);
   const [error, setError] = useState("");
   const [viewBatch, setViewBatch] = useState(null);
@@ -150,19 +151,27 @@ export default function WarehouseManagement() {
     mutationFn: deleteWarehouse,
     onSuccess: () => {
       queryClient.invalidateQueries(["warehouses"]);
+      toast.success("Warehouse deleted.");
+    },
+    onError: (err) => {
+      const msg =
+        err.response?.data?.detail ||
+        err.response?.data?.error ||
+        "Cannot delete this warehouse because it has linked stock transfers or inventory.";
+      toast.error(msg);
     },
   });
 
   const resetForm = () => {
     setShowForm(false);
     setEditingWarehouse(null);
-    setFormData({ name: "", address: "" });
+    setFormData({ name: "", address: "", gstin: "" });
     setError("");
   };
 
   const handleEdit = (wh) => {
     setEditingWarehouse(wh);
-    setFormData({ name: wh.name, address: wh.address || "" });
+    setFormData({ name: wh.name, address: wh.address || "", gstin: wh.gstin || "" });
     setShowForm(true);
     setError("");
   };
@@ -253,6 +262,21 @@ export default function WarehouseManagement() {
                   }
                   placeholder="e.g. Plot 12, Industrial Area"
                   className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-3 text-[var(--text-primary)] text-sm placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none"
+                />
+              </div>
+              <div className="flex-1">
+                <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
+                  GSTIN (optional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={15}
+                  value={formData.gstin}
+                  onChange={(e) =>
+                    setFormData({ ...formData, gstin: e.target.value.toUpperCase() })
+                  }
+                  placeholder="Blank = company GSTIN"
+                  className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-3 text-[var(--text-primary)] text-sm placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none uppercase"
                 />
               </div>
               <div className="flex items-end gap-2">
@@ -358,6 +382,11 @@ export default function WarehouseManagement() {
                   >
                     {wh.is_active ? "Active" : "Inactive"}
                   </span>
+                  {wh.gstin && (
+                    <span className="px-2 py-0.5 rounded text-xs font-mono bg-[var(--bg-primary)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
+                      {wh.gstin}
+                    </span>
+                  )}
                   <span className="text-xs text-[var(--text-muted)]">
                     Click to view stock
                   </span>

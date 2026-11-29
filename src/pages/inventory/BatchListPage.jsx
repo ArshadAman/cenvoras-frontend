@@ -11,6 +11,7 @@ import { LIST_THEAD, LIST_TH } from '../../components/common/tableHeaderClasses'
 const DEFAULT_COLUMN_WIDTHS = {
   product: 180,
   batch: 120,
+  stock: 90,
   mfg: 110,
   expiry: 130,
   mrp: 100,
@@ -67,7 +68,7 @@ export default function BatchListPage() {
             type="text"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            placeholder="Search by product name..."
+            placeholder="Search by product or batch #..."
             className="w-full pl-10 pr-4 py-2.5 bg-[var(--input-bg)] border border-[var(--input-border)] rounded-xl text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none transition-all"
           />
         </div>
@@ -87,6 +88,7 @@ export default function BatchListPage() {
                 <colgroup>
                   <col style={{ width: `${colWidths.product}px` }} />
                   <col style={{ width: `${colWidths.batch}px` }} />
+                  <col style={{ width: `${colWidths.stock}px` }} />
                   <col style={{ width: `${colWidths.mfg}px` }} />
                   <col style={{ width: `${colWidths.expiry}px` }} />
                   <col style={{ width: `${colWidths.mrp}px` }} />
@@ -104,6 +106,10 @@ export default function BatchListPage() {
                     <th className={LIST_TH}>
                       Batch #
                       {renderResizeHandle('batch')}
+                    </th>
+                    <th className={LIST_TH}>
+                      Stock
+                      {renderResizeHandle('stock')}
                     </th>
                     <th className={LIST_TH}>
                       MFG Date
@@ -142,6 +148,7 @@ export default function BatchListPage() {
                       <tr key={batch.id} className="hover:bg-[var(--bg-primary)] transition-colors">
                         <td className="px-5 py-3.5 text-[var(--text-primary)] font-medium">{batch.product_name || '—'}</td>
                         <td className="px-5 py-3.5 text-[var(--text-secondary)] font-mono text-xs">{batch.batch_number}</td>
+                        <td className="px-5 py-3.5 text-right font-semibold tabular-nums text-[var(--text-primary)]">{Number(batch.total_stock ?? 0).toLocaleString('en-IN')}</td>
                         <td className="px-5 py-3.5 text-[var(--text-muted)] text-xs">{batch.manufacturing_date || '—'}</td>
                         <td className="px-5 py-3.5">
                           <span className="text-[var(--text-secondary)] text-xs">{batch.expiry_date || '—'}</span>
