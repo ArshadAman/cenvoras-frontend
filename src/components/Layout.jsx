@@ -5,7 +5,7 @@ import { Link, useLocation } from "react-router-dom";
 import { AnimatePresence, motion as Motion } from 'framer-motion';
 import { EASE_SMOOTH } from './motion/motionTokens';
 import { useQuery, useIsFetching, useIsMutating } from '@tanstack/react-query';
-import CenvyMascot from './motion/CenvyMascot';
+import { WorkspaceLiveIcon } from './common/BrandMarks';
 import { getUserProfile } from '../api/users';
 import GstStatusConfirmBanner from './GstStatusConfirmBanner';
 import { getSubscriptionEntitlements } from '../api/subscription';
@@ -67,6 +67,26 @@ export default function Layout({ children, onLogout }) {
       return false;
     }
   });
+
+  const [isFooterDrawerOpen, setIsFooterDrawerOpen] = useState(() => {
+    try {
+      return localStorage.getItem("sidebar_footer_expanded") === "true";
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleFooterDrawer = () => {
+    setIsFooterDrawerOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("sidebar_footer_expanded", String(next));
+      } catch {
+        // Ignore storage write errors in restricted contexts
+      }
+      return next;
+    });
+  };
 
   const toggleSidebar = () => {
     setIsSidebarCollapsed((prev) => {
@@ -665,75 +685,115 @@ export default function Layout({ children, onLogout }) {
         </nav>
         
         {/* Bottom section — always visible, never scrolls away */}
-        <div className={`flex-shrink-0 pt-2 pb-4 border-t border-[var(--border-default)] space-y-2 transition-all duration-300 ${
+        <div className={`flex-shrink-0 pt-2.5 pb-4 border-t border-[var(--border-default)] space-y-2 transition-all duration-300 ${
           isSidebarCollapsed ? 'px-2 flex flex-col items-center' : 'px-3.5'
         }`}>
-          {/* Theme Toggle */}
-          <div className="w-full flex justify-center py-1">
-            <ThemeToggle showLabel={!isSidebarCollapsed} />
-          </div>
-
           {!isSidebarCollapsed ? (
             <>
-              <Link
-                to="/contact"
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition-all duration-200 w-full ${
-                  location.pathname === '/contact'
-                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--accent-primary)] font-bold shadow-sm'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/60'
-                }`}
-                title="Contact Us"
-              >
-                <ChatBubbleLeftRightIcon className={`w-5 h-5 shrink-0 transition-colors duration-200 ${
-                  location.pathname === '/contact' ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'
-                }`} />
-                <span className="text-sm flex-1 truncate">Contact Us</span>
-              </Link>
-
-              {/* Coming Soon Button */}
-              <Link
-                to="/coming-soon"
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition-all duration-200 w-full ${
-                  location.pathname === '/coming-soon'
-                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--accent-primary)] font-bold shadow-sm'
-                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/60'
-                }`}
-                title="Coming Soon"
-              >
-                <BeakerIcon className={`w-5 h-5 shrink-0 transition-colors duration-200 ${
-                  location.pathname === '/coming-soon' ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'
-                }`} />
-                <span className="text-sm flex-1 truncate">Coming Soon</span>
-                <span className="px-1.5 py-0.5 rounded text-xs font-bold tracking-wider bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-default)] uppercase shrink-0">New</span>
-              </Link>
-
-              {/* Live Workspace Companion */}
-              <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[var(--bg-surface)]/70 border border-[var(--border-subtle)]">
-                <CenvyMascot state={isSyncing ? 'thinking' : 'idle'} size={34} />
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
-                    {isSyncing ? 'Syncing workspace…' : 'Workspace live'}
-                  </div>
-                  <div className="text-[10px] text-[var(--text-muted)] truncate">
-                    {currentPlanName} plan
-                  </div>
-                </div>
-              </div>
-
-              {/* Sign Out */}
+              {/* Collapsible Preferences & More Drawer Toggle */}
               <button
                 type="button"
-                onClick={() => setIsShortcutsOpen(true)}
-                className="w-full flex items-center justify-between px-4 py-2 rounded-xl text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/60 transition-colors cursor-pointer"
-                title="Keyboard Shortcuts (?)"
+                onClick={toggleFooterDrawer}
+                aria-expanded={isFooterDrawerOpen}
+                aria-controls="sidebar-footer-drawer"
+                className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/70 border border-transparent hover:border-[var(--border-subtle)] transition-all duration-150 cursor-pointer select-none"
               >
-                <span className="flex items-center gap-2">
-                  <CommandLineIcon className="w-4 h-4 text-[var(--text-muted)]" />
-                  <span>Keyboard Shortcuts</span>
+                <span className="flex items-center gap-2 min-w-0">
+                  <AdjustmentsHorizontalIcon className="w-4 h-4 text-[var(--text-muted)] shrink-0" />
+                  <span className="truncate">Preferences &amp; More</span>
                 </span>
-                <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)] font-mono text-[10px]">?</kbd>
+                <span className="flex items-center gap-1.5 shrink-0">
+                  {!isFooterDrawerOpen && planBadgeReady && (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
+                      {isVipAccess ? 'VIP' : displayPlanName}
+                    </span>
+                  )}
+                  <ChevronDownIcon
+                    className={`w-3.5 h-3.5 text-[var(--text-muted)] transition-transform duration-200 ${
+                      isFooterDrawerOpen ? 'rotate-180' : 'rotate-0'
+                    }`}
+                  />
+                </span>
               </button>
 
+              <AnimatePresence initial={false}>
+                {isFooterDrawerOpen && (
+                  <Motion.div
+                    id="sidebar-footer-drawer"
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.2, ease: EASE_SMOOTH }}
+                    className="overflow-hidden space-y-2"
+                  >
+                    {/* Theme Toggle */}
+                    <div className="w-full flex justify-center py-1">
+                      <ThemeToggle showLabel />
+                    </div>
+
+                    <Link
+                      to="/contact"
+                      className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition-all duration-200 w-full ${
+                        location.pathname === '/contact'
+                          ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--accent-primary)] font-bold shadow-sm'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/60'
+                      }`}
+                      title="Contact Us"
+                    >
+                      <ChatBubbleLeftRightIcon className={`w-5 h-5 shrink-0 transition-colors duration-200 ${
+                        location.pathname === '/contact' ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'
+                      }`} />
+                      <span className="text-sm flex-1 truncate">Contact Us</span>
+                    </Link>
+
+                    {/* Coming Soon Button */}
+                    <Link
+                      to="/coming-soon"
+                      className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition-all duration-200 w-full ${
+                        location.pathname === '/coming-soon'
+                          ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--accent-primary)] font-bold shadow-sm'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/60'
+                      }`}
+                      title="Coming Soon"
+                    >
+                      <BeakerIcon className={`w-5 h-5 shrink-0 transition-colors duration-200 ${
+                        location.pathname === '/coming-soon' ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)]'
+                      }`} />
+                      <span className="text-sm flex-1 truncate">Coming Soon</span>
+                      <span className="px-1.5 py-0.5 rounded text-xs font-bold tracking-wider bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-default)] uppercase shrink-0">New</span>
+                    </Link>
+
+                    {/* Live Workspace Status */}
+                    <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-[var(--bg-surface)]/70 border border-[var(--border-subtle)]">
+                      <WorkspaceLiveIcon isSyncing={isSyncing} size={34} />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                          {isSyncing ? 'Syncing workspace…' : 'Workspace live'}
+                        </div>
+                        <div className="text-[10px] text-[var(--text-muted)] truncate">
+                          {currentPlanName} plan
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Keyboard Shortcuts */}
+                    <button
+                      type="button"
+                      onClick={() => setIsShortcutsOpen(true)}
+                      className="w-full flex items-center justify-between px-4 py-2 rounded-xl text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/60 transition-colors cursor-pointer"
+                      title="Keyboard Shortcuts (?)"
+                    >
+                      <span className="flex items-center gap-2">
+                        <CommandLineIcon className="w-4 h-4 text-[var(--text-muted)]" />
+                        <span>Keyboard Shortcuts</span>
+                      </span>
+                      <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)] font-mono text-[10px]">?</kbd>
+                    </button>
+                  </Motion.div>
+                )}
+              </AnimatePresence>
+
+              {/* Sign Out — always visible */}
               <button
                 type="button"
                 onClick={handleSignOut}
@@ -746,6 +806,9 @@ export default function Layout({ children, onLogout }) {
             </>
           ) : (
             <>
+              <div className="w-full flex justify-center py-1">
+                <ThemeToggle showLabel={false} />
+              </div>
               <Link
                 to="/contact"
                 className={`relative group/nav flex items-center justify-center w-full p-2.5 rounded-xl font-medium transition-all duration-200 ${
