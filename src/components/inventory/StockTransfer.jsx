@@ -3,13 +3,15 @@ import { createPortal } from "react-dom";
 import { Formik, Form, Field, FieldArray, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getWarehouses, getProducts, getStockPoints, createStockMovement, previewStockTransfer, printTransferChallan } from "../../api/inventory";
+import { getWarehouses, getProducts, getStockPoints, getStockMovements, createStockMovement, previewStockTransfer, printTransferChallan } from "../../api/inventory";
 import { toast } from "react-toastify";
 import { 
   XMarkIcon, 
   ArrowsRightLeftIcon, 
   PlusIcon,
   TrashIcon,
+  PrinterIcon,
+  ClockIcon,
 } from "@heroicons/react/24/outline";
 
 // Schema
@@ -23,14 +25,16 @@ const transferSchema = Yup.object().shape({
       product: Yup.string().required("Product is required"),
       batch: Yup.string().required("Batch is required"),
       quantity: Yup.number()
+        .typeError("Quantity is required")
         .required("Quantity is required")
-        .min(1, "Quantity must be at least 1")
+        .moreThan(0, "Quantity must be greater than 0")
     })
   ).min(1, "At least one item is required")
 });
 
 export default function StockTransfer({ onClose }) {
   const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState("new");
   const [sourceId, setSourceId] = useState(null);
   // Pre-save warnings (e.g. e-way bill above ₹50k); the second click confirms.
   const [preview, setPreview] = useState(null);
@@ -43,7 +47,7 @@ export default function StockTransfer({ onClose }) {
   
   const { data: productsData } = useQuery({ 
     queryKey: ["products"], 
-    queryFn: () => getProducts() 
+    queryFn: () => getProducts({ page_size: 500 }) 
   });
   
   const { data: stockPointsData } = useQuery({
@@ -52,10 +56,32 @@ export default function StockTransfer({ onClose }) {
     enabled: !!sourceId
   });
 
+  const { data: transfersData, isLoading: transfersLoading } = useQuery({
+    queryKey: ["stockMovements"],
+    queryFn: () => getStockMovements(),
+    enabled: activeTab === "history",
+  });
+
   // Safe data extraction
   const warehouses = Array.isArray(warehousesData) ? warehousesData : warehousesData?.results || warehousesData?.data || [];
   const products = Array.isArray(productsData) ? productsData : productsData?.results || productsData?.data || [];
   const stockPoints = Array.isArray(stockPointsData) ? stockPointsData : stockPointsData?.results || stockPointsData?.data || [];
+  const transfers = Array.isArray(transfersData) ? transfersData : transfersData?.results || transfersData?.data || [];
+
+  // Derive in-stock products at the selected source warehouse so paginated catalogs never hide available stock
+  const sourceProducts = React.useMemo(() => {
+    if (!sourceId || !stockPoints.length) return products;
+    const seen = new Map();
+    stockPoints.forEach((sp) => {
+      if (Number(sp?.quantity || 0) <= 0) return;
+      const pid = sp?.product_id ?? sp?.batch?.product ?? sp?.product;
+      const pname = sp?.product_name || products.find((p) => String(p.id) === String(pid))?.name;
+      if (pid && pname && !seen.has(String(pid))) {
+        seen.set(String(pid), { id: pid, name: pname });
+      }
+    });
+    return seen.size > 0 ? Array.from(seen.values()) : products;
+  }, [sourceId, stockPoints, products]);
 
   const createMutation = useMutation({
     mutationFn: createStockMovement,
@@ -146,15 +172,82 @@ export default function StockTransfer({ onClose }) {
               <p className="text-xs text-[var(--text-secondary)]">Move inventory between warehouses</p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            className="p-2 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-primary)] transition-colors"
-          >
-            <XMarkIcon className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <div className="flex bg-[var(--bg-primary)] rounded-lg p-0.5 border border-[var(--border-subtle)]">
+              <button
+                type="button"
+                onClick={() => setActiveTab("new")}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ${
+                  activeTab === "new"
+                    ? "bg-[var(--accent-primary)] text-[var(--text-on-accent)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                New Transfer
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("history")}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1 transition-colors ${
+                  activeTab === "history"
+                    ? "bg-[var(--accent-primary)] text-[var(--text-on-accent)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                <ClockIcon className="w-3.5 h-3.5" />
+                History
+              </button>
+            </div>
+            <button
+              onClick={onClose}
+              className="p-2 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-primary)] transition-colors"
+            >
+              <XMarkIcon className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
-        {/* Form */}
+        {activeTab === "history" ? (
+          <div className="p-5 max-h-[65vh] overflow-y-auto space-y-3">
+            {transfersLoading ? (
+              <p className="text-sm text-[var(--text-muted)] text-center py-10">Loading transfer history...</p>
+            ) : transfers.length === 0 ? (
+              <p className="text-sm text-[var(--text-muted)] text-center py-10">No stock transfers recorded yet.</p>
+            ) : (
+              transfers.map((tr) => (
+                <div
+                  key={tr.id}
+                  className="p-4 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] flex items-center justify-between gap-4"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold text-[var(--text-primary)]">
+                        {tr.source_warehouse_name} → {tr.destination_warehouse_name}
+                      </span>
+                      {tr.challan_number && (
+                        <span className="px-2 py-0.5 rounded text-xs font-mono bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]">
+                          {tr.challan_number}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      {tr.transfer_date} · {(tr.items || []).length} item(s) · Value: ₹{Number(tr.total_value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => printTransferChallan(tr.id).catch(() => toast.error("Could not open challan"))}
+                    className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)] flex items-center gap-1.5 shrink-0"
+                  >
+                    <PrinterIcon className="w-4 h-4" />
+                    Challan
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        ) : (
+        /* Form */
         <Formik
           initialValues={{
             source_warehouse: "",
@@ -234,7 +327,7 @@ export default function StockTransfer({ onClose }) {
                                   }}
                                 >
                                   <option value="" className="bg-[var(--bg-surface)] text-[var(--text-primary)]">Select Product</option>
-                                  {products.map(p => (
+                                  {sourceProducts.map(p => (
                                     <option key={p.id} value={p.id} className="bg-[var(--bg-surface)] text-[var(--text-primary)]">{p.name}</option>
                                   ))}
                                 </Field>
@@ -262,12 +355,13 @@ export default function StockTransfer({ onClose }) {
                               </div>
 
                               {/* Quantity */}
-                              <div className="w-20">
+                              <div className="w-24">
                                 <Field
                                   type="number"
+                                  step="any"
                                   name={`items.${index}.quantity`}
                                   className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 text-[var(--text-primary)] text-sm text-center"
-                                  min="1"
+                                  min="0.001"
                                 />
                                 <ErrorMessage name={`items.${index}.quantity`} component="div" className="text-rose-500 text-xs mt-1" />
                               </div>
@@ -336,6 +430,7 @@ export default function StockTransfer({ onClose }) {
             </Form>
           )}
         </Formik>
+        )}
       </div>
     </div>,
     document.body
