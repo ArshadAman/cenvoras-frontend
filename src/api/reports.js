@@ -19,6 +19,8 @@ export const splitBatch = (data) => api.post("/inventory/batches/split/", data).
 export const getWarehouse = (id) => api.get(`/inventory/warehouses/${id}/`).then(res => res.data);
 export const updateWarehouse = (id, data) => api.put(`/inventory/warehouses/${id}/`, data).then(res => res.data);
 export const deleteWarehouse = (id) => api.delete(`/inventory/warehouses/${id}/`).then(res => res.data);
+export const archiveWarehouse = (id, reason) => api.post(`/inventory/warehouses/${id}/archive/`, { reason }).then(res => res.data);
+export const restoreWarehouse = (id) => api.post(`/inventory/warehouses/${id}/restore/`).then(res => res.data);
 export const getStockLedger = (productId, startDate, endDate) => {
     let url = `/reports/stock-ledger/?product_id=${productId}`;
     if (startDate) url += `&start_date=${startDate}`;

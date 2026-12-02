@@ -147,8 +147,15 @@ export default function BatchListPage() {
                     return (
                       <tr key={batch.id} className="hover:bg-[var(--bg-primary)] transition-colors">
                         <td className="px-5 py-3.5 text-[var(--text-primary)] font-medium">{batch.product_name || '—'}</td>
-                        <td className="px-5 py-3.5 text-[var(--text-secondary)] font-mono text-xs">{batch.batch_number}</td>
-                        <td className="px-5 py-3.5 text-right font-semibold tabular-nums text-[var(--text-primary)]">{Number(batch.total_stock ?? 0).toLocaleString('en-IN')}</td>
+                        <td className="px-5 py-3.5 text-[var(--text-secondary)] font-mono text-xs">
+                          <div>{batch.batch_number}</div>
+                          {batch.parent_batch_number && (
+                            <div className="text-[10px] text-[var(--text-muted)] font-sans mt-0.5">
+                              From: {batch.parent_batch_number}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-5 py-3.5 text-right font-semibold tabular-nums text-[var(--text-primary)]">{Number(batch.total_stock ?? batch.available_quantity ?? 0).toLocaleString('en-IN')}</td>
                         <td className="px-5 py-3.5 text-[var(--text-muted)] text-xs">{batch.manufacturing_date || '—'}</td>
                         <td className="px-5 py-3.5">
                           <span className="text-[var(--text-secondary)] text-xs">{batch.expiry_date || '—'}</span>
@@ -162,11 +169,16 @@ export default function BatchListPage() {
                         <td className="px-5 py-3.5 text-right text-[var(--text-muted)] tabular-nums">{getCurrencySymbol()}{Number(batch.cost_price || 0).toLocaleString('en-IN')}</td>
                         <td className="px-5 py-3.5 text-right text-[var(--accent-primary)] font-semibold tabular-nums">{getCurrencySymbol()}{Number(batch.sale_price || 0).toLocaleString('en-IN')}</td>
                         <td className="px-5 py-3.5">
-                          {batch.is_active ? (
-                            <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold text-[var(--status-success)] bg-[var(--status-success-bg)] border border-[var(--status-success-border)]">Active</span>
-                          ) : (
-                            <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold text-[var(--text-muted)] bg-[var(--border-subtle)]/20 border border-[var(--border-subtle)]">Inactive</span>
-                          )}
+                          <div className="flex flex-wrap gap-1">
+                            {batch.is_active ? (
+                              <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold text-[var(--status-success)] bg-[var(--status-success-bg)] border border-[var(--status-success-border)]">Active</span>
+                            ) : (
+                              <span className="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold text-[var(--text-muted)] bg-[var(--border-subtle)]/20 border border-[var(--border-subtle)]">Inactive</span>
+                            )}
+                            {batch.quality_status === 'quarantine' && (
+                              <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-semibold text-amber-500 bg-amber-500/10 border border-amber-500/30">Quarantine</span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-5 py-3.5 text-[var(--text-muted)] text-xs max-w-[150px] truncate" title={batch.notes}>{batch.notes || '—'}</td>
                       </tr>

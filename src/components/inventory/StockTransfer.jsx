@@ -20,6 +20,7 @@ const transferSchema = Yup.object().shape({
   destination_warehouse: Yup.string()
     .required("Destination Warehouse is required")
     .notOneOf([Yup.ref('source_warehouse')], "Source and Destination cannot be the same"),
+  transfer_date: Yup.string().required("Transfer Date is required"),
   items: Yup.array().of(
     Yup.object().shape({
       product: Yup.string().required("Product is required"),
@@ -32,11 +33,17 @@ const transferSchema = Yup.object().shape({
   ).min(1, "At least one item is required")
 });
 
+function newIdempotencyKey() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  return `tr-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 export default function StockTransfer({ onClose }) {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("new");
   const [sourceId, setSourceId] = useState(null);
-  // Pre-save warnings (e.g. e-way bill above ₹50k); the second click confirms.
+  const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
+  // Pre-save warnings (e.g. e-way bill above ₹50k) & intra/inter-state classification; the second click confirms.
   const [preview, setPreview] = useState(null);
 
   // Queries
@@ -62,8 +69,9 @@ export default function StockTransfer({ onClose }) {
     enabled: activeTab === "history",
   });
 
-  // Safe data extraction
-  const warehouses = Array.isArray(warehousesData) ? warehousesData : warehousesData?.results || warehousesData?.data || [];
+  // Safe data extraction — only active warehouses are selectable for transfers
+  const allWarehouses = Array.isArray(warehousesData) ? warehousesData : warehousesData?.results || warehousesData?.data || [];
+  const warehouses = allWarehouses.filter(w => w.is_active !== false);
   const products = Array.isArray(productsData) ? productsData : productsData?.results || productsData?.data || [];
   const stockPoints = Array.isArray(stockPointsData) ? stockPointsData : stockPointsData?.results || stockPointsData?.data || [];
   const transfers = Array.isArray(transfersData) ? transfersData : transfersData?.results || transfersData?.data || [];
@@ -107,6 +115,11 @@ export default function StockTransfer({ onClose }) {
     const payload = {
       source_warehouse: values.source_warehouse,
       destination_warehouse: values.destination_warehouse,
+      transfer_date: values.transfer_date,
+      reason: values.reason || '',
+      reference_no: values.reference_no || '',
+      notes: values.notes || '',
+      idempotency_key: idempotencyKey,
       status: 'completed',
       items: values.items.map(item => ({
         product: item.product,
@@ -114,15 +127,16 @@ export default function StockTransfer({ onClose }) {
         quantity: item.quantity
       }))
     };
-    const key = JSON.stringify(payload);
+    const key = JSON.stringify({ ...payload, idempotency_key: undefined });
     if (!preview || preview.key !== key) {
       try {
         const p = await previewStockTransfer(payload);
         if (p?.warnings?.length) {
-          setPreview({ key, warnings: p.warnings, total: p.total_value });
+          setPreview({ key, warnings: p.warnings, total: p.total_value, classification: p.classification });
           if (setSubmitting) setSubmitting(false);
           return; // show the warning first; clicking again confirms
         }
+        setPreview({ key, warnings: [], total: p?.total_value, classification: p?.classification });
       } catch (error) {
         const d = error?.response?.data;
         const itemErr = Array.isArray(d?.items) ? d.items.filter(x => typeof x === 'string').join(' ') : '';
@@ -134,7 +148,7 @@ export default function StockTransfer({ onClose }) {
     try {
       await createMutation.mutateAsync(payload);
     } catch {
-      // handled in onError
+      setIdempotencyKey(newIdempotencyKey());
     } finally {
       if (setSubmitting) setSubmitting(false);
     }
@@ -252,6 +266,10 @@ export default function StockTransfer({ onClose }) {
           initialValues={{
             source_warehouse: "",
             destination_warehouse: "",
+            transfer_date: new Date().toISOString().slice(0, 10),
+            reason: "",
+            reference_no: "",
+            notes: "",
             items: [{ product: "", batch: "", quantity: 1 }]
           }}
           validationSchema={transferSchema}
@@ -296,10 +314,68 @@ export default function StockTransfer({ onClose }) {
                     >
                       <option value="" className="bg-[var(--bg-primary)] text-[var(--text-primary)]">Select Destination</option>
                       {warehouses.map(w => (
-                        <option key={w.id} value={w.id} className="bg-[var(--bg-primary)] text-[var(--text-primary)]">{w.name}</option>
+                        <option key={w.id} value={w.id} className="bg-[var(--bg-primary)] text-[var(--text-primary)]">
+                          {w.name}{w.state ? ` (${w.state})` : ''}
+                        </option>
                       ))}
                     </Field>
                     <ErrorMessage name="destination_warehouse" component="div" className="text-rose-500 text-xs mt-1" />
+                  </div>
+                </div>
+
+                {/* Live Intra/Inter-State Classification */}
+                {values.source_warehouse && values.destination_warehouse && values.source_warehouse !== values.destination_warehouse && (() => {
+                  const srcW = warehouses.find(w => String(w.id) === String(values.source_warehouse));
+                  const dstW = warehouses.find(w => String(w.id) === String(values.destination_warehouse));
+                  const srcG = (srcW?.gstin || '').trim().toUpperCase();
+                  const dstG = (dstW?.gstin || '').trim().toUpperCase();
+                  const diffGstin = srcG && dstG && srcG !== dstG;
+                  const diffState = srcW?.state && dstW?.state && srcW.state.toLowerCase() !== dstW.state.toLowerCase();
+                  return (
+                    <div className={`px-3 py-2 rounded-lg text-xs border ${
+                      diffGstin
+                        ? 'bg-rose-500/10 border-rose-500/30 text-rose-500'
+                        : diffState
+                          ? 'bg-amber-500/10 border-amber-500/30 text-amber-500'
+                          : 'bg-[var(--bg-primary)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
+                    }`}>
+                      {diffGstin
+                        ? 'Different GSTINs detected: Stock transfer between separate GSTINs requires a Tax Invoice (blocked here).'
+                        : diffState
+                          ? `Inter-State Transfer (${srcW.state} → ${dstW.state}) • Rule 55 Delivery Challan (Same GSTIN)`
+                          : 'Intra-State Transfer • Rule 55 Delivery Challan (No GST)'}
+                    </div>
+                  );
+                })()}
+
+                {/* Operational Controls */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Transfer Date *</label>
+                    <Field
+                      type="date"
+                      name="transfer_date"
+                      className="w-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 text-sm text-[var(--text-primary)] outline-none"
+                    />
+                    <ErrorMessage name="transfer_date" component="div" className="text-rose-500 text-xs mt-1" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Reason</label>
+                    <Field
+                      type="text"
+                      name="reason"
+                      placeholder="e.g. Stock replenishment"
+                      className="w-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 text-sm text-[var(--text-primary)] outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[var(--text-secondary)] mb-1">Reference No.</label>
+                    <Field
+                      type="text"
+                      name="reference_no"
+                      placeholder="e.g. REQ-2026-01"
+                      className="w-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 text-sm text-[var(--text-primary)] outline-none"
+                    />
                   </div>
                 </div>
 
@@ -345,11 +421,20 @@ export default function StockTransfer({ onClose }) {
                                   <option value="" className="bg-[var(--bg-surface)] text-[var(--text-primary)]">
                                     {!sourceId ? 'Select source first' : !item.product ? 'Select product' : 'Select Batch'}
                                   </option>
-                                  {batches.map(sp => (
-                                    <option key={sp?.id} value={sp?.batch?.id ?? sp?.batch} className="bg-[var(--bg-surface)] text-[var(--text-primary)]">
-                                      {sp?.batch?.batch_number || sp?.batch_number || 'Batch'} (Qty: {sp?.quantity || 0})
-                                    </option>
-                                  ))}
+                                  {batches.map(sp => {
+                                    const isQuarantine = sp?.quality_status === 'quarantine' || sp?.batch?.quality_status === 'quarantine';
+                                    const exp = sp?.expiry_date || sp?.batch?.expiry_date;
+                                    return (
+                                      <option
+                                        key={sp?.id}
+                                        value={sp?.batch?.id ?? sp?.batch}
+                                        disabled={isQuarantine}
+                                        className="bg-[var(--bg-surface)] text-[var(--text-primary)]"
+                                      >
+                                        {sp?.batch?.batch_number || sp?.batch_number || 'Batch'} (Qty: {sp?.quantity || 0}{exp ? `, Exp: ${exp}` : ''}{isQuarantine ? ' — QUARANTINE' : ''})
+                                      </option>
+                                    );
+                                  })}
                                 </Field>
                                 <ErrorMessage name={`items.${index}.batch`} component="div" className="text-rose-500 text-xs mt-1" />
                               </div>

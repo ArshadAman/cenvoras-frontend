@@ -15,6 +15,8 @@ export default function BatchSplitModal({ onClose }) {
   const [manufacturingDate, setManufacturingDate] = useState('');
   const [expiryDate, setExpiryDate] = useState('');
   const [notes, setNotes] = useState('');
+  const [reason, setReason] = useState('');
+  const [qualityStatus, setQualityStatus] = useState('released');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
@@ -24,6 +26,11 @@ export default function BatchSplitModal({ onClose }) {
   });
 
   const batchList = Array.isArray(batches) ? batches : (batches.results || []);
+  const activeBatch = batchList.find((b) => String(b.id) === String(selectedBatch));
+  const availableQty = activeBatch
+    ? (activeBatch.available_quantity ?? activeBatch.stock_points?.reduce((acc, sp) => acc + Number(sp.quantity || 0), 0) ?? 0)
+    : 0;
+  const requiresDates = Boolean(activeBatch?.require_batch_dates);
 
   const mutation = useMutation({
     mutationFn: splitBatch,
@@ -31,8 +38,10 @@ export default function BatchSplitModal({ onClose }) {
       setSuccess(data.message);
       setError('');
       queryClient.invalidateQueries(["allBatches"]);
+      queryClient.invalidateQueries(["batches"]);
+      queryClient.invalidateQueries(["stockPoints"]);
       queryClient.invalidateQueries(["products"]);
-      setTimeout(() => onClose(), 2000);
+      setTimeout(() => onClose(), 1800);
     },
     onError: (err) => {
       setError(err.response?.data?.error || 'Failed to split batch.');
@@ -43,17 +52,34 @@ export default function BatchSplitModal({ onClose }) {
   const handleSubmit = (e) => {
     e.preventDefault();
     setError('');
-    if (!selectedBatch || !newBatchNumber || !splitQuantity) {
-      setError('All fields are required.');
+    const qtyNum = Number(splitQuantity);
+    if (!selectedBatch || !newBatchNumber.trim() || !splitQuantity || Number.isNaN(qtyNum) || qtyNum <= 0) {
+      setError('Source batch, new batch number, and a positive split quantity are required.');
+      return;
+    }
+    if (qtyNum >= availableQty) {
+      setError(`Split quantity (${qtyNum}) must be less than available stock (${availableQty}).`);
+      return;
+    }
+    const effectiveMfg = manufacturingDate || activeBatch?.manufacturing_date || '';
+    const effectiveExp = expiryDate || activeBatch?.expiry_date || '';
+    if (requiresDates && (!effectiveMfg || !effectiveExp)) {
+      setError('This product requires both Manufacturing Date and Expiry Date.');
+      return;
+    }
+    if (effectiveMfg && effectiveExp && effectiveExp < effectiveMfg) {
+      setError('Expiry date cannot be earlier than manufacturing date.');
       return;
     }
     mutation.mutate({
       batch_id: selectedBatch,
       new_batch_number: newBatchNumber.trim(),
-      split_quantity: parseInt(splitQuantity),
+      split_quantity: splitQuantity,
       manufacturing_date: manufacturingDate || undefined,
       expiry_date: expiryDate || undefined,
       notes: notes || undefined,
+      reason: reason.trim() || undefined,
+      quality_status: qualityStatus,
     });
   };
 
@@ -96,12 +122,15 @@ export default function BatchSplitModal({ onClose }) {
               onChange={(e) => setSelectedBatch(e.target.value)}
               className="w-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] rounded-lg px-4 py-3 text-[var(--text-primary)] text-sm focus:border-[var(--accent-primary)] outline-none transition-all"
             >
-              <option value="">Select a batch...</option>
-              {batchList.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.product_name} — {b.batch_number} | Available: {b.stock_points?.reduce((acc, sp) => acc + sp.quantity, 0) || 0} | Exp: {b.expiry_date || 'N/A'}
-                </option>
-              ))}
+              <option value="">{isLoading ? 'Loading batches...' : 'Select a batch...'}</option>
+              {batchList.map((b) => {
+                const avail = b.available_quantity ?? b.stock_points?.reduce((acc, sp) => acc + Number(sp.quantity || 0), 0) ?? 0;
+                return (
+                  <option key={b.id} value={b.id}>
+                    {b.product_name} — {b.batch_number} | Available: {avail} | Exp: {b.expiry_date || 'N/A'}
+                  </option>
+                );
+              })}
             </select>
           </div>
 
@@ -116,48 +145,78 @@ export default function BatchSplitModal({ onClose }) {
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-[var(--text-primary)] mb-2">Quantity to Split</label>
-            <input
-              type="number"
-              min="1"
-              value={splitQuantity}
-              onChange={(e) => setSplitQuantity(e.target.value)}
-              placeholder="Units to move to new batch"
-              className="w-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] rounded-lg px-4 py-3 text-[var(--text-primary)] text-sm placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none transition-all"
-            />
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-[var(--text-primary)] mb-2">Quantity to Split</label>
+              <input
+                type="number"
+                min="0.001"
+                step="any"
+                value={splitQuantity}
+                onChange={(e) => setSplitQuantity(e.target.value)}
+                placeholder="Units to move"
+                className="w-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] rounded-lg px-4 py-3 text-[var(--text-primary)] text-sm placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none transition-all"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-[var(--text-primary)] mb-2">Quality Status</label>
+              <select
+                value={qualityStatus}
+                onChange={(e) => setQualityStatus(e.target.value)}
+                className="w-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] rounded-lg px-4 py-3 text-[var(--text-primary)] text-sm focus:border-[var(--accent-primary)] outline-none transition-all"
+              >
+                <option value="released">Released</option>
+                <option value="quarantine">Quarantine</option>
+              </select>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-[var(--text-primary)] mb-2">Mfg. Date <span className="text-[var(--text-muted)] text-xs font-normal">(Optional)</span></label>
+              <label className="block text-sm font-medium text-[var(--text-primary)] mb-2">
+                Mfg. Date <span className="text-[var(--text-muted)] text-xs font-normal">{requiresDates ? '(Required)' : '(Optional)'}</span>
+              </label>
               <DateInputField
                 name="manufacturing_date"
                 value={manufacturingDate}
                 onChange={(e) => setManufacturingDate(e.target.value)}
-                placeholder="Optional"
+                placeholder={requiresDates ? "Required" : "Optional"}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-[var(--text-primary)] mb-2">Exp. Date <span className="text-[var(--text-muted)] text-xs font-normal">(Optional)</span></label>
+              <label className="block text-sm font-medium text-[var(--text-primary)] mb-2">
+                Exp. Date <span className="text-[var(--text-muted)] text-xs font-normal">{requiresDates ? '(Required)' : '(Optional)'}</span>
+              </label>
               <DateInputField
                 name="expiry_date"
                 value={expiryDate}
                 onChange={(e) => setExpiryDate(e.target.value)}
-                placeholder="Optional"
+                placeholder={requiresDates ? "Required" : "Optional"}
               />
             </div>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-[var(--text-primary)] mb-2">Notes <span className="text-[var(--text-muted)] text-xs font-normal">(Optional)</span></label>
-            <input
-              type="text"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Custom remarks for this batch"
-              className="w-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] rounded-lg px-4 py-3 text-[var(--text-primary)] text-sm placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none transition-all"
-            />
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-[var(--text-primary)] mb-2">Split Reason <span className="text-[var(--text-muted)] text-xs font-normal">(Optional)</span></label>
+              <input
+                type="text"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                placeholder="e.g. QA sample / Repack"
+                className="w-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] rounded-lg px-4 py-3 text-[var(--text-primary)] text-sm placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none transition-all"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-[var(--text-primary)] mb-2">Notes <span className="text-[var(--text-muted)] text-xs font-normal">(Optional)</span></label>
+              <input
+                type="text"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Custom remarks"
+                className="w-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] rounded-lg px-4 py-3 text-[var(--text-primary)] text-sm placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none transition-all"
+              />
+            </div>
           </div>
 
           <div className="flex gap-3 pt-2">

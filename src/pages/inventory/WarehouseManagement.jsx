@@ -2,13 +2,15 @@ import React, { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
 import { getWarehouses, createWarehouse, getStockPoints } from "../../api/inventory";
-import { updateWarehouse, deleteWarehouse } from "../../api/reports";
+import { updateWarehouse, deleteWarehouse, archiveWarehouse, restoreWarehouse } from "../../api/reports";
 import { toast } from "react-toastify";
 import {
   BuildingStorefrontIcon,
   PlusIcon,
   PencilIcon,
   TrashIcon,
+  ArchiveBoxIcon,
+  ArrowPathIcon,
   XMarkIcon,
   CheckIcon,
   MapPinIcon,
@@ -16,6 +18,32 @@ import {
   InformationCircleIcon,
   TagIcon,
 } from "@heroicons/react/24/outline";
+
+const GST_STATE_PREFIX = {
+  "01": "Jammu & Kashmir", "02": "Himachal Pradesh", "03": "Punjab", "04": "Chandigarh",
+  "05": "Uttarakhand", "06": "Haryana", "07": "Delhi", "08": "Rajasthan",
+  "09": "Uttar Pradesh", "10": "Bihar", "11": "Sikkim", "12": "Arunachal Pradesh",
+  "13": "Nagaland", "14": "Manipur", "15": "Mizoram", "16": "Tripura",
+  "17": "Meghalaya", "18": "Assam", "19": "West Bengal", "20": "Jharkhand",
+  "21": "Odisha", "22": "Chhattisgarh", "23": "Madhya Pradesh", "24": "Gujarat",
+  "26": "Dadra and Nagar Haveli and Daman and Diu", "27": "Maharashtra",
+  "29": "Karnataka", "30": "Goa", "31": "Lakshadweep", "32": "Kerala",
+  "33": "Tamil Nadu", "34": "Puducherry", "35": "Andaman & Nicobar Islands",
+  "36": "Telangana", "37": "Andhra Pradesh", "38": "Ladakh",
+};
+
+const EMPTY_FORM = {
+  name: "",
+  code: "",
+  address: "",
+  state: "",
+  gstin: "",
+  contact_person: "",
+  phone: "",
+  email: "",
+  warehouse_type: "godown",
+  is_active: true,
+};
 
 // Batch Detail Modal
 function BatchStockModal({ batch, warehouseName, onClose }) {
@@ -100,7 +128,11 @@ export default function WarehouseManagement() {
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [editingWarehouse, setEditingWarehouse] = useState(null);
-  const [formData, setFormData] = useState({ name: "", address: "", gstin: "" });
+  const [formData, setFormData] = useState(EMPTY_FORM);
+  const [statusFilter, setStatusFilter] = useState("active");
+  const [archiveTarget, setArchiveTarget] = useState(null);
+  const [archiveReason, setArchiveReason] = useState("");
+  const [archiveError, setArchiveError] = useState("");
   const [expandedWarehouse, setExpandedWarehouse] = useState(null);
   const [error, setError] = useState("");
   const [viewBatch, setViewBatch] = useState(null);
@@ -111,9 +143,15 @@ export default function WarehouseManagement() {
     queryFn: getWarehouses,
   });
 
-  const warehouseList = Array.isArray(warehouses)
+  const allWarehouses = Array.isArray(warehouses)
     ? warehouses
     : warehouses.results || [];
+
+  const warehouseList = allWarehouses.filter((wh) => {
+    if (statusFilter === "active") return wh.is_active !== false;
+    if (statusFilter === "archived") return wh.is_active === false;
+    return true;
+  });
 
   // Fetch stock points for expanded warehouse
   const { data: stockPoints = [] } = useQuery({
@@ -126,6 +164,16 @@ export default function WarehouseManagement() {
     ? stockPoints
     : stockPoints.results || [];
 
+  const extractErr = (err, fallback) => {
+    const d = err?.response?.data;
+    if (!d) return fallback;
+    if (typeof d.error === "string") return d.error;
+    for (const key of ["name", "code", "gstin", "email", "non_field_errors"]) {
+      if (Array.isArray(d[key]) && d[key][0]) return d[key][0];
+    }
+    return fallback;
+  };
+
   // Mutations
   const createMutation = useMutation({
     mutationFn: createWarehouse,
@@ -133,8 +181,7 @@ export default function WarehouseManagement() {
       queryClient.invalidateQueries(["warehouses"]);
       resetForm();
     },
-    onError: (err) =>
-      setError(err.response?.data?.name?.[0] || "Failed to create warehouse."),
+    onError: (err) => setError(extractErr(err, "Failed to create warehouse.")),
   });
 
   const updateMutation = useMutation({
@@ -143,8 +190,7 @@ export default function WarehouseManagement() {
       queryClient.invalidateQueries(["warehouses"]);
       resetForm();
     },
-    onError: (err) =>
-      setError(err.response?.data?.name?.[0] || "Failed to update warehouse."),
+    onError: (err) => setError(extractErr(err, "Failed to update warehouse.")),
   });
 
   const deleteMutation = useMutation({
@@ -153,25 +199,59 @@ export default function WarehouseManagement() {
       queryClient.invalidateQueries(["warehouses"]);
       toast.success("Warehouse deleted.");
     },
-    onError: (err) => {
-      const msg =
-        err.response?.data?.detail ||
-        err.response?.data?.error ||
-        "Cannot delete this warehouse because it has linked stock transfers or inventory.";
-      toast.error(msg);
+    onError: (err, id) => {
+      if (err?.response?.status === 409) {
+        const wh = allWarehouses.find((w) => w.id === id);
+        setArchiveTarget(wh || { id, name: "Warehouse" });
+        setArchiveReason("");
+        setArchiveError(err.response?.data?.error || "Warehouse has dependencies; archive it instead.");
+      } else {
+        const msg = extractErr(err, "Failed to delete warehouse.");
+        toast.error(msg);
+        setError(msg);
+      }
+    },
+  });
+
+  const archiveMutation = useMutation({
+    mutationFn: ({ id, reason }) => archiveWarehouse(id, reason),
+    onSuccess: () => {
+      queryClient.invalidateQueries(["warehouses"]);
+      setArchiveTarget(null);
+      setArchiveReason("");
+      setArchiveError("");
+    },
+    onError: (err) => setArchiveError(extractErr(err, "Failed to archive warehouse.")),
+  });
+
+  const restoreMutation = useMutation({
+    mutationFn: restoreWarehouse,
+    onSuccess: () => {
+      queryClient.invalidateQueries(["warehouses"]);
     },
   });
 
   const resetForm = () => {
     setShowForm(false);
     setEditingWarehouse(null);
-    setFormData({ name: "", address: "", gstin: "" });
+    setFormData(EMPTY_FORM);
     setError("");
   };
 
   const handleEdit = (wh) => {
     setEditingWarehouse(wh);
-    setFormData({ name: wh.name, address: wh.address || "", gstin: wh.gstin || "" });
+    setFormData({
+      name: wh.name || "",
+      code: wh.code || "",
+      address: wh.address || "",
+      state: wh.state || "",
+      gstin: wh.gstin || "",
+      contact_person: wh.contact_person || "",
+      phone: wh.phone || "",
+      email: wh.email || "",
+      warehouse_type: wh.warehouse_type || "godown",
+      is_active: wh.is_active !== false,
+    });
     setShowForm(true);
     setError("");
   };
@@ -191,7 +271,7 @@ export default function WarehouseManagement() {
   };
 
   const handleDelete = (wh) => {
-    if (window.confirm(`Delete warehouse "${wh.name}"? This cannot be undone.`)) {
+    if (window.confirm(`Delete warehouse "${wh.name}"? If it has stock or transfers, you will be prompted to archive it instead.`)) {
       deleteMutation.mutate(wh.id);
     }
   };
@@ -224,6 +304,24 @@ export default function WarehouseManagement() {
           </button>
         </div>
 
+        {/* Status Filter */}
+        <div className="flex items-center gap-2">
+          {["active", "archived", "all"].map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setStatusFilter(tab)}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold capitalize border transition-colors ${
+                statusFilter === tab
+                  ? "bg-[var(--accent-primary)] text-[var(--text-on-accent)] border-[var(--accent-primary)]"
+                  : "bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+
         {/* Add/Edit Form */}
         {showForm && (
           <div className="bento-card p-6">
@@ -235,66 +333,142 @@ export default function WarehouseManagement() {
                 {error}
               </div>
             )}
-            <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-4">
-              <div className="flex-1">
-                <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
-                  Warehouse Name *
-                </label>
-                <input
-                  type="text"
-                  value={formData.name}
-                  onChange={(e) =>
-                    setFormData({ ...formData, name: e.target.value })
-                  }
-                  placeholder="e.g. Main Godown, Cold Storage #2"
-                  className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-3 text-[var(--text-primary)] text-sm placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none"
-                />
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Warehouse Name *</label>
+                  <input
+                    type="text"
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    placeholder="e.g. Main Godown"
+                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-2.5 text-[var(--text-primary)] text-sm placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Warehouse Code</label>
+                  <input
+                    type="text"
+                    value={formData.code}
+                    onChange={(e) => setFormData({ ...formData, code: e.target.value.toUpperCase() })}
+                    placeholder="e.g. WH-BBSR-01"
+                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-2.5 text-[var(--text-primary)] text-sm placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Warehouse Type</label>
+                  <select
+                    value={formData.warehouse_type}
+                    onChange={(e) => setFormData({ ...formData, warehouse_type: e.target.value })}
+                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-2.5 text-[var(--text-primary)] text-sm focus:border-[var(--accent-primary)] outline-none"
+                  >
+                    <option value="main">Main Warehouse</option>
+                    <option value="godown">Godown</option>
+                    <option value="store">Retail Store</option>
+                    <option value="cold_storage">Cold Storage</option>
+                    <option value="transit">Transit Hub</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">GSTIN (Optional)</label>
+                  <input
+                    type="text"
+                    maxLength={15}
+                    value={formData.gstin}
+                    onChange={(e) => {
+                      const val = e.target.value.toUpperCase();
+                      const inferred = val.length >= 2 ? GST_STATE_PREFIX[val.slice(0, 2)] : "";
+                      setFormData({
+                        ...formData,
+                        gstin: val,
+                        state: inferred || formData.state,
+                      });
+                    }}
+                    placeholder="15-digit GSTIN (blank = company)"
+                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-2.5 text-[var(--text-primary)] text-sm placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">State</label>
+                  <select
+                    value={formData.state}
+                    onChange={(e) => setFormData({ ...formData, state: e.target.value })}
+                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-2.5 text-[var(--text-primary)] text-sm focus:border-[var(--accent-primary)] outline-none"
+                  >
+                    <option value="">Select State</option>
+                    {Object.values(GST_STATE_PREFIX).sort().map((st) => (
+                      <option key={st} value={st}>{st}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Address</label>
+                  <input
+                    type="text"
+                    value={formData.address}
+                    onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                    placeholder="e.g. Plot 12, Industrial Area"
+                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-2.5 text-[var(--text-primary)] text-sm placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Contact Person</label>
+                  <input
+                    type="text"
+                    value={formData.contact_person}
+                    onChange={(e) => setFormData({ ...formData, contact_person: e.target.value })}
+                    placeholder="Manager name"
+                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-2.5 text-[var(--text-primary)] text-sm placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Phone</label>
+                  <input
+                    type="text"
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                    placeholder="+91 ..."
+                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-2.5 text-[var(--text-primary)] text-sm placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Email</label>
+                  <input
+                    type="email"
+                    value={formData.email}
+                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    placeholder="warehouse@company.in"
+                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-2.5 text-[var(--text-primary)] text-sm placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none"
+                  />
+                </div>
               </div>
-              <div className="flex-1">
-                <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
-                  Address
+              <div className="flex items-center justify-between pt-2">
+                <label className="inline-flex items-center gap-2 text-sm text-[var(--text-secondary)] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.is_active}
+                    onChange={(e) => setFormData({ ...formData, is_active: e.target.checked })}
+                    className="rounded border-[var(--border-subtle)]"
+                  />
+                  Active warehouse
                 </label>
-                <input
-                  type="text"
-                  value={formData.address}
-                  onChange={(e) =>
-                    setFormData({ ...formData, address: e.target.value })
-                  }
-                  placeholder="e.g. Plot 12, Industrial Area"
-                  className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-3 text-[var(--text-primary)] text-sm placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none"
-                />
-              </div>
-              <div className="flex-1">
-                <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
-                  GSTIN (optional)
-                </label>
-                <input
-                  type="text"
-                  maxLength={15}
-                  value={formData.gstin}
-                  onChange={(e) =>
-                    setFormData({ ...formData, gstin: e.target.value.toUpperCase() })
-                  }
-                  placeholder="Blank = company GSTIN"
-                  className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-3 text-[var(--text-primary)] text-sm placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none uppercase"
-                />
-              </div>
-              <div className="flex items-end gap-2">
-                <button
-                  type="submit"
-                  disabled={createMutation.isPending || updateMutation.isPending}
-                  className="btn-primary px-5 py-3 rounded-lg text-sm font-bold flex items-center gap-2 disabled:opacity-50"
-                >
-                  <CheckIcon className="w-4 h-4" />
-                  {editingWarehouse ? "Update" : "Create"}
-                </button>
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="px-4 py-3 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] text-sm hover:bg-[var(--bg-primary)]"
-                >
-                  <XMarkIcon className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="submit"
+                    disabled={createMutation.isPending || updateMutation.isPending}
+                    className="btn-primary px-5 py-2.5 rounded-lg text-sm font-bold flex items-center gap-2 disabled:opacity-50"
+                  >
+                    <CheckIcon className="w-4 h-4" />
+                    {editingWarehouse ? "Update" : "Create"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetForm}
+                    className="px-4 py-2.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] text-sm hover:bg-[var(--bg-primary)]"
+                  >
+                    <XMarkIcon className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -362,6 +536,27 @@ export default function WarehouseManagement() {
                     >
                       <PencilIcon className="w-4 h-4 text-[var(--text-muted)] hover:text-[var(--text-primary)]" />
                     </button>
+                    {wh.is_active ? (
+                      <button
+                        onClick={() => {
+                          setArchiveTarget(wh);
+                          setArchiveReason("");
+                          setArchiveError("");
+                        }}
+                        className="p-2 rounded-lg hover:bg-amber-500/10 transition-colors"
+                        title="Archive"
+                      >
+                        <ArchiveBoxIcon className="w-4 h-4 text-[var(--text-muted)] hover:text-amber-500" />
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => restoreMutation.mutate(wh.id)}
+                        className="p-2 rounded-lg hover:bg-green-500/10 transition-colors"
+                        title="Restore"
+                      >
+                        <ArrowPathIcon className="w-4 h-4 text-[var(--text-muted)] hover:text-green-500" />
+                      </button>
+                    )}
                     <button
                       onClick={() => handleDelete(wh)}
                       className="p-2 rounded-lg hover:bg-red-500/10 transition-colors"
@@ -372,7 +567,7 @@ export default function WarehouseManagement() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 mt-3">
+                <div className="flex flex-wrap items-center gap-2 mt-3">
                   <span
                     className={`px-2 py-0.5 rounded text-xs font-bold ${
                       wh.is_active
@@ -380,14 +575,24 @@ export default function WarehouseManagement() {
                         : "bg-[var(--bg-primary)] text-[var(--text-muted)]"
                     }`}
                   >
-                    {wh.is_active ? "Active" : "Inactive"}
+                    {wh.is_active ? "Active" : "Archived"}
                   </span>
+                  {wh.code && (
+                    <span className="px-2 py-0.5 rounded text-xs font-mono bg-[var(--bg-primary)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
+                      {wh.code}
+                    </span>
+                  )}
                   {wh.gstin && (
                     <span className="px-2 py-0.5 rounded text-xs font-mono bg-[var(--bg-primary)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
                       {wh.gstin}
                     </span>
                   )}
-                  <span className="text-xs text-[var(--text-muted)]">
+                  {wh.state && (
+                    <span className="px-2 py-0.5 rounded text-xs bg-[var(--bg-primary)] text-[var(--text-secondary)]">
+                      {wh.state}
+                    </span>
+                  )}
+                  <span className="text-xs text-[var(--text-muted)] ml-auto">
                     Click to view stock
                   </span>
                 </div>
@@ -488,6 +693,49 @@ export default function WarehouseManagement() {
         warehouseName={expandedWarehouseName}
         onClose={() => setViewBatch(null)}
       />
+
+      {/* Archive Reason Modal */}
+      {archiveTarget && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setArchiveTarget(null)} />
+          <div className="relative w-full max-w-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-6 shadow-2xl space-y-4">
+            <h3 className="text-lg font-bold text-[var(--text-primary)]">Archive Warehouse: {archiveTarget.name}</h3>
+            {archiveError && (
+              <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg text-amber-500 text-xs">
+                {archiveError}
+              </div>
+            )}
+            <div>
+              <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Archive Reason *</label>
+              <input
+                type="text"
+                value={archiveReason}
+                onChange={(e) => setArchiveReason(e.target.value)}
+                placeholder="e.g. Godown closed / merged"
+                className="w-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] rounded-lg px-3 py-2.5 text-sm text-[var(--text-primary)] outline-none"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setArchiveTarget(null)}
+                className="px-4 py-2 rounded-lg border border-[var(--border-subtle)] text-sm text-[var(--text-secondary)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={archiveMutation.isPending || !archiveReason.trim()}
+                onClick={() => archiveMutation.mutate({ id: archiveTarget.id, reason: archiveReason.trim() })}
+                className="btn-primary px-4 py-2 rounded-lg text-sm font-semibold disabled:opacity-50"
+              >
+                {archiveMutation.isPending ? "Archiving..." : "Archive Warehouse"}
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </>
   );
 }
