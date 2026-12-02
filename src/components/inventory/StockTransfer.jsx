@@ -22,16 +22,22 @@ const transferSchema = Yup.object().shape({
     .required("Destination Warehouse is required")
     .notOneOf([Yup.ref('source_warehouse')], "Source and Destination cannot be the same"),
   transfer_date: Yup.string().required("Transfer Date is required"),
-  items: Yup.array().of(
-    Yup.object().shape({
-      product: Yup.string().required("Product is required"),
-      batch: Yup.string().required("Batch is required"),
-      quantity: Yup.number()
-        .typeError("Quantity is required")
-        .required("Quantity is required")
-        .moreThan(0, "Quantity must be greater than 0")
+  items: Yup.array()
+    .transform((val, orig) => {
+      const filled = Array.isArray(orig) ? orig.filter((r) => r?.product || r?.batch) : [];
+      return filled.length > 0 ? filled : orig;
     })
-  ).min(1, "At least one item is required")
+    .of(
+      Yup.object().shape({
+        product: Yup.string().required("Product is required"),
+        batch: Yup.string().required("Batch is required"),
+        quantity: Yup.number()
+          .typeError("Quantity is required")
+          .required("Quantity is required")
+          .moreThan(0, "Quantity must be greater than 0")
+      })
+    )
+    .min(1, "At least one item is required")
 });
 
 function newIdempotencyKey() {
@@ -152,11 +158,13 @@ export default function StockTransfer({ onClose }) {
       notes: values.notes || '',
       idempotency_key: idempotencyKey,
       status: 'completed',
-      items: values.items.map(item => ({
-        product: item.product,
-        batch: item.batch,
-        quantity: item.quantity
-      }))
+      items: values.items
+        .filter(item => item.product || item.batch)
+        .map(item => ({
+          product: item.product,
+          batch: item.batch,
+          quantity: item.quantity
+        }))
     };
     const key = JSON.stringify({ ...payload, idempotency_key: undefined });
     if (!preview || preview.key !== key) {
