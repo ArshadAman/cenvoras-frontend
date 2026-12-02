@@ -115,6 +115,12 @@ export const getStockMovements = (params) =>
 export const createStockMovement = (data) =>
   api.post("/inventory/transfers/", data).then(res => res.data);
 
+export const reverseStockTransfer = (id, reason) =>
+  api.post(`/inventory/transfers/${id}/reverse/`, { reason }).then(res => res.data);
+
+export const deleteStockTransfer = (id) =>
+  api.delete(`/inventory/transfers/${id}/`).then(res => res.data);
+
 // UAT P1 #15: value + e-way warning before saving (no writes), and the Rule 55 challan print.
 export const previewStockTransfer = (data) =>
   api.post("/inventory/transfers/preview/", data).then(res => res.data);

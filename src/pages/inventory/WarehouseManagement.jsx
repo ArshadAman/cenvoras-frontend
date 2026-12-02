@@ -592,6 +592,11 @@ export default function WarehouseManagement() {
                       {wh.state}
                     </span>
                   )}
+                  {wh.total_quantity !== undefined && (
+                    <span className="px-2 py-0.5 rounded text-xs font-mono font-semibold bg-[var(--accent-primary)]/10 text-[var(--accent-primary)]">
+                      Stock: {Number(wh.total_quantity || 0).toLocaleString("en-IN")}
+                    </span>
+                  )}
                   <span className="text-xs text-[var(--text-muted)] ml-auto">
                     Click to view stock
                   </span>
