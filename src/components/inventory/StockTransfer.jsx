@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Formik, Form, Field, FieldArray, ErrorMessage } from "formik";
 import * as Yup from "yup";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getWarehouses, getProducts, getStockPoints, getStockMovements, createStockMovement, previewStockTransfer, printTransferChallan } from "../../api/inventory";
+import { getWarehouses, getProducts, getStockPoints, getStockMovements, createStockMovement, previewStockTransfer, printTransferChallan, reverseStockTransfer, deleteStockTransfer } from "../../api/inventory";
 import { toast } from "react-toastify";
 import { 
   XMarkIcon, 
@@ -12,6 +12,7 @@ import {
   TrashIcon,
   PrinterIcon,
   ClockIcon,
+  ArrowUturnLeftIcon,
 } from "@heroicons/react/24/outline";
 
 // Schema
@@ -45,6 +46,8 @@ export default function StockTransfer({ onClose }) {
   const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
   // Pre-save warnings (e.g. e-way bill above ₹50k) & intra/inter-state classification; the second click confirms.
   const [preview, setPreview] = useState(null);
+  const [reverseTarget, setReverseTarget] = useState(null);
+  const [reverseReason, setReverseReason] = useState("");
 
   // Queries
   const { data: warehousesData } = useQuery({ 
@@ -109,6 +112,34 @@ export default function StockTransfer({ onClose }) {
       const itemErr = Array.isArray(d?.items) ? d.items.filter(x => typeof x === 'string').join(' ') : '';
       toast.error(itemErr || d?.detail || d?.message || error?.message || "Failed to create transfer");
     }
+  });
+
+  const reverseMutation = useMutation({
+    mutationFn: ({ id, reason }) => reverseStockTransfer(id, reason),
+    onSuccess: () => {
+      queryClient.invalidateQueries(["stockPoints"]);
+      queryClient.invalidateQueries(["stockMovements"]);
+      queryClient.invalidateQueries(["products"]);
+      queryClient.invalidateQueries(["warehouses"]);
+      queryClient.invalidateQueries(["auditLogs"]);
+      toast.success("Stock transfer reversed and warehouse balances restored.");
+      setReverseTarget(null);
+      setReverseReason("");
+    },
+    onError: (err) => {
+      toast.error(err?.response?.data?.error || "Failed to reverse transfer.");
+    },
+  });
+
+  const deleteTransferMutation = useMutation({
+    mutationFn: deleteStockTransfer,
+    onSuccess: () => {
+      queryClient.invalidateQueries(["stockMovements"]);
+      toast.success("Pending transfer cancelled.");
+    },
+    onError: (err) => {
+      toast.error(err?.response?.data?.error || "Could not cancel transfer.");
+    },
   });
 
   const handleSubmit = async (values, { setSubmitting }) => {
@@ -231,31 +262,96 @@ export default function StockTransfer({ onClose }) {
               transfers.map((tr) => (
                 <div
                   key={tr.id}
-                  className="p-4 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] flex items-center justify-between gap-4"
+                  className="p-4 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] space-y-3"
                 >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-[var(--text-primary)]">
-                        {tr.source_warehouse_name} → {tr.destination_warehouse_name}
-                      </span>
-                      {tr.challan_number && (
-                        <span className="px-2 py-0.5 rounded text-xs font-mono bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]">
-                          {tr.challan_number}
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-bold text-[var(--text-primary)]">
+                          {tr.source_warehouse_name} → {tr.destination_warehouse_name}
                         </span>
+                        {tr.challan_number && (
+                          <span className="px-2 py-0.5 rounded text-xs font-mono bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]">
+                            {tr.challan_number}
+                          </span>
+                        )}
+                        <span className={`px-2 py-0.5 rounded text-[11px] font-semibold uppercase ${
+                          tr.status === 'reversed'
+                            ? 'bg-rose-500/15 text-rose-500 border border-rose-500/30'
+                            : tr.status === 'pending'
+                              ? 'bg-amber-500/15 text-amber-500 border border-amber-500/30'
+                              : 'bg-green-500/15 text-green-500 border border-green-500/30'
+                        }`}>
+                          {tr.status}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[var(--text-muted)]">
+                        {tr.transfer_date} · {(tr.items || []).length} item(s) · Value: ₹{Number(tr.total_value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        {tr.reversal_reason ? ` · Reversed: ${tr.reversal_reason}` : ''}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => printTransferChallan(tr.id).catch(() => toast.error("Could not open challan"))}
+                        className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)] flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <PrinterIcon className="w-4 h-4" />
+                        Challan
+                      </button>
+                      {tr.status === 'completed' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setReverseTarget(tr.id);
+                            setReverseReason("");
+                          }}
+                          className="px-3 py-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-xs font-medium text-rose-500 hover:bg-rose-500/20 flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <ArrowUturnLeftIcon className="w-4 h-4" />
+                          Reverse
+                        </button>
+                      )}
+                      {tr.status === 'pending' && (
+                        <button
+                          type="button"
+                          disabled={deleteTransferMutation.isPending}
+                          onClick={() => deleteTransferMutation.mutate(tr.id)}
+                          className="px-3 py-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-xs font-medium text-rose-500 hover:bg-rose-500/20 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
                       )}
                     </div>
-                    <p className="text-xs text-[var(--text-muted)]">
-                      {tr.transfer_date} · {(tr.items || []).length} item(s) · Value: ₹{Number(tr.total_value || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => printTransferChallan(tr.id).catch(() => toast.error("Could not open challan"))}
-                    className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)] flex items-center gap-1.5 shrink-0"
-                  >
-                    <PrinterIcon className="w-4 h-4" />
-                    Challan
-                  </button>
+                  {reverseTarget === tr.id && (
+                    <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                      <input
+                        type="text"
+                        value={reverseReason}
+                        onChange={(e) => setReverseReason(e.target.value)}
+                        placeholder="Reason for reversal (required)..."
+                        className="flex-1 px-3 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] outline-none focus:border-rose-500"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={reverseMutation.isPending || !reverseReason.trim()}
+                          onClick={() => reverseMutation.mutate({ id: tr.id, reason: reverseReason.trim() })}
+                          className="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                        >
+                          {reverseMutation.isPending ? "Reversing..." : "Confirm Reverse"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { setReverseTarget(null); setReverseReason(""); }}
+                          className="px-3 py-1.5 rounded-lg border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] cursor-pointer"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ))
             )}
