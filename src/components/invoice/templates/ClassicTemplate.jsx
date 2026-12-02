@@ -1,7 +1,7 @@
 import { documentTitle, documentDeclaration } from '../../../utils/gstStatus';
 import React, { forwardRef } from 'react';
 import PlaceOfSupplyLine from './PlaceOfSupplyLine';
-import { amountInWords, formatLinkedChallanList, resolveTypography, resolveItemProductAndDesc } from '../../../utils/invoiceSettings';
+import { amountInWords, formatLinkedChallanList, resolveTypography, resolveItemProductAndDesc, resolvePoAndOrderRefs } from '../../../utils/invoiceSettings';
 import { getTaxType, splitTax } from '../../../utils/taxUtils';
 import { getCurrencySymbol, getCountryCode, formatCurrency } from '../../../utils/currency';
 import { calculateInvoiceTotals } from '../../../utils/lineAmount';
@@ -23,7 +23,7 @@ const InvoicePreview = forwardRef(({
   const colors = template.colors || {};
   const typography = template.typography || {};
   const sections = template.sections || {};
-  const showPONumber = sections.showPONumber !== false;
+  const { showPONumber, challanPoNumber, challanSalesOrderNumber, invoicePoOrOrder } = resolvePoAndOrderRefs(invoice, sections);
   const content = template.content || {};
   const columns = template.columns || [];
   const styles = template.styles || {};
@@ -59,7 +59,6 @@ const InvoicePreview = forwardRef(({
   const invoiceNumber = invoice.invoice_number || 'INV-0001';
   const invoiceDate = invoice.invoice_date ? new Date(invoice.invoice_date).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN');
   const dueDate = invoice.due_date ? new Date(invoice.due_date).toLocaleDateString('en-IN') : '';
-  const poNumber = invoice.po_number || '';
   const poDate = invoice.po_date ? new Date(invoice.po_date).toLocaleDateString('en-IN') : '';
   const challanNumber = invoice.challan_number || invoice.delivery_challan_number || '';
   const challanDate = invoice.challan_date ? new Date(invoice.challan_date).toLocaleDateString('en-IN') : '';
@@ -399,10 +398,21 @@ const InvoicePreview = forwardRef(({
               <span className="font-medium">Challan Date:</span>{' '}
               {challanDate || invoiceDate}
             </div>
-            {(invoice.sales_order_number || poNumber) && (
+            {challanPoNumber && (
+              <div>
+                <span className="font-medium">PO No. :</span>{' '}
+                <span className="font-bold" style={{ color: colors.primary }}>{challanPoNumber}</span>
+              </div>
+            )}
+            {showPONumber && poDate && (
+              <div>
+                <span className="font-medium">PO Date:</span> {poDate}
+              </div>
+            )}
+            {challanSalesOrderNumber && (
               <div>
                 <span className="font-medium">Ref Order:</span>{' '}
-                {invoice.sales_order_number || poNumber}
+                {challanSalesOrderNumber}
               </div>
             )}
           </div>
@@ -436,11 +446,11 @@ const InvoicePreview = forwardRef(({
               <span className="font-medium">{isProforma ? 'Proforma Invoice Date:' : isQuotation ? 'Quotation Date:' : 'Date:'}</span> {invoiceDate}
             </div>
           </div>
-          {showPONumber && (poNumber || invoice.sales_order_number) ? (
+          {invoicePoOrOrder ? (
             <div className="flex justify-between gap-4 items-baseline">
               <div>
                 <span className="font-medium">PO No. :</span>{' '}
-                <span className="font-bold" style={{ color: colors.primary }}>{poNumber || invoice.sales_order_number}</span>
+                <span className="font-bold" style={{ color: colors.primary }}>{invoicePoOrOrder}</span>
               </div>
               <div className="text-right whitespace-nowrap">
                 <span className="font-medium">Date:</span> {poDate || '—'}

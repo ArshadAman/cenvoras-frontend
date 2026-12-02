@@ -39,7 +39,11 @@ vi.mock('../../api/delivery_challan', () => ({
 }));
 
 vi.mock('../../api/sales', () => ({
-  getSalesInvoice: vi.fn(),
+  getSalesInvoice: vi.fn().mockResolvedValue({
+    id: 'inv-1',
+    invoice_number: 'INV-1',
+    items: [{ product_name: 'Potassium Chloride', quantity: 1, unit: 'pcs', price: 60, tax: 18 }],
+  }),
   downloadSalesInvoicePDF: vi.fn(),
   patchSalesInvoice: vi.fn(),
 }));
@@ -68,7 +72,7 @@ vi.mock('../../api/users', () => ({
       gstin: '21ABCDE1234F1Z5',
     },
   }),
-  patchUserProfile: vi.fn(),
+  patchUserProfile: vi.fn().mockResolvedValue({}),
 }));
 
 vi.mock('../../api/customers', () => ({
@@ -83,13 +87,18 @@ vi.mock('../../utils/pdfEngine', () => ({
   generatePixelPerfectPDF: mockGeneratePixelPerfectPDF,
 }));
 
+vi.mock('lottie-react', () => ({
+  Lottie: () => null,
+  default: () => null,
+}));
+
 vi.mock('../invoice/InvoiceTemplateDesigner', () => ({
   default: () => null,
 }));
 
 import SalesDetailsModal from './SalesDetailsModal';
 import { serializeInvoiceHtml } from '../../utils/htmlInvoiceSerializer';
-import { templatePresets } from '../../utils/invoiceSettings';
+import { templatePresets, setActiveTemplateForSection } from '../../utils/invoiceSettings';
 
 const sampleChallan = {
   id: 'dc-99',
@@ -124,9 +133,20 @@ describe('SalesDetailsModal Delivery Challan print & PDF parity', () => {
   const origRevokeObjectURL = window.URL.revokeObjectURL;
 
   beforeEach(() => {
+    const store = {};
+    const mockStorage = {
+      getItem: (key) => store[key] ?? null,
+      setItem: (key, val) => { store[key] = String(val); },
+      removeItem: (key) => { delete store[key]; },
+      clear: () => { Object.keys(store).forEach((k) => delete store[k]); },
+    };
+    Object.defineProperty(window, 'localStorage', {
+      value: mockStorage,
+      writable: true,
+    });
+    global.localStorage = mockStorage;
     vi.clearAllMocks();
     capturedPrintConfig.length = 0;
-    localStorage.clear();
     mockGetDeliveryChallan.mockResolvedValue(sampleChallan);
     mockGeneratePixelPerfectPDF.mockResolvedValue(undefined);
     window.URL.createObjectURL = vi.fn(() => 'blob:http://localhost/test-pdf');
@@ -168,7 +188,7 @@ describe('SalesDetailsModal Delivery Challan print & PDF parity', () => {
       renderModal();
       await waitFor(() => expect(screen.getByText('DELIVERY CHALLAN')).toBeTruthy());
 
-      fireEvent.click(screen.getByRole('button', { name: 'Download Vector PDF' }));
+      fireEvent.click(screen.getByLabelText('Download Vector PDF'));
 
       await waitFor(() => expect(mockGetDeliveryChallanPdf).toHaveBeenCalledTimes(1));
       await waitFor(() => expect(clickSpy).toHaveBeenCalledTimes(1));
@@ -191,14 +211,15 @@ describe('SalesDetailsModal Delivery Challan print & PDF parity', () => {
     renderModal();
     await waitFor(() => expect(screen.getByText('DELIVERY CHALLAN')).toBeTruthy());
 
-    fireEvent.click(screen.getByRole('button', { name: 'Download Vector PDF' }));
+    fireEvent.click(screen.getByLabelText('Download Vector PDF'));
 
     await waitFor(() => expect(mockGeneratePixelPerfectPDF).toHaveBeenCalledTimes(1));
     expect(window.URL.createObjectURL).not.toHaveBeenCalled();
   });
 
   it('preserves Legend 2x2 info grid .flex-1 rules inside serialized vector HTML', async () => {
-    const legendChallan = { ...sampleChallan, template_id: 'legend' };
+    setActiveTemplateForSection('delivery_challan', 'legend');
+    const legendChallan = { ...sampleChallan };
     mockGetDeliveryChallan.mockResolvedValue(legendChallan);
 
     renderModal(legendChallan);
@@ -216,5 +237,76 @@ describe('SalesDetailsModal Delivery Challan print & PDF parity', () => {
     expect(html).toContain('.invoice-sheet-body');
     expect(html).toContain('[data-print-target]');
     expect(templatePresets.some((t) => t.id === 'legend')).toBe(true);
+  });
+
+  it('keeps the same template across different challans and carries template changes across the modal while keeping other modals independent', async () => {
+    const challanA = {
+      ...sampleChallan,
+      id: 'dc-a',
+      challan_number: 'KE-C26/089',
+      template_id: 'billship',
+      customer: { id: 'c1', preview_templates: { delivery_challan: 'billship' } },
+    };
+    const challanB = {
+      ...sampleChallan,
+      id: 'dc-b',
+      challan_number: 'KE-C26/090',
+      template_id: 'legend',
+      customer: { id: 'c2', preview_templates: { delivery_challan: 'legend' } },
+    };
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+
+    // 1. Open Challan A (default section template is classic, ignoring stale per-doc billship)
+    mockGetDeliveryChallan.mockResolvedValueOnce(challanA);
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <SalesDetailsModal
+          isOpen
+          onClose={() => {}}
+          invoice={challanA}
+          documentType="delivery_challan"
+        />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(screen.getByText('DELIVERY CHALLAN')).toBeTruthy());
+    const select = screen.getByTitle('Switch template');
+    expect(select.value).toBe('classic');
+
+    // 2. Switch template to 'professional' in Challan A
+    fireEvent.change(select, { target: { value: 'professional' } });
+    await waitFor(() => expect(select.value).toBe('professional'));
+
+    // 3. Open Challan B (even though challanB has stale template_id='legend', it carries 'professional')
+    mockGetDeliveryChallan.mockResolvedValueOnce(challanB);
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <SalesDetailsModal
+          isOpen
+          onClose={() => {}}
+          invoice={challanB}
+          documentType="delivery_challan"
+        />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(screen.getByTitle('Switch template').value).toBe('professional'));
+
+    // 4. Open a Sales Invoice modal — it must remain independent (still 'classic', not 'professional')
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <SalesDetailsModal
+          isOpen
+          onClose={() => {}}
+          invoice={{ id: 'inv-1', invoice_number: 'INV-1', items: sampleChallan.items }}
+          documentType="invoice"
+        />
+      </QueryClientProvider>
+    );
+
+    await waitFor(() => expect(screen.getByTitle('Switch template').value).toBe('classic'));
   });
 });

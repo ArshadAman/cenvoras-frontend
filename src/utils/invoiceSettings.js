@@ -93,6 +93,7 @@ export const defaultInvoiceTemplate = {
     showQRCode: false,
     showAmountInWords: true,
     showPONumber: true,
+    showSalesOrderNumber: true,
     showDueDate: true,
     showDeliveryAddress: false,
   },
@@ -288,35 +289,21 @@ export const getActiveTemplate = (sectionKey = 'sales_invoice') => {
   return getActiveTemplateForSection({ sectionKey });
 };
 
-// Scoped template resolution per section (no cross-section / global fallback)
+// Scoped template resolution per modal/section (constant across all documents in that modal)
 export const getActiveTemplateForSection = ({
   sectionKey = 'sales_invoice',
-  documentTemplateId = null,
-  customerTemplates = null,
   userDefaultTemplates = null,
 } = {}) => {
   try {
     const templates = getInvoiceTemplates(sectionKey);
 
-    // 1. Per-document explicit override
-    if (documentTemplateId) {
-      const match = templates.find((t) => t.id === documentTemplateId);
-      if (match) return match;
-    }
-
-    // 2. Customer's preferred template for this section
-    if (customerTemplates && customerTemplates[sectionKey]) {
-      const match = templates.find((t) => t.id === customerTemplates[sectionKey]);
-      if (match) return match;
-    }
-
-    // 3. User's section default
+    // 1. User's section default (persisted in UserProfile.default_preview_template_sections)
     if (userDefaultTemplates && userDefaultTemplates[sectionKey]) {
       const match = templates.find((t) => t.id === userDefaultTemplates[sectionKey]);
       if (match) return match;
     }
 
-    // 4. Scoped localStorage active for this section only
+    // 2. Scoped localStorage active for this section only
     const scopedKey = `cenvora_active_template_${sectionKey}`;
     const scopedId = localStorage.getItem(scopedKey);
     if (scopedId) {
@@ -331,6 +318,60 @@ export const getActiveTemplateForSection = ({
   } catch (error) {
     console.error('Error loading active template for section:', error);
     return defaultInvoiceTemplate;
+  }
+};
+
+/**
+ * Merge section template defaults from billing_profile and profile so both owner
+ * and staff users see the latest section-level template immediately.
+ */
+export const extractUserDefaultTemplates = (userProfile) => {
+  if (!userProfile) return null;
+  const billingDefaults = userProfile?.billing_profile?.default_preview_template_sections || {};
+  const profileDefaults = userProfile?.profile?.default_preview_template_sections || {};
+  const merged = { ...billingDefaults, ...profileDefaults };
+  return Object.keys(merged).length > 0 ? merged : null;
+};
+
+/**
+ * Update the active template for a section across localStorage, React Query cache,
+ * and backend UserProfile so all documents in that modal share the same template.
+ */
+export const applySectionTemplateChange = async ({
+  sectionKey,
+  templateId,
+  userProfile,
+  queryClient,
+  patchUserProfile,
+} = {}) => {
+  if (!sectionKey || !templateId) return;
+  setActiveTemplateForSection(sectionKey, templateId);
+
+  const currentDefaults = extractUserDefaultTemplates(userProfile) || {};
+  const nextDefaults = { ...currentDefaults, [sectionKey]: templateId };
+
+  if (queryClient) {
+    queryClient.setQueryData(['userProfile'], (prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        profile: prev.profile
+          ? { ...prev.profile, default_preview_template_sections: nextDefaults }
+          : prev.profile,
+        billing_profile: prev.billing_profile
+          ? { ...prev.billing_profile, default_preview_template_sections: nextDefaults }
+          : prev.billing_profile,
+      };
+    });
+  }
+
+  if (patchUserProfile && currentDefaults[sectionKey] !== templateId) {
+    try {
+      await patchUserProfile({ default_preview_template_sections: nextDefaults });
+      queryClient?.invalidateQueries({ queryKey: ['userProfile'] });
+    } catch (err) {
+      console.warn('Failed to update section default preview template:', err);
+    }
   }
 };
 
@@ -618,6 +659,28 @@ export function resolveItemProductAndDesc(item, invoiceSettings = {}) {
   return { productName, desc, hasVisibleDesc };
 }
 
+/**
+ * Resolve PO Number and linked Sales Order Number consistently across all invoice
+ * and delivery challan templates, honoring showPONumber and showSalesOrderNumber toggles.
+ */
+export function resolvePoAndOrderRefs(invoice = {}, sections = {}) {
+  const showPONumber = sections.showPONumber !== false;
+  const showSalesOrderNumber = sections.showSalesOrderNumber !== false;
+  const rawPo = String(invoice?.po_number || '').trim();
+  const rawSo = String(invoice?.sales_order_number || '').trim();
+  const hasDistinctPo = Boolean(rawPo && (!rawSo || (rawPo !== rawSo && rawPo !== `SO #${rawSo}`)));
+
+  return {
+    showPONumber,
+    showSalesOrderNumber,
+    challanPoNumber: hasDistinctPo && showPONumber ? rawPo : '',
+    challanSalesOrderNumber: showSalesOrderNumber && rawSo ? rawSo : '',
+    invoicePoOrOrder: hasDistinctPo
+      ? (showPONumber ? rawPo : '')
+      : (showPONumber && showSalesOrderNumber ? (rawSo || rawPo) : ''),
+  };
+}
+
 export default {
   defaultInvoiceTemplate,
   templatePresets,
@@ -625,6 +688,8 @@ export default {
   getInvoiceTemplates,
   getActiveTemplate,
   getActiveTemplateForSection,
+  extractUserDefaultTemplates,
+  applySectionTemplateChange,
   setActiveTemplate,
   setActiveTemplateForSection,
   saveInvoiceTemplate,
@@ -640,4 +705,5 @@ export default {
   resolveTypography,
   isUUID,
   resolveItemProductAndDesc,
+  resolvePoAndOrderRefs,
 };

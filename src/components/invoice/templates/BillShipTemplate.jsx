@@ -1,7 +1,7 @@
 import { documentTitle, documentDeclaration } from '../../../utils/gstStatus';
 import React, { forwardRef } from 'react';
 import PlaceOfSupplyLine from './PlaceOfSupplyLine';
-import { amountInWords, formatLinkedChallanList, resolveTypography, resolveItemProductAndDesc } from '../../../utils/invoiceSettings';
+import { amountInWords, formatLinkedChallanList, resolveTypography, resolveItemProductAndDesc, resolvePoAndOrderRefs } from '../../../utils/invoiceSettings';
 import { getTaxType } from '../../../utils/taxUtils';
 import { getCurrencySymbol, getCountryCode, formatCurrency } from '../../../utils/currency';
 import { calculateInvoiceTotals } from '../../../utils/lineAmount';
@@ -26,7 +26,7 @@ const BillShipTemplate = forwardRef(({
   const invoiceNumber = invoice.invoice_number || 'INV-001';
   const invoiceDate = invoice.invoice_date ? new Date(invoice.invoice_date).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN');
   const poDate = invoice.po_date ? new Date(invoice.po_date).toLocaleDateString('en-IN') : '';
-  const showPONumber = sections.showPONumber !== false;
+  const { showPONumber, challanPoNumber, challanSalesOrderNumber, invoicePoOrOrder } = resolvePoAndOrderRefs(invoice, sections);
   const showDueDate = sections.showDueDate !== false;
   const items = invoice.items || [];
 
@@ -145,14 +145,19 @@ const BillShipTemplate = forwardRef(({
            </p>
            {isDeliveryChallan ? (
              <>
-               {showPONumber && (invoice.sales_order_number || invoice.po_number) && (
+               {challanPoNumber && (
                  <p className="text-sm text-gray-800 font-semibold mt-1">
-                   Ref Order: {invoice.sales_order_number || invoice.po_number}
+                   PO / Order: {challanPoNumber}
                  </p>
                )}
                {showPONumber && poDate && (
                  <p className="text-sm text-gray-800 font-semibold mt-1">
                    PO Date: {poDate}
+                 </p>
+               )}
+               {challanSalesOrderNumber && (
+                 <p className="text-sm text-gray-800 font-semibold mt-1">
+                   Ref Order: {challanSalesOrderNumber}
                  </p>
                )}
                {invoice.vehicle_number && (
@@ -163,9 +168,9 @@ const BillShipTemplate = forwardRef(({
              </>
            ) : (
              <>
-               {showPONumber && (invoice.po_number || invoice.sales_order_number) && (
+               {invoicePoOrOrder && (
                  <p className="text-sm text-gray-800 font-semibold mt-1">
-                   PO / Order: {invoice.po_number || invoice.sales_order_number}
+                   PO / Order: {invoicePoOrOrder}
                  </p>
                )}
                {showPONumber && poDate && (
