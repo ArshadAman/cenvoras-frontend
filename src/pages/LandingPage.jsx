@@ -13,6 +13,8 @@ import {
   BanknotesIcon,
   ChevronDownIcon,
   SparklesIcon,
+  ClipboardDocumentIcon,
+  KeyIcon,
 } from '@heroicons/react/24/outline';
 import PublicNavbar from '../components/PublicNavbar';
 import Seo from '../components/Seo';
@@ -204,6 +206,14 @@ const FaqAccordion = () => {
 // ======= Main Landing Page =======
 export default function LandingPage() {
   const [isCalendlyOpen, setIsCalendlyOpen] = useState(false);
+  const [copiedField, setCopiedField] = useState(null);
+
+  const handleCopyDemo = (field, value) => {
+    navigator.clipboard?.writeText(value).then(() => {
+      setCopiedField(field);
+      setTimeout(() => setCopiedField(null), 1500);
+    }).catch(() => {});
+  };
   const siteUrl = typeof window !== 'undefined' ? window.location.origin : '';
 
   const structuredData = [
@@ -471,11 +481,8 @@ export default function LandingPage() {
                   </p>
 
                   <div className="mt-6 pb-6 border-b border-[var(--border-subtle)]">
-                    <div className="flex items-baseline gap-1">
-                      <span className="text-3xl font-extrabold text-[var(--text-primary)] font-mono font-tabular">₹1,499</span>
-                      <span className="text-xs text-[var(--text-muted)]">/ month</span>
-                    </div>
-                    <div className="text-xs text-[var(--text-muted)] mt-0.5 font-medium">Billed annually at ₹17,999/year</div>
+                    <div className="text-3xl font-extrabold text-[var(--text-primary)] font-mono font-tabular">Custom Quote</div>
+                    <div className="text-xs text-[var(--text-muted)] mt-0.5 font-medium">As per Sales — Tailored Annual Cloud Plan</div>
                     <div className="mt-4 p-3.5 bg-[var(--bg-primary)] rounded-xl text-xs space-y-1.5 text-[var(--text-muted)] border border-[var(--border-subtle)] font-mono font-tabular">
                       <div className="flex justify-between"><span>Hosting & Backups:</span><span className="text-[var(--text-primary)] font-medium">Included</span></div>
                       <div className="flex justify-between"><span>GST Statutory Updates:</span><span className="text-[var(--text-primary)] font-medium">Included</span></div>
@@ -589,6 +596,98 @@ export default function LandingPage() {
               </div>
             </Reveal>
           </div>
+
+          {/* Try Before Spending a Single Rupee */}
+          <Reveal delay={0.15}>
+            <div className="mt-10 p-7 sm:p-9 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] backdrop-blur-md shadow-sm">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <div className="lg:col-span-7 space-y-3">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono font-semibold uppercase tracking-wider bg-[var(--accent-primary)]/10 text-[var(--accent-primary)] border border-[var(--accent-primary)]/20">
+                    <KeyIcon className="w-3.5 h-3.5" />
+                    Zero-Risk Live Sandbox
+                  </span>
+                  <h3 className="font-display text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
+                    Signup to try now before spending a single rupee.
+                  </h3>
+                  <p className="text-sm text-[var(--text-muted)] leading-relaxed font-body max-w-xl">
+                    Explore live GST invoicing, multi-warehouse stock transfers, and 1-click Tally XML export right now — sign in with our sample demo account or create your own demo workspace in 30 seconds.
+                  </p>
+                  <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                    <Link
+                      to="/signup"
+                      className="btn-primary !text-xs !py-3 !px-5 text-center inline-flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <span>Create Your Own Demo Account</span>
+                      <ArrowRightIcon className="w-4 h-4" />
+                    </Link>
+                    <Link
+                      to="/login"
+                      className="btn-secondary !text-xs !py-3 !px-5 text-center inline-flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <span>Login with Sample Account</span>
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-5 p-5 rounded-2xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] space-y-3">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] font-mono">
+                    Sample Demo Credentials
+                  </div>
+                  <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+                    <div className="min-w-0">
+                      <div className="text-[11px] text-[var(--text-muted)]">Username / Email</div>
+                      <div className="text-xs sm:text-sm font-mono font-semibold text-[var(--text-primary)] truncate">
+                        arshadaman202@gmail.com
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyDemo('email', 'arshadaman202@gmail.com')}
+                      className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                    >
+                      {copiedField === 'email' ? (
+                        <>
+                          <CheckIcon className="w-3.5 h-3.5 text-[var(--status-success)]" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <ClipboardDocumentIcon className="w-3.5 h-3.5" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+                    <div className="min-w-0">
+                      <div className="text-[11px] text-[var(--text-muted)]">Password</div>
+                      <div className="text-xs sm:text-sm font-mono font-semibold text-[var(--text-primary)]">
+                        demo1234
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyDemo('password', 'demo1234')}
+                      className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                    >
+                      {copiedField === 'password' ? (
+                        <>
+                          <CheckIcon className="w-3.5 h-3.5 text-[var(--status-success)]" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <ClipboardDocumentIcon className="w-3.5 h-3.5" />
+                          <span>Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </Reveal>
         </div>
       </section>
 
