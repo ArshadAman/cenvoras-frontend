@@ -154,7 +154,7 @@ export default function WarehouseManagement() {
   });
 
   // Fetch stock points for expanded warehouse
-  const { data: stockPoints = [] } = useQuery({
+  const { data: stockPoints = [], isLoading: stockLoading, isError: stockError } = useQuery({
     queryKey: ["stockPoints", expandedWarehouse],
     queryFn: () => getStockPoints({ warehouse: expandedWarehouse }),
     enabled: !!expandedWarehouse,
@@ -638,7 +638,19 @@ export default function WarehouseManagement() {
                   </tr>
                 </thead>
                 <tbody>
-                  {stockList.length === 0 ? (
+                  {stockLoading ? (
+                    <tr>
+                      <td colSpan="4" className="p-8 text-center text-[var(--text-muted)]">
+                        Loading warehouse stock...
+                      </td>
+                    </tr>
+                  ) : stockError ? (
+                    <tr>
+                      <td colSpan="4" className="p-8 text-center text-rose-500">
+                        Failed to load stock for this warehouse.
+                      </td>
+                    </tr>
+                  ) : stockList.length === 0 ? (
                     <tr>
                       <td
                         colSpan="4"
