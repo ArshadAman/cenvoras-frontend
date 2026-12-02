@@ -121,41 +121,74 @@ describe('PO Date rendering and PO Number toggle control across invoice template
         expect(text).not.toMatch(/PO Date:\s*18\/11\/2026/);
       });
 
-      it('renders delivery challan with Ref Order and PO Date when present', () => {
-        const dcWithPo = {
+      it('renders delivery challan with PO Number, PO Date, and Ref Order when both exist, and honors toggles', () => {
+        const dcWithPoAndOrder = {
           document_type: 'delivery_challan',
           challan_number: 'DC-2026-001',
           challan_date: '2026-11-18',
+          sales_order_number: 'KE/PI-26/014',
           po_number: 'KIIT-TBI/ATF/Consumables/2026-27/72',
           po_date: '2026-11-18',
           customer_name: 'KIIT TBI',
           items: sampleItems,
         };
 
-        const template = {
-          content: { invoiceTitle: 'DELIVERY CHALLAN' },
-          sections: { showPONumber: true },
-          columns: baseColumns,
-        };
-
         const { container } = render(
           <Component
-            invoice={dcWithPo}
-            template={template}
+            invoice={dcWithPoAndOrder}
+            template={{
+              content: { invoiceTitle: 'DELIVERY CHALLAN' },
+              sections: { showPONumber: true, showSalesOrderNumber: true },
+              columns: baseColumns,
+            }}
             businessInfo={businessInfo}
           />
         );
 
         const text = container.textContent;
-        if (text.includes('KIIT-TBI/ATF')) {
-          expect(text).toMatch(/18\/11\/2026/);
-        }
+        expect(text).toContain('KIIT-TBI/ATF/Consumables/2026-27/72');
+        expect(text).toMatch(/18\/11\/2026/);
+        expect(text).toContain('KE/PI-26/014');
+
+        // Hiding Sales Order Number hides Ref Order while keeping PO Number and PO Date
+        cleanup();
+        const { container: noSoContainer } = render(
+          <Component
+            invoice={dcWithPoAndOrder}
+            template={{
+              content: { invoiceTitle: 'DELIVERY CHALLAN' },
+              sections: { showPONumber: true, showSalesOrderNumber: false },
+              columns: baseColumns,
+            }}
+            businessInfo={businessInfo}
+          />
+        );
+        expect(noSoContainer.textContent).toContain('KIIT-TBI/ATF/Consumables/2026-27/72');
+        expect(noSoContainer.textContent).toMatch(/18\/11\/2026/);
+        expect(noSoContainer.textContent).not.toContain('KE/PI-26/014');
+
+        // Hiding PO Number hides PO Number and PO Date while keeping Ref Order
+        cleanup();
+        const { container: noPoContainer } = render(
+          <Component
+            invoice={dcWithPoAndOrder}
+            template={{
+              content: { invoiceTitle: 'DELIVERY CHALLAN' },
+              sections: { showPONumber: false, showSalesOrderNumber: true },
+              columns: baseColumns,
+            }}
+            businessInfo={businessInfo}
+          />
+        );
+        expect(noPoContainer.textContent).not.toContain('KIIT-TBI/ATF/Consumables/2026-27/72');
+        expect(noPoContainer.textContent).not.toMatch(/PO Date:\s*18\/11\/2026/);
+        expect(noPoContainer.textContent).toContain('KE/PI-26/014');
       });
     });
   }
 
-  describe('InvoiceTemplateDesigner PO Number Toggle', () => {
-    it('displays the PO Number toggle with explicit mention that it also controls PO Date', () => {
+  describe('InvoiceTemplateDesigner PO Number & Sales Order Number Toggles', () => {
+    it('displays PO Number and Sales Order Number toggles in Sections tab', () => {
       const queryClient = new QueryClient({
         defaultOptions: { queries: { retry: false } },
       });
@@ -175,10 +208,11 @@ describe('PO Date rendering and PO Number toggle control across invoice template
       const sectionsTab = screen.getByText('Sections');
       fireEvent.click(sectionsTab);
 
-      // Verify toggle label and description subtext
+      // Verify toggle labels and description subtext
       const text = document.body.textContent;
       expect(text).toContain('PO Number');
       expect(text).toContain('Also controls PO Date');
+      expect(text).toContain('Sales Order Number');
     });
   });
 

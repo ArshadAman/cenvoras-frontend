@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
-import { getUserProfile } from '../../api/users';
+import { getUserProfile, patchUserProfile } from '../../api/users';
 import {
   XMarkIcon,
   PaintBrushIcon,
@@ -22,7 +22,8 @@ import InvoicePreview from '../invoice/InvoicePreview';
 import {
   getInvoiceTemplates,
   getActiveTemplateForSection,
-  setActiveTemplateForSection,
+  extractUserDefaultTemplates,
+  applySectionTemplateChange,
   saveInvoiceTemplate,
   deleteInvoiceTemplate,
   createTemplateFromPreset,
@@ -151,15 +152,21 @@ const SectionHeader = ({ children }) => (
 
 // Main Component
 export default function InvoiceTemplateDesigner({ isOpen, onClose, businessInfo = {}, documentType = 'invoice', invoice = null }) {
+  const queryClient = useQueryClient();
   const [templates, setTemplates] = useState([]);
   const [activeTemplateId, setActiveTemplateId] = useState(null);
   const [currentTemplate, setCurrentTemplate] = useState(defaultInvoiceTemplate);
   const [activeTab, setActiveTab] = useState('layout');
   const [previewScale, setPreviewScale] = useState(0.6);
   const [hasChanges, setHasChanges] = useState(false);
+  const hasChangesRef = useRef(false);
   const [showTemplateList, setShowTemplateList] = useState(false);
   const [viewMode, setViewMode] = useState('design'); // 'design' or 'preview'
   const previewRef = useRef(null);
+
+  useEffect(() => {
+    hasChangesRef.current = hasChanges;
+  }, [hasChanges]);
 
   const sectionKey = documentTypeToSectionKey(documentType);
 
@@ -226,6 +233,7 @@ export default function InvoiceTemplateDesigner({ isOpen, onClose, businessInfo 
     transporter_name: 'Fast Track Logistics',
     transport_mode: 'Road',
     eway_bill_number: 'EWB-998877665544',
+    po_number: 'PO-12345',
     sales_order_number: 'SO-12345',
     po_date: new Date().toISOString(),
     is_delivery_challan: true,
@@ -248,18 +256,23 @@ export default function InvoiceTemplateDesigner({ isOpen, onClose, businessInfo 
     ? sampleDeliveryChallan
     : sampleInvoice;
 
+  const userDefaultTemplates = useMemo(
+    () => extractUserDefaultTemplates(userProfileData),
+    [userProfileData]
+  );
+
   // Load templates for this section only
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !hasChangesRef.current) {
       const loadedTemplates = getInvoiceTemplates(sectionKey);
       setTemplates(loadedTemplates);
       
-      const active = getActiveTemplateForSection({ sectionKey });
+      const active = getActiveTemplateForSection({ sectionKey, userDefaultTemplates });
       setActiveTemplateId(active.id);
       setCurrentTemplate(active);
       setHasChanges(false);
     }
-  }, [isOpen, sectionKey]);
+  }, [isOpen, sectionKey, userDefaultTemplates]);
 
   // Update template field
   const updateTemplate = (path, value) => {
@@ -293,8 +306,14 @@ export default function InvoiceTemplateDesigner({ isOpen, onClose, businessInfo 
   };
 
   // Set as active template for this section only
-  const handleSetActive = () => {
-    setActiveTemplateForSection(sectionKey, currentTemplate.id);
+  const handleSetActive = async () => {
+    await applySectionTemplateChange({
+      sectionKey,
+      templateId: currentTemplate.id,
+      userProfile: userProfileData,
+      queryClient,
+      patchUserProfile,
+    });
     const refreshed = getInvoiceTemplates(sectionKey);
     const active = refreshed.find((t) => t.id === currentTemplate.id) || currentTemplate;
     setTemplates(refreshed);
@@ -304,12 +323,18 @@ export default function InvoiceTemplateDesigner({ isOpen, onClose, businessInfo 
   };
 
   // Create new template
-  const handleCreateNew = () => {
+  const handleCreateNew = async () => {
     const newName = prompt('Enter template name:', 'My Custom Template');
     if (newName) {
       const newTemplate = createTemplateFromPreset('classic', newName, sectionKey);
       if (newTemplate) {
-        setActiveTemplateForSection(sectionKey, newTemplate.id);
+        await applySectionTemplateChange({
+          sectionKey,
+          templateId: newTemplate.id,
+          userProfile: userProfileData,
+          queryClient,
+          patchUserProfile,
+        });
         const refreshed = getInvoiceTemplates(sectionKey);
         const active = refreshed.find((t) => t.id === newTemplate.id) || newTemplate;
         setTemplates(refreshed);
@@ -331,16 +356,26 @@ export default function InvoiceTemplateDesigner({ isOpen, onClose, businessInfo 
   };
 
   // Delete template
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (templates.length <= 1) {
       toast.error('Cannot delete the last template');
       return;
     }
     
     if (confirm('Are you sure you want to delete this template?')) {
+      const wasActive = currentTemplate.id === activeTemplateId;
       deleteInvoiceTemplate(currentTemplate.id, sectionKey);
       const remaining = getInvoiceTemplates(sectionKey);
       const next = remaining.find((t) => t.isDefault) || remaining[0] || defaultInvoiceTemplate;
+      if (wasActive && next?.id) {
+        await applySectionTemplateChange({
+          sectionKey,
+          templateId: next.id,
+          userProfile: userProfileData,
+          queryClient,
+          patchUserProfile,
+        });
+      }
       setTemplates(remaining);
       setCurrentTemplate(next);
       setActiveTemplateId(next?.id || null);
@@ -787,6 +822,12 @@ export default function InvoiceTemplateDesigner({ isOpen, onClose, businessInfo 
                 description="Also controls PO Date"
                 checked={currentTemplate.sections?.showPONumber}
                 onChange={(v) => updateTemplate('sections.showPONumber', v)}
+              />
+              <ToggleSwitch
+                label="Sales Order Number"
+                description="Show linked Ref Order on delivery challans"
+                checked={currentTemplate.sections?.showSalesOrderNumber !== false}
+                onChange={(v) => updateTemplate('sections.showSalesOrderNumber', v)}
               />
               <ToggleSwitch
                 label="Due Date"

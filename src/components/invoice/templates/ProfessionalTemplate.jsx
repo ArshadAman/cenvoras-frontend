@@ -1,7 +1,7 @@
 import { documentTitle, documentDeclaration } from '../../../utils/gstStatus';
 import React, { forwardRef } from 'react';
 import PlaceOfSupplyLine from './PlaceOfSupplyLine';
-import { amountInWords, formatLinkedChallanList, resolveTypography, resolveItemProductAndDesc } from '../../../utils/invoiceSettings';
+import { amountInWords, formatLinkedChallanList, resolveTypography, resolveItemProductAndDesc, resolvePoAndOrderRefs } from '../../../utils/invoiceSettings';
 import { getTaxType } from '../../../utils/taxUtils';
 import { getCurrencySymbol, getCountryCode, formatCurrency } from '../../../utils/currency';
 import { calculateInvoiceTotals } from '../../../utils/lineAmount';
@@ -31,7 +31,7 @@ const ProfessionalTemplate = forwardRef(({
   const invoiceNumber = invoice.invoice_number || 'INV-001';
   const invoiceDate = invoice.invoice_date ? new Date(invoice.invoice_date).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN');
   const poDate = invoice.po_date ? new Date(invoice.po_date).toLocaleDateString('en-IN') : '';
-  const showPONumber = sections.showPONumber !== false;
+  const { showPONumber, challanPoNumber, challanSalesOrderNumber, invoicePoOrOrder } = resolvePoAndOrderRefs(invoice, sections);
   const items = invoice.items || [];
 
   const bankName = businessInfo.bank_name || content.bankDetails?.bankName || '';
@@ -191,16 +191,22 @@ const ProfessionalTemplate = forwardRef(({
             </div>
             {isDeliveryChallan ? (
               <>
-                {showPONumber && (invoice.sales_order_number || invoice.po_number) && (
+                {challanPoNumber && (
                   <div>
-                    <p className="text-xs text-gray-700 font-semibold mb-0.5">Ref Order / PO</p>
-                    <p className="font-bold text-gray-900">{invoice.sales_order_number || invoice.po_number}</p>
+                    <p className="text-xs text-gray-700 font-semibold mb-0.5">PO / Order No</p>
+                    <p className="font-bold text-gray-900">{challanPoNumber}</p>
                   </div>
                 )}
                 {showPONumber && poDate && (
                   <div>
                     <p className="text-xs text-gray-700 font-semibold mb-0.5">PO Date</p>
                     <p className="font-bold text-gray-900">{poDate}</p>
+                  </div>
+                )}
+                {challanSalesOrderNumber && (
+                  <div>
+                    <p className="text-xs text-gray-700 font-semibold mb-0.5">Ref Order</p>
+                    <p className="font-bold text-gray-900">{challanSalesOrderNumber}</p>
                   </div>
                 )}
                 {invoice.vehicle_number && (
@@ -212,10 +218,10 @@ const ProfessionalTemplate = forwardRef(({
               </>
             ) : (
               <>
-                {showPONumber && (invoice.po_number || invoice.sales_order_number) && (
+                {invoicePoOrOrder && (
                   <div>
                     <p className="text-xs text-gray-700 font-semibold mb-0.5">PO / Order No</p>
-                    <p className="font-bold text-gray-900">{invoice.po_number || invoice.sales_order_number}</p>
+                    <p className="font-bold text-gray-900">{invoicePoOrOrder}</p>
                   </div>
                 )}
                 {showPONumber && poDate && (

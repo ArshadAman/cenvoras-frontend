@@ -1,5 +1,5 @@
 import { documentTitle } from '../../utils/gstStatus';
-import React, { useRef, useState, useEffect } from "react";
+import React, { useRef, useState, useEffect, useMemo } from "react";
 import { FormSkeleton } from "../common/Skeletons";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,10 +34,9 @@ function WhatsAppIcon({ className = "w-4 h-4" }) {
 import { sendCustomEmail } from '../../api/integrations';
 import InvoicePreview from "../invoice/InvoicePreview";
 import InvoiceTemplateDesigner from "../invoice/InvoiceTemplateDesigner";
-import { getActiveTemplate, setActiveTemplate, getInvoiceTemplates, getActiveTemplateForSection, setActiveTemplateForSection } from "../../utils/invoiceSettings";
+import { getInvoiceTemplates, getActiveTemplateForSection, extractUserDefaultTemplates, applySectionTemplateChange } from "../../utils/invoiceSettings";
 import { getInvoiceSettings } from "../../api/invoice_settings";
 import { getUserProfile, patchUserProfile } from "../../api/users";
-import { patchCustomer } from "../../api/customers";
 import { getCurrencySymbol, formatCurrency } from '../../utils/currency';
 import { generatePixelPerfectPDF } from "../../utils/pdfEngine";
 import { serializeInvoiceHtml } from "../../utils/htmlInvoiceSerializer";
@@ -229,90 +228,34 @@ export default function SalesDetailsModal({ isOpen, onClose, invoice, businessIn
     effectiveBusinessInfo.hide_bank_details = false;
   }
 
-  const customerId = invoiceDetails?.customer?.id || invoiceDetails?.customer_id || invoice?.customer_id || invoice?.customer?.id || null;
-  const customerTemplates = invoiceDetails?.customer?.preview_templates || invoiceDetails?.customer_details?.preview_templates || invoiceDetails?.preview_templates || invoice?.preview_templates || null;
-  const userDefaultTemplates = billingProfile?.default_preview_template_sections || null;
-  const docTemplateId = invoiceDetails?.template_id || invoice?.template_id || null;
+  const userDefaultTemplates = useMemo(
+    () => extractUserDefaultTemplates(userProfile),
+    [userProfile]
+  );
 
-  // Load active template scoped per section and per customer (no cross-syncing)
+  // Load active template scoped per modal/section (constant across all documents in this modal)
   useEffect(() => {
     if (isOpen) {
       const resolvedTemplate = getActiveTemplateForSection({
         sectionKey,
-        documentTemplateId: docTemplateId,
-        customerTemplates,
         userDefaultTemplates,
       });
       setTemplate(resolvedTemplate);
     }
-  }, [isOpen, sectionKey, docTemplateId, JSON.stringify(customerTemplates), JSON.stringify(userDefaultTemplates)]);
+  }, [isOpen, sectionKey, userDefaultTemplates]);
 
   const handleTemplateSwitch = async (targetId) => {
-    setActiveTemplateForSection(sectionKey, targetId);
-    const chosen = getActiveTemplateForSection({
-      sectionKey,
-      documentTemplateId: targetId,
-      customerTemplates,
-      userDefaultTemplates,
-    });
+    const templates = getInvoiceTemplates(sectionKey);
+    const chosen = templates.find((t) => t.id === targetId) || getActiveTemplateForSection({ sectionKey });
     setTemplate(chosen);
 
-    // 1. Persist template to current bill
-    const docId = invoice?.id;
-    if (docId) {
-      const payload = { template_id: targetId };
-      try {
-        if (isDeliveryChallan) {
-          await patchDeliveryChallan(docId, payload);
-          queryClient.invalidateQueries({ queryKey: ['deliveryChallan', docId] });
-        } else if (isQuotation) {
-          await patchQuotation(docId, payload);
-          queryClient.invalidateQueries({ queryKey: ['quotation', docId] });
-        } else if (isSalesOrder) {
-          await patchSalesOrder(docId, payload);
-          queryClient.invalidateQueries({ queryKey: ['salesOrder', docId] });
-        } else {
-          await patchSalesInvoice(docId, payload);
-          queryClient.invalidateQueries({ queryKey: ['salesInvoice', docId] });
-        }
-      } catch (err) {
-        console.warn('Failed to save template_id to bill:', err);
-      }
-    }
-
-    // 2. Persist to customer's section format preferences if customer exists
-    if (customerId) {
-      try {
-        await patchCustomer(customerId, {
-          meta: {
-            preview_templates: {
-              ...(customerTemplates || {}),
-              [sectionKey]: targetId,
-            }
-          }
-        });
-        queryClient.invalidateQueries(['customer', customerId]);
-        queryClient.invalidateQueries(['customers']);
-      } catch (err) {
-        console.warn('Failed to update customer preview_templates:', err);
-      }
-    }
-
-    // 3. Persist as section default in UserProfile
-    try {
-      const currentSectionDefaults = billingProfile.default_preview_template_sections || {};
-      if (currentSectionDefaults[sectionKey] !== targetId) {
-        await patchUserProfile({
-          default_preview_template_sections: {
-            ...currentSectionDefaults,
-            [sectionKey]: targetId,
-          }
-        });
-        queryClient.invalidateQueries(['userProfile']);
-      }
-    } catch (err) {
-      console.warn('Failed to update section default preview template:', err);
-    }
+    await applySectionTemplateChange({
+      sectionKey,
+      templateId: targetId,
+      userProfile,
+      queryClient,
+      patchUserProfile,
+    });
   };
 
   // Close PDF options dropdown when clicking outside
@@ -966,8 +909,6 @@ export default function SalesDetailsModal({ isOpen, onClose, invoice, businessIn
           setShowDesigner(false);
           const resolvedTemplate = getActiveTemplateForSection({
             sectionKey,
-            documentTemplateId: docTemplateId,
-            customerTemplates,
             userDefaultTemplates,
           });
           setTemplate(resolvedTemplate);
