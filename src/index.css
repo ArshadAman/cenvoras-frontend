@@ -1527,6 +1527,10 @@ html.theme-transitioning td {
   [aria-hidden="true"] {
     display: none !important;
   }
+
+  * {
+    corner-shape: round !important;
+  }
 }
 /* PWA update banner entrance (respects reduced motion) */
 @keyframes pwa-banner-in {
@@ -1563,4 +1567,43 @@ html.theme-transitioning td {
 @media (prefers-reduced-motion: reduce) {
   .pwa-update-banner > div { animation: none; }
   .cenvora-shimmer::after { animation: none; display: none; }
+}
+
+/* Global Squircle Corners — Progressive Enhancement (Chromium 139+, graceful border-radius fallback elsewhere) */
+:root {
+  --app-corner-shape: squircle;
+}
+
+@supports (corner-shape: squircle) {
+  .bento-card,
+  .bento-shell,
+  .bento-shell-inner,
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost,
+  .btn-destructive,
+  .btn-warning,
+  .btn-info,
+  .glass-sidebar,
+  .glass-nav-item,
+  .theme-card,
+  .theme-surface,
+  .Toastify__toast,
+  input:not([type="checkbox"]):not([type="radio"]):not(.rounded-full):not(.corner-round),
+  select:not(.rounded-full):not(.corner-round),
+  textarea:not(.rounded-full):not(.corner-round),
+  button:not(.rounded-full):not(.btn-pill-cta):not(.btn-pill-cta-secondary):not(.btn-pill-icon):not(.corner-round),
+  [class*="rounded-"]:not(.rounded-full):not(.rounded-none):not(.corner-round) {
+    corner-shape: var(--app-corner-shape, squircle);
+  }
+
+  .rounded-full,
+  .rounded-none,
+  .corner-round,
+  .btn-pill-cta,
+  .btn-pill-cta-secondary,
+  .btn-pill-icon,
+  .glass-nav {
+    corner-shape: round;
+  }
 }
