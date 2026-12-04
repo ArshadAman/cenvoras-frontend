@@ -126,6 +126,11 @@ export default function DeliveryChallanTable({ onEdit, onView, onViewInvoice, on
     onSuccess: () => {
       toast.success("Delivery Challan deleted and stock restored");
       queryClient.invalidateQueries({ queryKey: ["deliveryChallans"] });
+      queryClient.invalidateQueries({ queryKey: ["deliveryChallan"] });
+      queryClient.invalidateQueries({ queryKey: ["salesOrders"] });
+      queryClient.invalidateQueries({ queryKey: ["salesOrder"] });
+      queryClient.invalidateQueries({ queryKey: ["customer-challans"] });
+      queryClient.invalidateQueries({ queryKey: ["customer-orders"] });
     },
     onError: (err) => {
       toast.error(err?.response?.data?.detail || "Failed to delete challan");
@@ -137,7 +142,10 @@ export default function DeliveryChallanTable({ onEdit, onView, onViewInvoice, on
     onSuccess: (resp) => {
       toast.success(`Successfully converted to Invoice #${resp.invoice_number}!`);
       queryClient.invalidateQueries({ queryKey: ["deliveryChallans"] });
+      queryClient.invalidateQueries({ queryKey: ["deliveryChallan"] });
       queryClient.invalidateQueries({ queryKey: ["salesInvoices"] });
+      queryClient.invalidateQueries({ queryKey: ["customer-challans"] });
+      queryClient.invalidateQueries({ queryKey: ["customer-invoices"] });
       if (onConvertSuccess) {
         onConvertSuccess(resp);
       }
@@ -159,7 +167,10 @@ export default function DeliveryChallanTable({ onEdit, onView, onViewInvoice, on
       toast.success(resp?.message || `Successfully converted ${selectedChallans.size} Challans to Invoice!`);
       setSelectedChallans(new Set());
       queryClient.invalidateQueries({ queryKey: ["deliveryChallans"] });
+      queryClient.invalidateQueries({ queryKey: ["deliveryChallan"] });
       queryClient.invalidateQueries({ queryKey: ["salesInvoices"] });
+      queryClient.invalidateQueries({ queryKey: ["customer-challans"] });
+      queryClient.invalidateQueries({ queryKey: ["customer-invoices"] });
       if (onConvertSuccess) {
         onConvertSuccess(resp);
       }

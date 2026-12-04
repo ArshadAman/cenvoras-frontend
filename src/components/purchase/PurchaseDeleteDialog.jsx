@@ -10,7 +10,8 @@ export default function PurchaseDeleteDialog({ billId, onClose }) {
     mutationFn: () => deletePurchaseBill(billId),
     onSuccess: () => {
       toast.success("Purchase bill deleted!");
-      queryClient.invalidateQueries(["purchaseBills"]);
+      queryClient.invalidateQueries({ queryKey: ["purchaseBills"] });
+      queryClient.invalidateQueries({ queryKey: ["purchaseOrders"] });
       onClose();
     },
     onError: (error) => {

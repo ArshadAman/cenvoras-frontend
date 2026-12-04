@@ -413,8 +413,14 @@ export default function SalesTable({
         
         // Invalidate queries to refresh the data
         queryClient.invalidateQueries({ queryKey: ["salesInvoices"] });
+        queryClient.invalidateQueries({ queryKey: ["salesInvoice"] });
         queryClient.invalidateQueries({ queryKey: ["deliveryChallans"] });
+        queryClient.invalidateQueries({ queryKey: ["deliveryChallan"] });
         queryClient.invalidateQueries({ queryKey: ["salesOrders"] });
+        queryClient.invalidateQueries({ queryKey: ["salesOrder"] });
+        queryClient.invalidateQueries({ queryKey: ["customer-invoices"] });
+        queryClient.invalidateQueries({ queryKey: ["customer-challans"] });
+        queryClient.invalidateQueries({ queryKey: ["customer-orders"] });
         
         toast.success(`Successfully deleted ${selectedInvoices.size} sales invoices!`);
         setSelectedInvoices(new Set());
