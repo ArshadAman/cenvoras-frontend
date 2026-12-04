@@ -1096,6 +1096,8 @@ export default function SalesForm({
   const [catalogSyncModal, setCatalogSyncModal] = useState(null);
   // Missing-product HSN prompt: { rows: [{ key, name, hsn }], resolve }
   const [missingHsnModal, setMissingHsnModal] = useState(null);
+  // Challan stock reduction warning modal: { warnings: [...], resolve }
+  const [challanStockModal, setChallanStockModal] = useState(null);
   const billToShipToManualRef = useRef(false);
   const [shippingEditState, setShippingEditState] = useState(null);
   const [isSavingShippingAddr, setIsSavingShippingAddr] = useState(false);
@@ -1121,6 +1123,12 @@ export default function SalesForm({
   useEscKey(() => setShowColumnPicker(false), showColumnPicker, 30);
   useEscKey(() => setProductCreationState(null), Boolean(productCreationState), 25);
   useEscKey(() => setCatalogSyncModal(null), Boolean(catalogSyncModal), 25);
+  useEscKey(() => {
+    if (challanStockModal) {
+      challanStockModal.resolve(false);
+      setChallanStockModal(null);
+    }
+  }, Boolean(challanStockModal), 30);
 
   // Click-outside listener for Column Picker dropdown
   useEffect(() => {
@@ -1571,9 +1579,17 @@ export default function SalesForm({
     mutationFn: createDocument,
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["salesInvoices"] });
+      queryClient.invalidateQueries({ queryKey: ["salesInvoice"] });
       queryClient.invalidateQueries({ queryKey: ["quotations"] });
+      queryClient.invalidateQueries({ queryKey: ["quotation"] });
       queryClient.invalidateQueries({ queryKey: ["salesOrders"] });
+      queryClient.invalidateQueries({ queryKey: ["salesOrder"] });
       queryClient.invalidateQueries({ queryKey: ["deliveryChallans"] });
+      queryClient.invalidateQueries({ queryKey: ["deliveryChallan"] });
+      queryClient.invalidateQueries({ queryKey: ["customer-invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["customer-challans"] });
+      queryClient.invalidateQueries({ queryKey: ["customer-orders"] });
+      queryClient.invalidateQueries({ queryKey: ["customer-quotations"] });
       queryClient.invalidateQueries({ queryKey: ["customers"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-metrics"] });
       queryClient.invalidateQueries({ queryKey: ["smart-dashboard"] });
@@ -1595,6 +1611,9 @@ export default function SalesForm({
       onClose();
     },
     onError: (error) => {
+      if (error.response?.status === 409 && error.response?.data?.requires_stock_confirmation) {
+        return;
+      }
       if (error.response?.status === 409) {
           formError('sales', error.response?.data?.error || "Invoice number already exists!");
       } else {
@@ -1613,9 +1632,17 @@ export default function SalesForm({
     mutationFn: ({ id, data }) => updateDocument(id, data),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["salesInvoices"] });
+      queryClient.invalidateQueries({ queryKey: ["salesInvoice"] });
       queryClient.invalidateQueries({ queryKey: ["quotations"] });
+      queryClient.invalidateQueries({ queryKey: ["quotation"] });
       queryClient.invalidateQueries({ queryKey: ["salesOrders"] });
+      queryClient.invalidateQueries({ queryKey: ["salesOrder"] });
       queryClient.invalidateQueries({ queryKey: ["deliveryChallans"] });
+      queryClient.invalidateQueries({ queryKey: ["deliveryChallan"] });
+      queryClient.invalidateQueries({ queryKey: ["customer-invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["customer-challans"] });
+      queryClient.invalidateQueries({ queryKey: ["customer-orders"] });
+      queryClient.invalidateQueries({ queryKey: ["customer-quotations"] });
       queryClient.invalidateQueries({ queryKey: ["customers"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard-metrics"] });
       queryClient.invalidateQueries({ queryKey: ["smart-dashboard"] });
@@ -1634,6 +1661,9 @@ export default function SalesForm({
       onClose();
     },
     onError: (error) => {
+      if (error.response?.status === 409 && error.response?.data?.requires_stock_confirmation) {
+        return;
+      }
       if (error.response?.status === 409) {
           formError('sales', error.response?.data?.error || "Invoice number already exists!");
       } else {
@@ -2292,7 +2322,67 @@ export default function SalesForm({
               }
 
               if (isEdit) {
-                await updateMutation.mutateAsync({ id: editData.id, data: formData });
+                let payloadToSubmit = formData;
+                if (!isDeliveryChallan && !isQuotation && !isSalesOrder && editData?.has_linked_challans && editData?.challan_item_totals) {
+                  const newQtyByProd = {};
+                  processedItems.forEach((it) => {
+                    if (it.row_type === 'note' || !it.product) return;
+                    const pid = String(it.product);
+                    newQtyByProd[pid] = (newQtyByProd[pid] || 0) + (Number(it.quantity) || 0) + (Number(it.free_quantity) || 0);
+                  });
+                  const prevQtyByProd = {};
+                  (editData.items || []).forEach((it) => {
+                    if (it.row_type === 'note') return;
+                    const pid = String(it.product_id || it.product_detail?.id || (typeof it.product === 'object' ? it.product?.id : it.product) || '');
+                    if (!pid) return;
+                    prevQtyByProd[pid] = (prevQtyByProd[pid] || 0) + (Number(it.quantity) || 0) + (Number(it.free_quantity) || 0);
+                  });
+                  const localWarnings = [];
+                  Object.entries(editData.challan_item_totals).forEach(([pid, info]) => {
+                    const challanQty = Number(info?.quantity || 0);
+                    const invQty = Number(newQtyByProd[pid] || 0);
+                    const prevQty = prevQtyByProd[pid];
+                    if (invQty < challanQty && (prevQty === undefined || invQty < prevQty)) {
+                      localWarnings.push({
+                        product_id: pid,
+                        product_name: info?.product_name || pid,
+                        challan_qty: challanQty,
+                        invoice_qty: invQty,
+                        difference: Number((challanQty - invQty).toFixed(3)),
+                      });
+                    }
+                  });
+                  if (localWarnings.length > 0) {
+                    const confirmed = await new Promise((resolve) => {
+                      setChallanStockModal({ warnings: localWarnings, resolve });
+                    });
+                    if (!confirmed) {
+                      setSubmitting(false);
+                      return;
+                    }
+                    payloadToSubmit = { ...formData, confirm_challan_stock_adjustment: true };
+                  }
+                }
+                try {
+                  await updateMutation.mutateAsync({ id: editData.id, data: payloadToSubmit });
+                } catch (err) {
+                  if (err?.response?.status === 409 && err?.response?.data?.requires_stock_confirmation) {
+                    const serverWarnings = err.response.data.stock_warnings || [];
+                    const confirmed = await new Promise((resolve) => {
+                      setChallanStockModal({ warnings: serverWarnings, resolve });
+                    });
+                    if (!confirmed) {
+                      setSubmitting(false);
+                      return;
+                    }
+                    await updateMutation.mutateAsync({
+                      id: editData.id,
+                      data: { ...formData, confirm_challan_stock_adjustment: true },
+                    });
+                  } else {
+                    throw err;
+                  }
+                }
               } else {
                 await createMutation.mutateAsync(formData);
               }
@@ -4544,6 +4634,60 @@ export default function SalesForm({
               setEditingCustomer(null);
             }}
           />
+        )}
+
+        {/* Challan Stock Reduction Warning Modal */}
+        {challanStockModal && (
+          <div className="fixed inset-0 z-[10010] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+            <div className="w-full max-w-lg rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-default)] shadow-2xl p-6 space-y-4">
+              <div>
+                <h3 className="text-base font-bold text-[var(--text-primary)]">
+                  Invoice Quantity Less Than Delivery Challan
+                </h3>
+                <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
+                  The following item(s) have less quantity in this invoice than the linked Delivery Challan(s).
+                  Continuing will restore the reduced quantity difference back to inventory stock while keeping the Delivery Challan content unchanged.
+                </p>
+              </div>
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] divide-y divide-[var(--border-subtle)] max-h-52 overflow-y-auto">
+                {(challanStockModal.warnings || []).map((w, idx) => (
+                  <div key={w.product_id || idx} className="px-3.5 py-2.5 flex items-center justify-between text-xs">
+                    <div>
+                      <div className="font-semibold text-[var(--text-primary)]">{w.product_name}</div>
+                      <div className="text-[var(--text-muted)] font-mono mt-0.5">
+                        Challan: {w.challan_qty} → Invoice: {w.invoice_qty}
+                      </div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded bg-[var(--status-warning)]/15 text-[var(--status-warning)] font-mono font-semibold">
+                      +{w.difference ?? w.stock_restore_qty} stock
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    challanStockModal.resolve(false);
+                    setChallanStockModal(null);
+                  }}
+                  className="btn-secondary px-4 py-2 text-sm"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    challanStockModal.resolve(true);
+                    setChallanStockModal(null);
+                  }}
+                  className="btn-primary px-4 py-2 text-sm font-semibold"
+                >
+                  Continue & Adjust Stock
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </div>,
