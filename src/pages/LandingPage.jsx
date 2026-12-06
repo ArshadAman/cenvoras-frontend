@@ -21,6 +21,7 @@ import {
 import PublicNavbar from '../components/PublicNavbar';
 import Seo from '../components/Seo';
 import DetailedFeatures from '../components/DetailedFeatures';
+import ReviewsSection from '../components/ReviewsSection';
 import BrandLogo from '../components/common/BrandLogo';
 import { useTheme } from '../context/ThemeContext';
 import HeroShowcase from '../components/HeroShowcase';
@@ -281,6 +282,7 @@ export default function LandingPage() {
       <PublicNavbar
         links={[
           { label: 'Features', href: '#features' },
+          { label: 'Reviews', href: '#reviews' },
           { label: 'Pricing', href: '#pricing' },
           { label: 'Contact', href: '/contact' },
         ]}
@@ -661,6 +663,9 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* ─── 5. CUSTOMER REVIEWS ─── */}
+      <ReviewsSection />
+
       {/* ─── 6. PRICING ─── */}
       <section id="pricing" className="relative z-10 py-24 border-t border-[var(--border-subtle)] px-6 bg-[var(--bg-primary)]">
         <div className="max-w-5xl mx-auto">
@@ -992,6 +997,7 @@ export default function LandingPage() {
             <h4 className="text-[var(--text-primary)] font-semibold mb-3 font-display text-sm">Product</h4>
             <ul className="space-y-2">
               <li><a href="#features" className="hover:text-[var(--text-primary)] transition-colors">Features</a></li>
+              <li><a href="#reviews" className="hover:text-[var(--text-primary)] transition-colors">Reviews</a></li>
               <li><a href="#pricing" className="hover:text-[var(--text-primary)] transition-colors">Pricing</a></li>
               <li><Link to="/gst-hsn-guide" className="hover:text-[var(--text-primary)] transition-colors">HSN Lookup</Link></li>
               <li><Link to="/sitemap" className="hover:text-[var(--text-primary)] transition-colors">Sitemap</Link></li>
