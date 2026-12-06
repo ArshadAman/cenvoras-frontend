@@ -161,7 +161,9 @@ export default function Layout({ children, onLogout }) {
       return updated;
     });
   };
+  const isSigningOutRef = React.useRef(false);
   const handleSignOut = () => {
+    isSigningOutRef.current = true;
     if (onLogout) {
       onLogout();
     } else {
@@ -169,7 +171,7 @@ export default function Layout({ children, onLogout }) {
       localStorage.removeItem('refresh');
       localStorage.removeItem('role');
       localStorage.removeItem('activeSession');
-      window.location.href = '/';
+      window.location.replace('/');
     }
   };
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -210,7 +212,7 @@ export default function Layout({ children, onLogout }) {
     return () => {
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('keydown', handleEscKey);
-      if (window.history.state && window.history.state.mobileMenuOpen) {
+      if (!isSigningOutRef.current && window.history.state && window.history.state.mobileMenuOpen) {
         window.history.back();
       }
     };
@@ -231,7 +233,7 @@ export default function Layout({ children, onLogout }) {
 
     return () => {
       window.removeEventListener('popstate', handlePopState);
-      if (window.history.state && window.history.state.upgradeModalOpen) {
+      if (!isSigningOutRef.current && window.history.state && window.history.state.upgradeModalOpen) {
         window.history.back();
       }
     };
@@ -1063,7 +1065,8 @@ export default function Layout({ children, onLogout }) {
                 <span className="px-1.5 py-0.5 rounded text-xs font-bold tracking-wider bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-default)] uppercase">New</span>
               </Link>
               <button
-                onClick={() => { handleSignOut(); setIsMobileMenuOpen(false); }}
+                type="button"
+                onClick={handleSignOut}
                 className="w-full btn-secondary !py-2.5 !text-sm flex items-center justify-center cursor-pointer"
               >
                 Sign Out
