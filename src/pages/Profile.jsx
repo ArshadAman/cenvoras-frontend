@@ -373,6 +373,14 @@ const normalizeAccounts = (accounts, p) => {
 
 const Profile = ({ onLogout }) => {
   const [isEditing, setIsEditing] = useState(false);
+  const [activeProfileTab, setActiveProfileTab] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('order_id') ? 'billing' : 'account';
+    } catch {
+      return 'account';
+    }
+  });
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [activeBankIndex, setActiveBankIndex] = useState(0);
   const [formData, setFormData] = useState({
@@ -1150,240 +1158,134 @@ const Profile = ({ onLogout }) => {
           <div className="absolute right-0 top-52 h-96 w-96 rounded-full bg-[var(--accent-primary)]/10 blur-3xl" />
         </div>
 
-        <div className="container relative z-10 mx-auto px-4 py-8 lg:py-12">
-          <div className="mx-auto max-w-7xl space-y-7">
-            <section className="bento-card p-6 md:p-8">
-              <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-                <div className="flex items-start gap-4">
-                  <div className="relative flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--accent-primary)]/15 border border-[var(--border-subtle)] md:h-20 md:w-20">
-                    <span className="text-2xl font-semibold tracking-wide text-[var(--accent-primary)] md:text-3xl">{initials}</span>
-                    {isAdmin && profileExpiryBadge && (
-                      <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1 text-xs font-bold text-[var(--text-primary)] shadow-md">
-                        {profileExpiryBadge}
-                      </span>
-                    )}
+        <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+          <div className="space-y-6">
+            {/* Compact Hero Header */}
+            <section className="bento-card p-5 sm:p-6 md:p-7">
+              <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+                <div className="flex items-start sm:items-center gap-4 min-w-0">
+                  <div className="relative flex h-14 w-14 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-primary)]/15 border border-[var(--border-subtle)]">
+                    <span className="text-xl sm:text-2xl font-semibold tracking-wide text-[var(--accent-primary)]">{initials}</span>
                   </div>
-                  <div>
-                    <p className="text-xs uppercase tracking-[0.28em] text-[var(--accent-primary)] font-semibold">Profile Workspace</p>
-                    <h1 className="mt-1 text-3xl font-semibold text-[var(--text-primary)] md:text-4xl">{fullName}</h1>
-                    <p className="mt-2 text-sm text-[var(--text-secondary)]">{roleLabel}</p>
-                    {isAdmin && (
-                      <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3 py-1.5 text-xs text-[var(--text-primary)]">
-                        <ShieldCheckIcon className={`h-4 w-4 ${(userProfile?.profile?.plan_name || '').includes('Starter') ? 'text-amber-500' : 'text-emerald-500'}`} />
-                        {userProfile?.profile?.plan_name || 'Plan'}
-                      </div>
-                    )}
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-[11px] uppercase tracking-[0.22em] text-[var(--accent-primary)] font-semibold font-mono">Profile Workspace</p>
+                      {isAdmin && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-primary)]">
+                          <ShieldCheckIcon className={`h-3.5 w-3.5 ${(userProfile?.profile?.plan_name || '').includes('Starter') ? 'text-amber-500' : 'text-emerald-500'}`} />
+                          {entitlementPlanName}
+                          {profileExpiryBadge ? ` · ${profileExpiryBadge}` : ''}
+                        </span>
+                      )}
+                    </div>
+                    <h1 className="mt-1 text-2xl sm:text-3xl font-semibold text-[var(--text-primary)] truncate">{fullName}</h1>
+                    <p className="mt-0.5 text-sm text-[var(--text-secondary)] truncate">{roleLabel}</p>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 shrink-0">
+                  {isAdmin && userProfile?.setup_progress && !userProfile.setup_progress.profile_completed && (
+                    <button
+                      type="button"
+                      onClick={() => setShowWizard(true)}
+                      className="inline-flex items-center gap-2 rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-[var(--accent-primary)] transition hover:bg-[var(--accent-primary)]/15 cursor-pointer"
+                    >
+                      <SparklesIcon className="h-4 w-4 shrink-0" />
+                      <span>Setup {userProfile.setup_progress.completion_percentage}%</span>
+                    </button>
+                  )}
                   <button
+                    type="button"
                     onClick={() => setIsPasswordModalOpen(true)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-primary)]"
+                    className="inline-flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-xs sm:text-sm font-medium text-[var(--text-primary)] transition hover:bg-[var(--bg-primary)] cursor-pointer"
                   >
-                    <KeyIcon className="h-4 w-4 text-[var(--accent-primary)]" />
-                    Change Password
+                    <KeyIcon className="h-4 w-4 text-[var(--accent-primary)] shrink-0" />
+                    <span>Change Password</span>
                   </button>
                   {!isEditing && (
                     <button
-                      onClick={() => setIsEditing(true)}
-                      className="btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-xl"
+                      type="button"
+                      onClick={() => {
+                        setActiveProfileTab('account');
+                        setIsEditing(true);
+                      }}
+                      className="btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl cursor-pointer"
                     >
-                      <SparklesIcon className="h-4 w-4" />
-                      Edit Profile
+                      <SparklesIcon className="h-4 w-4 shrink-0" />
+                      <span>Edit Profile</span>
                     </button>
                   )}
                 </div>
               </div>
             </section>
 
-            <div className="grid grid-cols-1 gap-7 xl:grid-cols-12">
-              <aside className="space-y-6 xl:col-span-4">
-                {isAdmin && (
-                  <section className="bento-card p-6">
-                  <h3 className="mb-5 flex items-center gap-2 text-base font-semibold text-[var(--text-primary)]">
-                    <ChartBarIcon className="h-5 w-5 text-[var(--accent-primary)]" />
-                    Account Signals
-                  </h3>
-                  <div className="space-y-3">
-                    <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 p-4">
-                      <p className="text-xs uppercase tracking-[0.18em] text-[var(--text-muted)]">Member Since</p>
-                      <p className="mt-1 text-lg font-semibold text-[var(--text-primary)]">{memberDays} days</p>
-                    </div>
-                    <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 p-4">
-                      <p className="text-xs uppercase tracking-[0.18em] text-[var(--text-muted)]">Trial Status</p>
-                      <p className="mt-1 text-lg font-semibold text-[var(--text-primary)]">{trialDays} days left</p>
-                    </div>
-                    <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 p-4">
-                      <p className="text-xs uppercase tracking-[0.18em] text-[var(--text-muted)]">Plan Expiry</p>
-                      <p className="mt-1 text-lg font-semibold text-[var(--text-primary)]">{expiryLabel}</p>
-                      <p className="mt-1 text-xs text-[var(--text-muted)]">{expirySubLabel}</p>
-                    </div>
-                    <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 p-4">
-                      <p className="text-xs uppercase tracking-[0.18em] text-[var(--text-muted)]">Invoices Generated</p>
-                      <p className="mt-1 text-lg font-semibold text-[var(--text-primary)]">{totalInvoices}</p>
-                    </div>
-                  </div>
-                </section>
-                )}
+            {/* Compact 4-Column KPI Strip (Admin Only) */}
+            {isAdmin && (
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div className="bento-card px-4 py-3.5 sm:px-5 sm:py-4">
+                  <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">Member Since</p>
+                  <p className="mt-1 text-lg sm:text-xl font-bold text-[var(--text-primary)] font-mono font-tabular">{memberDays} days</p>
+                </div>
+                <div className="bento-card px-4 py-3.5 sm:px-5 sm:py-4">
+                  <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">Trial Status</p>
+                  <p className="mt-1 text-lg sm:text-xl font-bold text-[var(--text-primary)] font-mono font-tabular">
+                    {isVipAccess ? 'Lifetime' : `${trialDays} days left`}
+                  </p>
+                </div>
+                <div className="bento-card px-4 py-3.5 sm:px-5 sm:py-4">
+                  <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">Plan Validity</p>
+                  <p className="mt-1 text-lg sm:text-xl font-bold text-[var(--text-primary)] truncate" title={expirySubLabel}>
+                    {expiryLabel}
+                  </p>
+                </div>
+                <div className="bento-card px-4 py-3.5 sm:px-5 sm:py-4">
+                  <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">Invoices Generated</p>
+                  <p className="mt-1 text-lg sm:text-xl font-bold text-[var(--text-primary)] font-mono font-tabular">{totalInvoices}</p>
+                </div>
+              </div>
+            )}
 
-                <section className="bento-card p-6">
-                  <h3 className="mb-4 text-base font-semibold text-[var(--text-primary)]">Identity Snapshot</h3>
-                  <div className="space-y-3 text-sm text-[var(--text-secondary)]">
-                    <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 px-3 py-2.5">
-                      <EnvelopeIcon className="h-4 w-4 text-[var(--accent-primary)]" />
-                      <span className="truncate">{formData.email || 'No email added'}</span>
-                    </div>
-                    <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 px-3 py-2.5">
-                      <PhoneIcon className="h-4 w-4 text-[var(--accent-primary)]" />
-                      <span>{formData.phone || 'No phone added'}</span>
-                    </div>
-                    {isAdmin && (
-                      <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 px-3 py-2.5">
-                        <BuildingOfficeIcon className="h-4 w-4 text-[var(--accent-primary)]" />
-                        <span className="truncate">{formData.business_name || 'No business name'}</span>
-                      </div>
-                    )}
-                    {isAdmin && (
-                      <div className="flex items-start gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 px-3 py-2.5">
-                        <MapPinIcon className="mt-0.5 h-4 w-4 text-[var(--accent-primary)]" />
-                        <div>
-                          <p className="line-clamp-2">{formData.business_address || 'No address added'}</p>
-                          {(formData.city || formData.state) && (
-                            <p className="mt-1 text-xs text-[var(--text-muted)]">
-                              {[formData.city, State.getStateByCodeAndCountry(formData.state, formData.country)?.name || formData.state].filter(Boolean).join(', ')}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                    {isAdmin && (formData.gstin || formData.pan_number) && (
-                      <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 px-3 py-2.5">
-                        <DocumentTextIcon className="h-4 w-4 text-[var(--accent-primary)]" />
-                        <span className="text-xs">
-                          {formData.gstin && `GST: ${formData.gstin}`}
-                          {formData.gstin && formData.pan_number && ' • '}
-                          {formData.pan_number && `PAN: ${formData.pan_number}`}
-                        </span>
-                      </div>
-                    )}
-                    {isAdmin && (formData.bank_name || (formData.bank_accounts && formData.bank_accounts.length > 0)) && (
-                      <div className="flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 px-3 py-2.5">
-                        <BuildingLibraryIcon className="h-4 w-4 text-[var(--accent-primary)]" />
-                        <div className="text-xs">
-                          <p className="font-semibold text-[var(--text-primary)]">
-                            {formData.bank_name || ((formData.bank_accounts || [])[0]?.bank_name) || 'Bank Configured'}
-                          </p>
-                          <p className="text-[var(--text-muted)] font-mono">
-                            A/C: {formData.bank_account_number || ((formData.bank_accounts || [])[0]?.account_number) || '—'}
-                          </p>
-                          {(formData.bank_accounts?.length || 0) > 1 && (
-                            <span className="text-xs text-[var(--accent-primary)] font-medium">
-                              +{formData.bank_accounts.length - 1} more account{formData.bank_accounts.length > 2 ? 's' : ''}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </section>
+            {/* Segmented Tab Navigation (Admin Only) */}
+            {isAdmin && (
+              <div className="flex items-center gap-2 border-b border-[var(--border-subtle)] pb-1 overflow-x-auto">
+                <button
+                  type="button"
+                  onClick={() => setActiveProfileTab('account')}
+                  className={`px-4 py-2.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                    activeProfileTab === 'account'
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-default)] shadow-sm'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  Account &amp; Business
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveProfileTab('billing')}
+                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                    activeProfileTab === 'billing'
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-default)] shadow-sm'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <span>Subscription &amp; Billing</span>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono uppercase ${
+                    isVipAccess
+                      ? 'bg-emerald-500/15 text-emerald-500'
+                      : shouldShowPaidExpiry && expiryDaysLeft >= 0
+                        ? 'bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]'
+                        : 'bg-amber-500/15 text-amber-500'
+                  }`}>
+                    {isVipAccess ? 'VIP' : (profileExpiryBadge || 'Trial')}
+                  </span>
+                </button>
+              </div>
+            )}
 
-                {isAdmin && latestPayment && (
-                  <section className="bento-card p-6">
-                    <h3 className="mb-4 text-base font-semibold text-[var(--text-primary)]">Last Payment Status</h3>
-                    <div className="space-y-3 text-sm text-[var(--text-secondary)]">
-                      <div className={`rounded-xl border px-3 py-2 ${paymentStatusTone}`}>
-                        <p className="text-xs uppercase tracking-[0.16em]">Status</p>
-                        <p className="mt-1 text-sm font-semibold uppercase">{latestPayment.status}</p>
-                      </div>
-                      <p><span className="text-[var(--text-muted)]">Order:</span> {latestPayment.order_id}</p>
-                      <p><span className="text-[var(--text-muted)]">Plan:</span> {latestPayment.plan_name}</p>
-                      <p><span className="text-[var(--text-muted)]">Amount:</span> INR {latestPayment.amount}</p>
-                      {!!latestPayment.failure_reason && (
-                        <p><span className="text-[var(--text-muted)]">Reason:</span> {latestPayment.failure_reason}</p>
-                      )}
-                      {!!latestPayment.created_at && (
-                        <p><span className="text-[var(--text-muted)]">Created:</span> {new Date(latestPayment.created_at).toLocaleString()}</p>
-                      )}
-                      {!!latestPayment.paid_at && (
-                        <p><span className="text-[var(--text-muted)]">Confirmed:</span> {new Date(latestPayment.paid_at).toLocaleString()}</p>
-                      )}
-                    </div>
-                  </section>
-                )}
-              </aside>
-
-              <section className="xl:col-span-8 space-y-8">
-                {isAdmin && userProfile?.setup_progress && (
-                  <div className="bento-card p-6 md:p-8 relative overflow-hidden">
-                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
-                      {/* Left: Progress info & Percentage */}
-                      <div className="flex-1 space-y-3">
-                        <div className="flex items-center gap-2">
-                          <span className={`w-2.5 h-2.5 rounded-full animate-pulse ${userProfile.setup_progress.profile_completed ? 'bg-emerald-500' : 'bg-[var(--accent-primary)]'}`} />
-                          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Profile Setup Progress</h3>
-                        </div>
-
-                        <div>
-                          <div className="flex items-baseline gap-2">
-                            <span className="text-4xl font-extrabold text-[var(--text-primary)] tracking-tight">{userProfile.setup_progress.completion_percentage}%</span>
-                            <span className={`text-sm font-semibold ${userProfile.setup_progress.profile_completed ? 'text-emerald-500' : 'text-[var(--accent-primary)]'}`}>
-                              {userProfile.setup_progress.profile_completed ? 'Fully Completed' : 'In progress'}
-                            </span>
-                          </div>
-                          
-                          {/* Sleek Progress Bar */}
-                          <div className="w-full bg-[var(--bg-primary)] h-2.5 rounded-full mt-3 overflow-hidden border border-[var(--border-subtle)]">
-                            <div 
-                              className={`h-full ${userProfile.setup_progress.profile_completed ? 'bg-emerald-500' : 'bg-[var(--accent-primary)]'} rounded-full transition-all duration-1000 ease-out`}
-                              style={{ width: `${userProfile.setup_progress.completion_percentage}%` }}
-                            />
-                          </div>
-                        </div>
-
-                        {/* Checklist items */}
-                        {userProfile.setup_progress.next_steps && userProfile.setup_progress.next_steps.length > 0 && (
-                          <div className="space-y-2 mt-4">
-                            <p className="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Remaining Actions:</p>
-                            <ul className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                              {userProfile.setup_progress.next_steps.map((step, idx) => (
-                                <li key={idx} className="flex items-start gap-2.5 text-sm text-[var(--text-secondary)]">
-                                  {step.includes('complete') || step.includes('complete!') ? (
-                                    <span className="flex-shrink-0 w-5 h-5 rounded-full bg-emerald-500/20 flex items-center justify-center border border-emerald-500/30">
-                                      <svg className="w-3 h-3 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" /></svg>
-                                    </span>
-                                  ) : (
-                                    <span className="flex-shrink-0 w-2 h-2 rounded-full bg-[var(--accent-primary)] mt-1.5" />
-                                  )}
-                                  <span className="leading-tight">{step}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Right: Premium Launch Button */}
-                      {!userProfile.setup_progress.profile_completed && (
-                        <div className="flex flex-col items-stretch md:items-end justify-center gap-2 flex-shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => setShowWizard(true)}
-                            className="btn-primary flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl text-sm font-bold shadow-md hover:scale-[1.02] active:scale-[0.98] transition-all"
-                          >
-                            <SparklesIcon className="w-4 h-4 text-white" />
-                            Launch Setup Wizard
-                          </button>
-                          <p className="text-xs text-center md:text-right text-[var(--text-muted)]">
-                            Configure business details & tax settings in seconds.
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {isAdmin && (
+            {/* Tab Content: Full Width */}
+            <div className="space-y-6">
+              <section className="space-y-6">
+                {isAdmin && activeProfileTab === 'billing' && (
                   <div className="bento-card p-6 md:p-8 space-y-6">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
                       <div>
@@ -1430,7 +1332,7 @@ const Profile = ({ onLogout }) => {
                       </div>
                     )}
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
                       {/* Card 1: Growth (6-Month Cloud Plan) */}
                       <button
                         type="button"
@@ -1439,7 +1341,7 @@ const Profile = ({ onLogout }) => {
                           setSelectedTargetPlanCode('pro');
                           setSelectedBillingCycle('half_yearly');
                         }}
-                        className={`rounded-2xl border p-5 text-left transition-all flex flex-col justify-between ${
+                        className={`rounded-2xl border p-6 text-left transition-all flex flex-col justify-between cursor-pointer ${
                           selectedSubscriptionTier === 'growth'
                             ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10 ring-1 ring-[var(--accent-primary)]'
                             : 'border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 hover:border-[var(--accent-primary)]/50'
@@ -1447,17 +1349,17 @@ const Profile = ({ onLogout }) => {
                       >
                         <div>
                           <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">6-Month Cloud Plan</div>
-                          <h3 className="mt-1 text-lg font-bold text-[var(--text-primary)] font-display">Growth</h3>
+                          <h3 className="mt-1.5 text-xl font-bold text-[var(--text-primary)] font-display">Growth</h3>
                           <div className="mt-3 flex items-baseline gap-1">
-                            <span className="text-2xl font-extrabold text-[var(--text-primary)] font-mono">₹2,500</span>
+                            <span className="text-3xl font-extrabold text-[var(--text-primary)] font-mono">₹2,500</span>
                             <span className="text-xs text-[var(--text-muted)]">/mo</span>
                           </div>
-                          <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                          <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
                             Billed ₹{formatINR(cyclePriceForPlan(selectedPlanOption, 'half_yearly'))} every 6 months
                           </p>
-                          <ul className="mt-3 space-y-1.5 text-xs text-[var(--text-muted)]">
-                            <li className="flex items-center gap-1.5"><CheckIcon className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" /> All core ERP &amp; GST modules</li>
-                            <li className="flex items-center gap-1.5"><CheckIcon className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" /> Unlimited invoices &amp; Tally XML</li>
+                          <ul className="mt-4 space-y-2 text-xs text-[var(--text-muted)]">
+                            <li className="flex items-center gap-2"><CheckIcon className="h-4 w-4 text-[var(--accent-primary)] shrink-0" /> All core ERP &amp; GST modules</li>
+                            <li className="flex items-center gap-2"><CheckIcon className="h-4 w-4 text-[var(--accent-primary)] shrink-0" /> Unlimited invoices &amp; Tally XML</li>
                           </ul>
                         </div>
                       </button>
@@ -1470,29 +1372,31 @@ const Profile = ({ onLogout }) => {
                           setSelectedTargetPlanCode('pro');
                           setSelectedBillingCycle('yearly');
                         }}
-                        className={`relative rounded-2xl border p-5 text-left transition-all flex flex-col justify-between ${
+                        className={`relative rounded-2xl border p-6 text-left transition-all flex flex-col justify-between cursor-pointer ${
                           selectedSubscriptionTier === 'pro_annual'
                             ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10 ring-1 ring-[var(--accent-primary)]'
                             : 'border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 hover:border-[var(--accent-primary)]/50'
                         }`}
                       >
-                        <span className="mb-2 inline-flex w-fit items-center gap-1 rounded-full bg-[var(--accent-primary)] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[var(--text-on-accent)]">
-                          <SparklesIcon className="h-3 w-3" />
-                          Save 20% · Best Value
-                        </span>
                         <div>
-                          <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--accent-primary)]">Annual Cloud Plan</div>
-                          <h3 className="mt-1 text-lg font-bold text-[var(--text-primary)] font-display">Pro Annual</h3>
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--accent-primary)]">Annual Cloud Plan</span>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-primary)] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[var(--text-on-accent)]">
+                              <SparklesIcon className="h-3 w-3" />
+                              Save 20%
+                            </span>
+                          </div>
+                          <h3 className="mt-1.5 text-xl font-bold text-[var(--text-primary)] font-display">Pro Annual</h3>
                           <div className="mt-3 flex items-baseline gap-1">
-                            <span className="text-2xl font-extrabold text-[var(--text-primary)] font-mono">₹1,999</span>
+                            <span className="text-3xl font-extrabold text-[var(--text-primary)] font-mono">₹1,999</span>
                             <span className="text-xs text-[var(--text-muted)]">/mo</span>
                           </div>
-                          <p className="mt-1 text-xs text-[var(--accent-primary)] font-medium">
+                          <p className="mt-1.5 text-xs text-[var(--accent-primary)] font-medium">
                             Billed ₹{formatINR(cyclePriceForPlan(selectedPlanOption, 'yearly'))}/year (Save ₹6,012)
                           </p>
-                          <ul className="mt-3 space-y-1.5 text-xs text-[var(--text-muted)]">
-                            <li className="flex items-center gap-1.5"><CheckIcon className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" /> Everything in Growth + Priority support</li>
-                            <li className="flex items-center gap-1.5"><CheckIcon className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" /> Data import &amp; onboarding help</li>
+                          <ul className="mt-4 space-y-2 text-xs text-[var(--text-muted)]">
+                            <li className="flex items-center gap-2"><CheckIcon className="h-4 w-4 text-[var(--accent-primary)] shrink-0" /> Everything in Growth + Priority support</li>
+                            <li className="flex items-center gap-2"><CheckIcon className="h-4 w-4 text-[var(--accent-primary)] shrink-0" /> Data import &amp; onboarding help</li>
                           </ul>
                         </div>
                       </button>
@@ -1501,7 +1405,7 @@ const Profile = ({ onLogout }) => {
                       <button
                         type="button"
                         onClick={() => setSelectedSubscriptionTier('custom_erp')}
-                        className={`rounded-2xl border p-5 text-left transition-all flex flex-col justify-between ${
+                        className={`rounded-2xl border p-6 text-left transition-all flex flex-col justify-between cursor-pointer ${
                           selectedSubscriptionTier === 'custom_erp'
                             ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10 ring-1 ring-[var(--accent-primary)]'
                             : 'border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 hover:border-[var(--accent-primary)]/50'
@@ -1509,14 +1413,14 @@ const Profile = ({ onLogout }) => {
                       >
                         <div>
                           <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">Modular &amp; Tailored</div>
-                          <h3 className="mt-1 text-lg font-bold text-[var(--text-primary)] font-display">Custom ERP</h3>
-                          <div className="mt-3 text-2xl font-extrabold text-[var(--text-primary)] font-mono">Custom Quote</div>
-                          <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                          <h3 className="mt-1.5 text-xl font-bold text-[var(--text-primary)] font-display">Custom ERP</h3>
+                          <div className="mt-3 text-3xl font-extrabold text-[var(--text-primary)] font-mono">Custom Quote</div>
+                          <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
                             Don&apos;t need all modules, or need extra features built specifically for your trade?
                           </p>
-                          <ul className="mt-3 space-y-1.5 text-xs text-[var(--text-muted)]">
-                            <li className="flex items-center gap-1.5"><CheckIcon className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" /> Pick only the modules you need</li>
-                            <li className="flex items-center gap-1.5"><CheckIcon className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" /> Custom workflows &amp; white-label PDFs</li>
+                          <ul className="mt-4 space-y-2 text-xs text-[var(--text-muted)]">
+                            <li className="flex items-center gap-2"><CheckIcon className="h-4 w-4 text-[var(--accent-primary)] shrink-0" /> Pick only the modules you need</li>
+                            <li className="flex items-center gap-2"><CheckIcon className="h-4 w-4 text-[var(--accent-primary)] shrink-0" /> Custom workflows &amp; white-label PDFs</li>
                           </ul>
                         </div>
                       </button>
@@ -1581,7 +1485,7 @@ const Profile = ({ onLogout }) => {
                           type="button"
                           onClick={handlePlanAction}
                           disabled={isPlanActionLoading || quoteLoading || !quote}
-                          className="btn-primary px-6 py-3 text-sm font-semibold rounded-xl disabled:cursor-not-allowed disabled:opacity-60 shrink-0"
+                          className="btn-primary px-6 py-3 text-sm font-semibold rounded-xl disabled:cursor-not-allowed disabled:opacity-60 shrink-0 cursor-pointer"
                         >
                           {isPlanActionLoading ? 'Processing...' : planActionLabel}
                         </button>
@@ -1590,6 +1494,7 @@ const Profile = ({ onLogout }) => {
                   </div>
                 )}
 
+                {(!isAdmin || activeProfileTab === 'account') && (
                 <div className="bento-card p-6 md:p-8">
                   <div className="mb-8 flex items-center justify-between">
                     <div>
@@ -2354,6 +2259,7 @@ const Profile = ({ onLogout }) => {
                     )}
                   </form>
                 </div>
+                )}
               </section>
             </div>
           </div>
