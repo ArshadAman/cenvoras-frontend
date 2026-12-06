@@ -1,4 +1,4 @@
-import React, { useState, Suspense } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PopupModal } from 'react-calendly';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -23,8 +23,7 @@ import Seo from '../components/Seo';
 import DetailedFeatures from '../components/DetailedFeatures';
 import BrandLogo from '../components/common/BrandLogo';
 import { useTheme } from '../context/ThemeContext';
-
-const HeroPrismCanvas = React.lazy(() => import('../components/3d/HeroPrismCanvas'));
+import HeroShowcase from '../components/HeroShowcase';
 
 // Framer Motion reveal wrapper
 const Reveal = ({ children, delay = 0, className = '' }) => (
@@ -383,11 +382,9 @@ export default function LandingPage() {
             </motion.div>
           </div>
 
-          {/* Right Column — 3D Canvas */}
+          {/* Right Column — Layered Live Product Showcase */}
           <div className="flex-1 w-full lg:w-auto">
-            <Suspense fallback={<div className="h-[420px] animate-pulse bg-[var(--bg-surface)] rounded-3xl" />}>
-              <HeroPrismCanvas />
-            </Suspense>
+            <HeroShowcase />
           </div>
         </div>
       </section>
