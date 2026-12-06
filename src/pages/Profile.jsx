@@ -1211,7 +1211,9 @@ const Profile = ({ onLogout }) => {
                     <button
                       type="button"
                       onClick={() => {
-                        setActiveProfileTab('account');
+                        if (activeProfileTab === 'billing') {
+                          setActiveProfileTab('account');
+                        }
                         setIsEditing(true);
                       }}
                       className="btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-xl cursor-pointer"
@@ -2374,22 +2376,33 @@ const Profile = ({ onLogout }) => {
                     )}
 
                     {isEditing && (
-                      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[var(--border-subtle)] pt-6">
-                        <button
-                          type="button"
-                          onClick={handleCancel}
-                          className="rounded-xl border border-[var(--border-subtle)] px-5 py-2.5 text-sm font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-primary)]"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleSubmit}
-                          disabled={updateProfileMutation.isPending}
-                          className="btn-primary px-5 py-2.5 text-sm font-semibold rounded-xl disabled:cursor-not-allowed disabled:opacity-60"
-                        >
-                          {updateProfileMutation.isPending ? 'Saving...' : 'Save Changes'}
-                        </button>
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-6">
+                        {isAdmin ? (
+                          <button
+                            type="button"
+                            onClick={() => setActiveProfileTab(activeProfileTab === 'bank' ? 'account' : 'bank')}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-4 py-2.5 text-xs sm:text-sm font-medium text-[var(--accent-primary)] hover:border-[var(--accent-primary)]/50 transition-colors cursor-pointer"
+                          >
+                            {activeProfileTab === 'bank' ? '← Edit Account & Business' : 'Edit Bank & Payments →'}
+                          </button>
+                        ) : <span />}
+                        <div className="flex flex-wrap items-center gap-3 ml-auto">
+                          <button
+                            type="button"
+                            onClick={handleCancel}
+                            className="rounded-xl border border-[var(--border-subtle)] px-5 py-2.5 text-sm font-medium text-[var(--text-secondary)] transition hover:bg-[var(--bg-primary)] cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleSubmit}
+                            disabled={updateProfileMutation.isPending}
+                            className="btn-primary px-5 py-2.5 text-sm font-semibold rounded-xl disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                          >
+                            {updateProfileMutation.isPending ? 'Saving...' : 'Save Changes'}
+                          </button>
+                        </div>
                       </div>
                     )}
                   </form>
