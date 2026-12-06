@@ -10,8 +10,8 @@ import { useTheme } from '../context/ThemeContext';
 export default function HeroShowcase() {
   const { isDark } = useTheme();
 
-  const dashboardSrc = isDark ? '/dashboard-dark.png' : '/dashboard-light.png';
-  const invoiceSrc = isDark ? '/billing-demo-dark.png' : '/billing-demo-light.png';
+  const dashboardSrc = isDark ? '/dashboard-dark.png?v=2' : '/dashboard-light.png?v=2';
+  const invoiceSrc = isDark ? '/billing-demo-dark.png?v=2' : '/billing-demo-light.png?v=2';
 
   return (
     <div className="relative w-full max-w-[620px] mx-auto lg:ml-auto py-4 sm:py-6">
