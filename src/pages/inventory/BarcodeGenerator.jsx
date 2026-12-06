@@ -94,12 +94,14 @@ export default function BarcodeGenerator() {
                                         .print-container {
                                             background-color: #ffffff !important;
                                             background: #ffffff !important;
-                                            display: grid !important;
-                                            grid-template-columns: repeat(3, 1fr) !important;
-                                            gap: 8mm !important;
-                                            padding: 10mm !important;
                                             width: 100% !important;
                                             box-sizing: border-box !important;
+                                        }
+                                        .print-grid {
+                                            display: grid !important;
+                                            grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+                                            gap: 6mm !important;
+                                            width: 100% !important;
                                         }
                                         .label-card {
                                             page-break-inside: avoid !important;
@@ -107,34 +109,43 @@ export default function BarcodeGenerator() {
                                             background-color: #ffffff !important;
                                             background: #ffffff !important;
                                             border: 1px dashed #777777 !important;
+                                            border-radius: 6px !important;
                                             box-shadow: none !important;
-                                            padding: 8px !important;
+                                            padding: 10px 8px !important;
                                             text-align: center !important;
-                                            height: 120px !important;
+                                            min-height: 118px !important;
+                                            height: auto !important;
                                             display: flex !important;
                                             flex-direction: column !important;
                                             justify-content: center !important;
                                             align-items: center !important;
                                             color: #000000 !important;
+                                            overflow: hidden !important;
                                         }
                                         .label-card * {
                                             color: #000000 !important;
                                         }
+                                        .label-card svg {
+                                            max-width: 100% !important;
+                                            height: auto !important;
+                                        }
                                         @page { 
                                             size: A4 portrait; 
-                                            margin: 0; 
+                                            margin: 10mm; 
                                         }
                                     }
                                   `}
                               </style>
-                              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                              <div className="print-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                                 {Array.from({ length: quantity }).map((_, i) => (
                                     <div key={i} className="label-card border border-gray-300 rounded-lg p-3 flex flex-col items-center justify-center bg-white shadow-sm">
-                                        <div className="font-bold text-xs truncate w-full text-center text-black mb-1" title={activeProduct.name}>
+                                        <div className="font-bold text-xs leading-snug line-clamp-2 w-full text-center text-black mb-1" title={activeProduct.name}>
                                             {activeProduct.name}
                                         </div>
-                                        <div className="text-xs font-semibold text-gray-800 mb-1.5">MRP: {getCurrencySymbol()}{activeProduct.sale_price}</div>
-                                        <div className="w-full flex justify-center scale-90 origin-top">
+                                        <div className="text-xs font-semibold text-gray-800 mb-1.5">
+                                            MRP: {formatCurrency(activeProduct.sale_price ?? 0)}
+                                        </div>
+                                        <div className="w-full flex justify-center">
                                             <Barcode 
                                                 value={String(activeProduct.barcode || activeProduct.meta?.barcode || activeProduct.item_code || activeProduct.id.split('-')[0].toUpperCase())}
                                                 format="CODE128" 
