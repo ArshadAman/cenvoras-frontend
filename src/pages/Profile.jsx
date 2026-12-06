@@ -1261,6 +1261,20 @@ const Profile = ({ onLogout }) => {
                 </button>
                 <button
                   type="button"
+                  onClick={() => setActiveProfileTab('bank')}
+                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                    activeProfileTab === 'bank'
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-default)] shadow-sm'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <span>Bank &amp; Payments</span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[var(--bg-primary)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
+                    {(formData.bank_accounts || []).length}
+                  </span>
+                </button>
+                <button
+                  type="button"
                   onClick={() => setActiveProfileTab('billing')}
                   className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
                     activeProfileTab === 'billing'
@@ -1494,13 +1508,29 @@ const Profile = ({ onLogout }) => {
                   </div>
                 )}
 
-                {(!isAdmin || activeProfileTab === 'account') && (
+                {(!isAdmin || activeProfileTab === 'account' || activeProfileTab === 'bank') && (
                 <div className="bento-card p-6 md:p-8">
-                  <div className="mb-8 flex items-center justify-between">
+                  <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <h2 className="text-2xl font-semibold text-[var(--text-primary)]">Account Details</h2>
-                      <p className="mt-1 text-sm text-[var(--text-muted)]">Refined profile controls for daily operations and billing identity.</p>
+                      <h2 className="text-xl sm:text-2xl font-semibold text-[var(--text-primary)]">
+                        {activeProfileTab === 'bank' ? 'Bank & Payment Accounts' : 'Account & Business Identity'}
+                      </h2>
+                      <p className="mt-1 text-sm text-[var(--text-muted)]">
+                        {activeProfileTab === 'bank'
+                          ? 'Manage bank accounts and UPI QR codes printed on your invoices.'
+                          : 'Your personal credentials, GST registration, and registered business address.'}
+                      </p>
                     </div>
+                    {!isEditing && role !== 'employee' && (
+                      <button
+                        type="button"
+                        onClick={() => setIsEditing(true)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--accent-primary)]/50 transition-colors cursor-pointer"
+                      >
+                        <SparklesIcon className="h-3.5 w-3.5 text-[var(--accent-primary)]" />
+                        Edit Details
+                      </button>
+                    )}
                   </div>
 
                   <form
@@ -1522,6 +1552,101 @@ const Profile = ({ onLogout }) => {
                     className="space-y-7"
                   >
                     {role !== 'employee' ? (
+                      (!isEditing && (!isAdmin || activeProfileTab === 'account')) ? (
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                          {/* Left: Owner & Contact Summary */}
+                          <div className="lg:col-span-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/60 p-5 sm:p-6 space-y-5">
+                            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent-primary)] font-mono">
+                              <UserIcon className="h-4 w-4" />
+                              <span>Owner &amp; Contact</span>
+                            </div>
+                            <div className="space-y-3.5 text-sm">
+                              <div className="flex items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-2.5">
+                                <span className="text-[var(--text-muted)]">Full Name</span>
+                                <span className="font-medium text-[var(--text-primary)] text-right">{fullName}</span>
+                              </div>
+                              <div className="flex items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-2.5">
+                                <span className="text-[var(--text-muted)]">Email</span>
+                                <span className="font-medium text-[var(--text-primary)] truncate text-right">{formData.email || '—'}</span>
+                              </div>
+                              <div className="flex items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-2.5">
+                                <span className="text-[var(--text-muted)]">Phone</span>
+                                <span className="font-medium text-[var(--text-primary)] font-mono text-right">{formData.phone || '—'}</span>
+                              </div>
+                              <div className="flex items-center justify-between gap-4">
+                                <span className="text-[var(--text-muted)]">Role</span>
+                                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)]">
+                                  {isAdmin ? 'Business Owner' : (role || 'Member')}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Right: Business & Tax Summary */}
+                          {isAdmin && (
+                            <div className="lg:col-span-7 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/60 p-5 sm:p-6 space-y-5">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--accent-primary)] font-mono">
+                                  <BuildingOfficeIcon className="h-4 w-4" />
+                                  <span>Business &amp; Tax Identity</span>
+                                </div>
+                                <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+                                  formData.gst_registration_status === 'registered'
+                                    ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30'
+                                    : formData.gst_registration_status === 'composition'
+                                      ? 'bg-amber-500/10 text-amber-500 border-amber-500/30'
+                                      : 'bg-[var(--bg-surface)] text-[var(--text-muted)] border-[var(--border-subtle)]'
+                                }`}>
+                                  {formData.gst_registration_status === 'registered'
+                                    ? 'GST Registered'
+                                    : formData.gst_registration_status === 'composition'
+                                      ? 'Composition Scheme'
+                                      : 'GST Not Registered'}
+                                </span>
+                              </div>
+
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3.5 text-sm">
+                                <div className="border-b border-[var(--border-subtle)] pb-2.5">
+                                  <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">Business Name</p>
+                                  <p className="mt-0.5 font-semibold text-[var(--text-primary)]">{formData.business_name || '—'}</p>
+                                </div>
+                                <div className="border-b border-[var(--border-subtle)] pb-2.5">
+                                  <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">Location</p>
+                                  <p className="mt-0.5 font-medium text-[var(--text-primary)]">
+                                    {[formData.city, State.getStateByCodeAndCountry(formData.state, formData.country)?.name || formData.state, formData.country === 'AE' ? 'UAE' : 'India'].filter(Boolean).join(', ') || '—'}
+                                  </p>
+                                </div>
+                                <div className="border-b border-[var(--border-subtle)] pb-2.5">
+                                  <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">GSTIN / PAN</p>
+                                  <p className="mt-0.5 font-mono text-xs sm:text-sm text-[var(--text-primary)]">
+                                    {[formData.gstin, formData.pan_number].filter(Boolean).join(' · ') || 'Not added'}
+                                  </p>
+                                </div>
+                                <div className="border-b border-[var(--border-subtle)] pb-2.5">
+                                  <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">Invoice Round-Off</p>
+                                  <p className="mt-0.5 font-medium text-[var(--text-primary)]">
+                                    {formData.default_round_off ? 'Nearest Rupee (Enabled)' : 'Exact Paise (Disabled)'}
+                                  </p>
+                                </div>
+                                {(formData.gem_id || formData.dl_number) && (
+                                  <div className="sm:col-span-2 border-b border-[var(--border-subtle)] pb-2.5">
+                                    <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">Licenses &amp; IDs</p>
+                                    <p className="mt-0.5 font-mono text-xs text-[var(--text-primary)]">
+                                      {[formData.gem_id && `GEM: ${formData.gem_id}`, formData.dl_number && `DL: ${formData.dl_number}`].filter(Boolean).join(' · ')}
+                                    </p>
+                                  </div>
+                                )}
+                                <div className="sm:col-span-2">
+                                  <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">Registered Address</p>
+                                  <p className="mt-0.5 text-sm text-[var(--text-secondary)] leading-relaxed">
+                                    {formData.business_address || 'No business address added yet.'}
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ) : (!isAdmin || activeProfileTab === 'account') ? (
                       <>
                         <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 p-5 md:p-6">
                       <h4 className="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent-primary)]">
@@ -1593,6 +1718,7 @@ const Profile = ({ onLogout }) => {
                       )}
                       </div>
                       </>
+                      ) : null
                     ) : (
                       !isEditing ? (
                         <div className="space-y-6">
@@ -1825,7 +1951,7 @@ const Profile = ({ onLogout }) => {
                       )
                     )}
 
-                    {isAdmin && (
+                    {isAdmin && isEditing && activeProfileTab === 'account' && (
                     <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 p-5 md:p-6">
                       <h4 className="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent-primary)]">
                         <BuildingOfficeIcon className="h-4 w-4" />
@@ -2021,7 +2147,7 @@ const Profile = ({ onLogout }) => {
                     </div>
                     )}
 
-                    {isAdmin && (
+                    {isAdmin && activeProfileTab === 'bank' && (
                     <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 p-5 md:p-6">
                       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                         <div>
