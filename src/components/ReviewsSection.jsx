@@ -25,7 +25,7 @@ const FEATURED_REVIEWS = [
     outcome: 'Multi-Godown & Staff Controls',
     rating: 5,
     quote:
-      'We track stock across godowns with batch and expiry alerts, and our billing counter runs smoothly on thermal and A4 prints. With role-based permissions and unlimited staff logins, our counter team handles invoices while cost prices and margins stay protected.',
+      'We track stock across godowns with batch and expiry alerts, and our billing counter prints clean A4 GST invoices fast. With role-based permissions and unlimited staff logins, our counter team handles invoices while cost prices and margins stay protected.',
   },
 ];
 

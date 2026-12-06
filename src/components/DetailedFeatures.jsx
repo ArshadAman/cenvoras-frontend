@@ -15,7 +15,7 @@ const categories = [
     icon: BanknotesIcon,
     description: 'Manage the complete order-to-cash cycle from quotations to GST tax invoices.',
     features: [
-      { name: 'GST Tax Invoices', desc: 'Generate A4, A5, or thermal invoices with auto-calculated CGST, SGST, and IGST.' },
+      { name: 'GST Tax Invoices', desc: 'Generate A4 tax invoices with auto-calculated CGST, SGST, and IGST.' },
       { name: 'Quotations & Estimates', desc: 'Create quotations, share them via WhatsApp or email, and convert them into invoices.' },
       { name: 'Sales Orders & Challans', desc: 'Track customer orders, dispatch Delivery Challans, and bill completed deliveries.' },
       { name: 'Credit Notes & Returns', desc: 'Issue credit notes for returned goods or rate adjustments with ledger sync.' },
