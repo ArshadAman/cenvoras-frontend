@@ -114,8 +114,7 @@ function App() {
     localStorage.removeItem('refresh');
     localStorage.removeItem('role');
     localStorage.removeItem('activeSession');
-    setIsAuthenticated(false);
-    window.location.href = '/';
+    window.location.replace('/');
   };
 
   return (
