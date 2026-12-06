@@ -15,6 +15,8 @@ import {
   SparklesIcon,
   ClipboardDocumentIcon,
   KeyIcon,
+  UsersIcon,
+  CpuChipIcon,
 } from '@heroicons/react/24/outline';
 import PublicNavbar from '../components/PublicNavbar';
 import Seo from '../components/Seo';
@@ -148,7 +150,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Will my CA be able to file my GST returns without learning new software?',
-    a: 'Yes, 100%. Cenvora comes with a built-in 1-Click Tally XML Export engine. At month-end, your accountant clicks one button to download sales, purchases, bank receipts, and journals, and imports the file directly into TallyPrime in 60 seconds. Your CA does not have to learn or touch anything new.',
+    a: 'Yes, 100%. Cenvora comes with a built-in 1-Click Tally XML Export engine. At month-end, your accountant clicks one button to download sales, purchases, bank receipts, and journals, and imports the file directly into TallyPrime cleanly. Your CA does not have to learn or touch anything new.',
   },
   {
     q: 'Can we customize Cenvora or choose only specific modules?',
@@ -367,64 +369,254 @@ export default function LandingPage() {
       {/* ─── Trust Marquee Strip ─── */}
       <TrustMarquee />
 
-      {/* ─── 2. CORE PILLARS — Asymmetric Bento Grid ─── */}
+      {/* ─── 2. CORE PILLARS — Rich 6-Card Asymmetric Bento Grid ─── */}
       <section id="features" className="relative z-10 py-24 px-6 bg-[var(--bg-primary)]">
-        <div className="max-w-5xl mx-auto">
+        <div className="max-w-6xl mx-auto">
           <Reveal>
             <div className="max-w-2xl mb-14">
-              <span className="eyebrow-pill font-mono mb-4">Core Architecture</span>
+              <span className="eyebrow-pill font-mono mb-4">Complete ERP Architecture</span>
               <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[var(--text-primary)] tracking-tight">
                 Everything your business runs on
               </h2>
               <p className="mt-3 text-[var(--text-muted)] text-sm sm:text-base font-body">
-                Made for shop owners and distributors — not accountants.
+                Six integrated modules built for Indian distributors, wholesalers, and growing teams — from counter billing to payroll and CA-ready GST filings.
               </p>
             </div>
           </Reveal>
 
-          {/* Bento: 1 large left + 2 stacked right (Double-Bezel Architecture) */}
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-5">
-            {/* Large cell */}
-            <Reveal className="md:col-span-3 bezel-shell group">
-              <div className="bezel-core h-full p-8 flex flex-col justify-between transition-colors duration-300 group-hover:border-[var(--accent-primary)]/50">
-                <div>
-                  <div className="w-14 h-14 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--accent-primary)] mb-6 group-hover:scale-105 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]">
-                    <BoltIcon className="w-7 h-7" />
+          <div className="grid grid-cols-1 md:grid-cols-6 gap-5">
+            {/* 1. GST Billing & Order-to-Cash (Wide 4-col) */}
+            <Reveal className="md:col-span-4 bezel-shell group">
+              <div className="bezel-core h-full p-6 sm:p-7 flex flex-col justify-between gap-6 transition-colors duration-300 group-hover:border-[var(--accent-primary)]/50">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                  <div className="max-w-md">
+                    <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[11px] font-mono font-semibold text-[var(--accent-primary)] mb-3">
+                      <BanknotesIcon className="w-3.5 h-3.5" />
+                      Billing &amp; Order-to-Cash
+                    </div>
+                    <h3 className="font-display text-xl font-bold text-[var(--text-primary)] mb-2">
+                      GST Billing, Orders &amp; Challans
+                    </h3>
+                    <p className="text-sm text-[var(--text-muted)] leading-relaxed font-body">
+                      Move smoothly from Quotations and Sales Orders to Delivery Challans and A4/A5/Thermal GST invoices — with auto CGST/SGST/IGST, price lists, credit notes, and warranty tracking.
+                    </p>
                   </div>
-                  <h3 className="font-display text-xl font-bold text-[var(--text-primary)] mb-2">10-Second GST Invoicing</h3>
-                  <p className="text-sm text-[var(--text-muted)] leading-relaxed max-w-md font-body">
-                    Create clean GST tax bills with auto-calculated CGST, SGST, and IGST. Auto-fills customer details and prints formal A4 or A5 invoices with your branding.
-                  </p>
+                </div>
+
+                {/* Micro-UI Preview: Order-to-Cash + Invoice Strip */}
+                <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+                    <div className="flex items-center gap-1.5 text-[var(--text-muted)]">
+                      <span className="px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)]">Quote</span>
+                      <span>→</span>
+                      <span className="px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)]">Sales Order</span>
+                      <span>→</span>
+                      <span className="px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)]">Challan</span>
+                      <span>→</span>
+                      <span className="px-2 py-0.5 rounded bg-[var(--accent-primary)]/15 border border-[var(--accent-primary)]/40 text-[var(--accent-primary)] font-semibold">Tax Invoice</span>
+                    </div>
+                    <span className="text-[var(--text-muted)]">A4 · A5 · Thermal</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--border-subtle)] text-xs font-mono font-tabular">
+                    <div className="rounded-lg bg-[var(--bg-surface)] px-3 py-2 border border-[var(--border-subtle)]">
+                      <div className="text-[10px] text-[var(--text-muted)] uppercase">Tax Split</div>
+                      <div className="font-semibold text-[var(--text-primary)] mt-0.5">CGST + SGST / IGST</div>
+                    </div>
+                    <div className="rounded-lg bg-[var(--bg-surface)] px-3 py-2 border border-[var(--border-subtle)]">
+                      <div className="text-[10px] text-[var(--text-muted)] uppercase">Returns</div>
+                      <div className="font-semibold text-[var(--text-primary)] mt-0.5">Credit &amp; Debit Notes</div>
+                    </div>
+                    <div className="rounded-lg bg-[var(--bg-surface)] px-3 py-2 border border-[var(--border-subtle)]">
+                      <div className="text-[10px] text-[var(--text-muted)] uppercase">Pricing</div>
+                      <div className="font-semibold text-[var(--text-primary)] mt-0.5">Custom Price Lists</div>
+                    </div>
+                  </div>
                 </div>
               </div>
             </Reveal>
 
-            {/* 2 stacked right */}
-            <div className="md:col-span-2 flex flex-col gap-5">
-              <Reveal delay={0.1} className="flex-1 bezel-shell group">
-                <div className="bezel-core h-full p-7 transition-colors duration-300 group-hover:border-[var(--accent-primary)]/50">
-                  <div className="w-12 h-12 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--accent-primary)] mb-4 group-hover:scale-105 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]">
-                    <ArchiveBoxIcon className="w-6 h-6" />
+            {/* 2. Multi-Warehouse & Batch/BOM Inventory (2-col) */}
+            <Reveal delay={0.05} className="md:col-span-2 bezel-shell group">
+              <div className="bezel-core h-full p-6 sm:p-7 flex flex-col justify-between gap-5 transition-colors duration-300 group-hover:border-[var(--accent-primary)]/50">
+                <div>
+                  <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[11px] font-mono font-semibold text-[var(--accent-primary)] mb-3">
+                    <ArchiveBoxIcon className="w-3.5 h-3.5" />
+                    Warehouse &amp; Stock
                   </div>
-                  <h3 className="font-display text-lg font-bold text-[var(--text-primary)] mb-1.5">Real-Time Stock Updates</h3>
+                  <h3 className="font-display text-lg font-bold text-[var(--text-primary)] mb-1.5">
+                    Multi-Warehouse, Batch &amp; BOM
+                  </h3>
                   <p className="text-sm text-[var(--text-muted)] leading-relaxed font-body">
-                    Stock deducts as invoices are generated. Low-stock alerts keep you ahead.
+                    Track godown transfers, batch expiry dates, manufacturing BOMs, barcodes, and low-stock alerts automatically.
                   </p>
                 </div>
-              </Reveal>
 
-              <Reveal delay={0.2} className="flex-1 bezel-shell group">
-                <div className="bezel-core h-full p-7 transition-colors duration-300 group-hover:border-[var(--accent-primary)]/50">
-                  <div className="w-12 h-12 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--accent-primary)] mb-4 group-hover:scale-105 transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]">
-                    <DocumentChartBarIcon className="w-6 h-6" />
+                {/* Micro-UI Preview: Warehouse & Batch Bars */}
+                <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-3.5 space-y-2.5 text-xs font-mono font-tabular">
+                  <div>
+                    <div className="flex justify-between text-[11px] mb-1">
+                      <span className="text-[var(--text-primary)] font-medium">Main Godown</span>
+                      <span className="text-[var(--text-muted)]">1,420 units</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-[var(--bg-surface)] overflow-hidden">
+                      <div className="h-full w-4/5 rounded-full bg-[var(--accent-primary)]" />
+                    </div>
                   </div>
-                  <h3 className="font-display text-lg font-bold text-[var(--text-primary)] mb-1.5">Ledgers &amp; Tax Reports</h3>
+                  <div>
+                    <div className="flex justify-between text-[11px] mb-1">
+                      <span className="text-[var(--text-primary)] font-medium">Branch Store</span>
+                      <span className="text-[var(--text-muted)]">385 units</span>
+                    </div>
+                    <div className="h-1.5 rounded-full bg-[var(--bg-surface)] overflow-hidden">
+                      <div className="h-full w-2/5 rounded-full bg-[var(--accent-primary)]/70" />
+                    </div>
+                  </div>
+                  <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-wrap gap-1.5 text-[10px]">
+                    <span className="px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)]">Batch &amp; Expiry</span>
+                    <span className="px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)]">BOM</span>
+                    <span className="px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)]">Barcodes</span>
+                  </div>
+                </div>
+              </div>
+            </Reveal>
+
+            {/* 3. Accounting, GST Shield & Tally XML (3-col) */}
+            <Reveal delay={0.1} className="md:col-span-3 bezel-shell group">
+              <div className="bezel-core h-full p-6 sm:p-7 flex flex-col justify-between gap-5 transition-colors duration-300 group-hover:border-[var(--accent-primary)]/50">
+                <div>
+                  <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[11px] font-mono font-semibold text-[var(--accent-primary)] mb-3">
+                    <DocumentChartBarIcon className="w-3.5 h-3.5" />
+                    Accounting, GST &amp; CA
+                  </div>
+                  <h3 className="font-display text-lg font-bold text-[var(--text-primary)] mb-1.5">
+                    Ledgers, GST Shield &amp; 1-Click Tally XML
+                  </h3>
                   <p className="text-sm text-[var(--text-muted)] leading-relaxed font-body">
-                    Track customer balances, record settlements, and export GSTR-1 and GSTR-3B summaries.
+                    Full double-entry ledgers, P&amp;L, Balance Sheet, Bank Reconciliation, GSTR-2B ITC Shield, and a dedicated CA Portal with TallyPrime XML export.
                   </p>
                 </div>
-              </Reveal>
-            </div>
+
+                {/* Micro-UI Preview: GST & CA Export Strip */}
+                <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-3.5 grid grid-cols-2 gap-2.5 text-xs font-mono">
+                  <div className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-2.5">
+                    <div className="text-[10px] text-[var(--text-muted)] uppercase">GST Shield</div>
+                    <div className="font-semibold text-[var(--text-primary)] mt-0.5 flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                      GSTR-2B Matched
+                    </div>
+                  </div>
+                  <div className="rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-2.5">
+                    <div className="text-[10px] text-[var(--text-muted)] uppercase">CA Handoff</div>
+                    <div className="font-semibold text-[var(--text-primary)] mt-0.5">Tally XML + Portal</div>
+                  </div>
+                  <div className="col-span-2 flex flex-wrap gap-1.5 pt-1 text-[10px] text-[var(--text-muted)]">
+                    <span className="px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]">GSTR-1 &amp; 3B</span>
+                    <span className="px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]">Trial Balance</span>
+                    <span className="px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]">P&amp;L</span>
+                    <span className="px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]">Bank Recon</span>
+                  </div>
+                </div>
+              </div>
+            </Reveal>
+
+            {/* 4. HRMS & Automated Payroll (3-col) */}
+            <Reveal delay={0.15} className="md:col-span-3 bezel-shell group">
+              <div className="bezel-core h-full p-6 sm:p-7 flex flex-col justify-between gap-5 transition-colors duration-300 group-hover:border-[var(--accent-primary)]/50">
+                <div>
+                  <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[11px] font-mono font-semibold text-[var(--accent-primary)] mb-3">
+                    <UsersIcon className="w-3.5 h-3.5" />
+                    HRMS &amp; Payroll
+                  </div>
+                  <h3 className="font-display text-lg font-bold text-[var(--text-primary)] mb-1.5">
+                    Attendance, Payroll Runs &amp; Payslips
+                  </h3>
+                  <p className="text-sm text-[var(--text-muted)] leading-relaxed font-body">
+                    Manage staff attendance, leaves, salary structures, advances, TDS/PF/PT calculations, payslips, and an employee self-service portal.
+                  </p>
+                </div>
+
+                {/* Micro-UI Preview: Payroll Summary */}
+                <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-3.5 space-y-2.5 text-xs font-mono">
+                  <div className="flex items-center justify-between rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-3 py-2">
+                    <div>
+                      <div className="text-[10px] text-[var(--text-muted)] uppercase">Monthly Payroll Run</div>
+                      <div className="font-semibold text-[var(--text-primary)]">TDS · PF · PT · Advances</div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 text-[10px] font-bold">Payslips Ready</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 text-[10px] text-[var(--text-muted)]">
+                    <span className="px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]">Attendance</span>
+                    <span className="px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]">Leave Balances</span>
+                    <span className="px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]">Employee Portal</span>
+                  </div>
+                </div>
+              </div>
+            </Reveal>
+
+            {/* 5. AI Copilot & Demand Forecasting (3-col) */}
+            <Reveal delay={0.2} className="md:col-span-3 bezel-shell group">
+              <div className="bezel-core h-full p-6 sm:p-7 flex flex-col justify-between gap-5 transition-colors duration-300 group-hover:border-[var(--accent-primary)]/50">
+                <div>
+                  <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[11px] font-mono font-semibold text-[var(--accent-primary)] mb-3">
+                    <CpuChipIcon className="w-3.5 h-3.5" />
+                    AI &amp; Intelligence
+                  </div>
+                  <h3 className="font-display text-lg font-bold text-[var(--text-primary)] mb-1.5">
+                    AI Copilot &amp; Demand Forecasting
+                  </h3>
+                  <p className="text-sm text-[var(--text-muted)] leading-relaxed font-body">
+                    Ask business questions in plain language, view ML-powered sales forecasts, get smart restock alerts, and track item-wise profit margins.
+                  </p>
+                </div>
+
+                {/* Micro-UI Preview: Sparkline + Restock */}
+                <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-3.5 flex items-center justify-between gap-4">
+                  <div className="space-y-1 text-xs font-mono">
+                    <div className="text-[10px] text-[var(--text-muted)] uppercase">30-Day Sales Forecast</div>
+                    <div className="font-semibold text-[var(--text-primary)]">Restock &amp; Margin Signals</div>
+                    <div className="flex gap-1.5 pt-1 text-[10px] text-[var(--text-muted)]">
+                      <span className="px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]">AI Chat</span>
+                      <span className="px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)]">Item P&amp;L</span>
+                    </div>
+                  </div>
+                  <svg viewBox="0 0 120 44" className="w-28 h-11 shrink-0 text-[var(--accent-primary)]" fill="none" aria-hidden="true">
+                    <path d="M4 36 L24 28 L42 31 L62 19 L82 22 L102 10 L116 6" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M4 36 L24 28 L42 31 L62 19 L82 22 L102 10 L116 6 L116 42 L4 42 Z" fill="currentColor" fillOpacity="0.12" />
+                    <circle cx="116" cy="6" r="3" fill="currentColor" />
+                  </svg>
+                </div>
+              </div>
+            </Reveal>
+
+            {/* 6. Staff Roles & Audit Controls (3-col) */}
+            <Reveal delay={0.25} className="md:col-span-3 bezel-shell group">
+              <div className="bezel-core h-full p-6 sm:p-7 flex flex-col justify-between gap-5 transition-colors duration-300 group-hover:border-[var(--accent-primary)]/50">
+                <div>
+                  <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[11px] font-mono font-semibold text-[var(--accent-primary)] mb-3">
+                    <ShieldCheckIcon className="w-3.5 h-3.5" />
+                    Roles &amp; Audit Controls
+                  </div>
+                  <h3 className="font-display text-lg font-bold text-[var(--text-primary)] mb-1.5">
+                    Granular Permissions &amp; Audit Logs
+                  </h3>
+                  <p className="text-sm text-[var(--text-muted)] leading-relaxed font-body">
+                    Give cashiers billing-only access while hiding cost prices and margins. Track every edit or deletion with timestamped audit logs and daily backups.
+                  </p>
+                </div>
+
+                {/* Micro-UI Preview: Role Matrix */}
+                <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-3.5 space-y-2 text-xs font-mono">
+                  <div className="flex items-center justify-between rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-3 py-1.5">
+                    <span className="text-[var(--text-primary)] font-medium">Cashier / Sales</span>
+                    <span className="text-[10px] text-[var(--text-muted)]">Billing Only · Cost Hidden</span>
+                  </div>
+                  <div className="flex items-center justify-between rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] px-3 py-1.5">
+                    <span className="text-[var(--text-primary)] font-medium">Audit Trail</span>
+                    <span className="text-[10px] text-[var(--accent-primary)] font-semibold">User + Timestamp Logged</span>
+                  </div>
+                </div>
+              </div>
+            </Reveal>
           </div>
         </div>
       </section>
