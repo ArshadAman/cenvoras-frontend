@@ -282,7 +282,6 @@ export default function LandingPage() {
         links={[
           { label: 'Features', href: '#features' },
           { label: 'Pricing', href: '#pricing' },
-          { label: 'HSN Lookup', href: '/gst-hsn-guide' },
           { label: 'Contact', href: '/contact' },
         ]}
       />
