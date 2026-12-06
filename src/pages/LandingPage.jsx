@@ -22,6 +22,7 @@ import PublicNavbar from '../components/PublicNavbar';
 import Seo from '../components/Seo';
 import DetailedFeatures from '../components/DetailedFeatures';
 import BrandLogo from '../components/common/BrandLogo';
+import { useTheme } from '../context/ThemeContext';
 
 const HeroPrismCanvas = React.lazy(() => import('../components/3d/HeroPrismCanvas'));
 
@@ -67,12 +68,37 @@ const TrustMarquee = () => {
 // Product Showcase with animated tab indicator
 const ProductShowcase = () => {
   const [activeTab, setActiveTab] = useState('demo');
+  const { isDark } = useTheme();
 
   const tabs = [
-    { id: 'demo', label: 'Billing Demo', icon: BoltIcon, image: '/billcreationdemo.gif' },
-    { id: 'dashboard', label: 'Dashboard', icon: DocumentChartBarIcon, image: '/dashboard.png' },
-    { id: 'sales', label: 'Sales Invoices', icon: BanknotesIcon, image: '/sales.png' },
-    { id: 'inventory', label: 'Stock Valuation', icon: ArchiveBoxIcon, image: '/inventory.png' },
+    {
+      id: 'demo',
+      label: 'New Invoice',
+      icon: BoltIcon,
+      lightImage: '/billing-demo-light.png',
+      darkImage: '/billing-demo-dark.png',
+    },
+    {
+      id: 'dashboard',
+      label: 'Dashboard',
+      icon: DocumentChartBarIcon,
+      lightImage: '/dashboard-light.png',
+      darkImage: '/dashboard-dark.png',
+    },
+    {
+      id: 'sales',
+      label: 'Sales Invoices',
+      icon: BanknotesIcon,
+      lightImage: '/sales-light.png',
+      darkImage: '/sales-dark.png',
+    },
+    {
+      id: 'inventory',
+      label: 'Product Inventory',
+      icon: ArchiveBoxIcon,
+      lightImage: '/inventory-light.png',
+      darkImage: '/inventory-dark.png',
+    },
   ];
 
   return (
@@ -127,8 +153,8 @@ const ProductShowcase = () => {
             {tabs.map((tab) => (
               <img 
                 key={tab.id}
-                src={tab.image} 
-                alt={`Cenvora ${tab.label}`} 
+                src={isDark ? tab.darkImage : tab.lightImage} 
+                alt={`Cenvora ${tab.label} (${isDark ? 'Dark' : 'Light'} Mode)`} 
                 loading="lazy"
                 className={`w-full h-auto object-cover transition-opacity duration-300 ${
                   activeTab === tab.id ? 'opacity-100' : 'opacity-0 absolute inset-0 pointer-events-none'
