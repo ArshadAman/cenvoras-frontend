@@ -134,12 +134,17 @@ const customSelectStyles = {
             borderColor: 'var(--accent-primary)'
         }
     }),
+    menuPortal: (base) => ({
+        ...base,
+        zIndex: 9999,
+    }),
     menu: (provided) => ({
         ...provided,
         backgroundColor: 'var(--bg-surface)',
         border: '1px solid var(--border-subtle)',
         borderRadius: '0.75rem',
-        zIndex: 50
+        zIndex: 9999,
+        boxShadow: '0 12px 32px -8px rgba(0, 0, 0, 0.28)',
     }),
     option: (provided, state) => ({
         ...provided,
@@ -1979,6 +1984,8 @@ const Profile = ({ onLogout }) => {
                             isDisabled={!isEditing || updateProfileMutation.isPending}
                             styles={customSelectStyles}
                             placeholder="Select Country"
+                            menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
+                            menuPosition="fixed"
                           />
                         </div>
 
@@ -2131,6 +2138,8 @@ const Profile = ({ onLogout }) => {
                               isDisabled={!isEditing || !formData.state || updateProfileMutation.isPending}
                               styles={customSelectStyles}
                               placeholder="Select City"
+                              menuPortalTarget={typeof document !== 'undefined' ? document.body : null}
+                              menuPosition="fixed"
                             />
                           </div>
                         )}
