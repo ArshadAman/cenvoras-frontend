@@ -415,7 +415,7 @@ export default function LandingPage() {
                       GST Billing, Orders &amp; Challans
                     </h3>
                     <p className="text-sm text-[var(--text-muted)] leading-relaxed font-body">
-                      Move smoothly from Quotations and Sales Orders to Delivery Challans and A4/A5/Thermal GST invoices — with auto CGST/SGST/IGST, price lists, credit notes, and warranty tracking.
+                      Move smoothly from Quotations and Sales Orders to Delivery Challans and A4 GST invoices — with auto CGST/SGST/IGST, price lists, credit notes, and warranty tracking.
                     </p>
                   </div>
                 </div>
@@ -432,7 +432,7 @@ export default function LandingPage() {
                       <span>→</span>
                       <span className="px-2 py-0.5 rounded bg-[var(--accent-primary)]/15 border border-[var(--accent-primary)]/40 text-[var(--accent-primary)] font-semibold">Tax Invoice</span>
                     </div>
-                    <span className="text-[var(--text-muted)]">A4 · A5 · Thermal</span>
+                    <span className="text-[var(--text-muted)]">A4 Tax Invoice</span>
                   </div>
                   <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--border-subtle)] text-xs font-mono font-tabular">
                     <div className="rounded-lg bg-[var(--bg-surface)] px-3 py-2 border border-[var(--border-subtle)]">
