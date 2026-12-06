@@ -22,6 +22,7 @@ import PublicNavbar from '../components/PublicNavbar';
 import Seo from '../components/Seo';
 import DetailedFeatures from '../components/DetailedFeatures';
 import BrandLogo from '../components/common/BrandLogo';
+import { useTheme } from '../context/ThemeContext';
 import HeroShowcase from '../components/HeroShowcase';
 
 // Framer Motion reveal wrapper
@@ -60,6 +61,102 @@ const TrustMarquee = () => {
         ))}
       </div>
     </div>
+  );
+};
+
+// Product Showcase with animated tab indicator
+const ProductShowcase = () => {
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const { isDark } = useTheme();
+
+  const tabs = [
+    {
+      id: 'dashboard',
+      label: 'Dashboard',
+      icon: DocumentChartBarIcon,
+      lightImage: '/dashboard-light.png?v=2',
+      darkImage: '/dashboard-dark.png?v=2',
+    },
+    {
+      id: 'sales',
+      label: 'Sales Invoices',
+      icon: BanknotesIcon,
+      lightImage: '/sales-light.png?v=2',
+      darkImage: '/sales-dark.png?v=2',
+    },
+    {
+      id: 'inventory',
+      label: 'Product Inventory',
+      icon: ArchiveBoxIcon,
+      lightImage: '/inventory-light.png?v=2',
+      darkImage: '/inventory-dark.png?v=2',
+    },
+  ];
+
+  return (
+    <Reveal className="mt-16 sm:mt-20 w-full max-w-5xl mx-auto">
+      {/* Tab Buttons */}
+      <div className="flex flex-wrap items-center justify-center gap-2 mb-6">
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`relative flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-colors duration-200 cursor-pointer ${
+                isActive
+                  ? 'text-[var(--bg-primary)] font-bold'
+                  : 'bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
+              }`}
+            >
+              {isActive && (
+                <motion.div
+                  layoutId="activeTabBg"
+                  className="absolute inset-0 bg-[var(--text-primary)] rounded-xl shadow-lg"
+                  transition={{ type: 'spring', stiffness: 380, damping: 35 }}
+                />
+              )}
+              <span className="relative z-10 flex items-center gap-2">
+                <Icon className={`w-4 h-4 ${isActive ? 'text-[var(--bg-primary)]' : 'text-[var(--text-muted)]'}`} />
+                {tab.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Browser Frame (Double-Bezel Hardware Architecture) */}
+      <div className="bezel-shell">
+        <div className="bezel-core">
+          <div className="flex items-center px-4 py-3 bg-[var(--bg-primary)] border-b border-[var(--border-subtle)] text-xs text-[var(--text-muted)]">
+            <div className="flex items-center gap-1.5 mr-4">
+              <span className="w-2.5 h-2.5 rounded-full bg-[var(--text-muted)] opacity-40" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[var(--text-muted)] opacity-60" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[var(--text-muted)] opacity-80" />
+            </div>
+            <div className="flex items-center gap-2 bg-[var(--bg-surface)] px-3 py-1 rounded-md border border-[var(--border-subtle)] font-mono text-xs text-[var(--text-muted)]">
+              <ShieldCheckIcon className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
+              <span>https://app.cenvora.com</span>
+            </div>
+          </div>
+
+          <div className="relative min-h-[300px] sm:min-h-[500px] bg-[var(--bg-primary)] flex items-center justify-center">
+            {tabs.map((tab) => (
+              <img 
+                key={tab.id}
+                src={isDark ? tab.darkImage : tab.lightImage} 
+                alt={`Cenvora ${tab.label} (${isDark ? 'Dark' : 'Light'} Mode)`} 
+                loading="lazy"
+                className={`w-full h-auto object-cover transition-opacity duration-300 ${
+                  activeTab === tab.id ? 'opacity-100' : 'opacity-0 absolute inset-0 pointer-events-none'
+                }`}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    </Reveal>
   );
 };
 
@@ -537,6 +634,24 @@ export default function LandingPage() {
               </div>
             </Reveal>
           </div>
+        </div>
+      </section>
+
+      {/* ─── 3. PRODUCT SHOWCASE (Tabs) ─── */}
+      <section className="relative z-10 py-24 px-6 bg-[var(--bg-primary)]">
+        <div className="max-w-5xl mx-auto">
+          <Reveal>
+            <div className="max-w-2xl mx-auto text-center mb-4">
+              <span className="eyebrow-pill font-mono mb-4">Live Workspace</span>
+              <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[var(--text-primary)] tracking-tight">
+                See the whole system
+              </h2>
+              <p className="mt-3 text-[var(--text-muted)] text-sm sm:text-base font-body">
+                From billing to staff permissions — every module built for smooth daily trade.
+              </p>
+            </div>
+          </Reveal>
+          <ProductShowcase />
         </div>
       </section>
 
