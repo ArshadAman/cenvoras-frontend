@@ -1,33 +1,58 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
-import { LockClosedIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { LockClosedIcon, XMarkIcon, SparklesIcon, CheckIcon } from '@heroicons/react/24/outline';
 import { createPlanPaymentOrder, confirmPlanPayment, getPlanCatalog } from '../../api/subscription';
 import useEscKey from '../../hooks/useEscStack';
 
-const BILLING_CYCLES = [
-  { value: 'monthly', label: 'Monthly' },
-  { value: 'quarterly', label: 'Quarterly', discount: '15% off, 3 months' },
-  { value: 'yearly', label: 'Yearly', discount: '30% off' },
+const PLAN_OPTIONS = [
+  {
+    id: 'growth',
+    cycle: 'half_yearly',
+    name: 'Growth',
+    label: '6-Month Cloud Plan',
+    monthlyDisplay: '₹2,500',
+    defaultTotal: 15000,
+    billingNote: 'Billed ₹15,000 every 6 months',
+  },
+  {
+    id: 'pro_annual',
+    cycle: 'yearly',
+    name: 'Pro Annual',
+    label: 'Annual Cloud Plan',
+    badge: 'Save 20% · Best Value',
+    monthlyDisplay: '₹1,999',
+    defaultTotal: 23988,
+    billingNote: 'Billed ₹23,988/year (Save ₹6,012)',
+  },
+  {
+    id: 'custom_erp',
+    cycle: 'custom',
+    name: 'Custom ERP',
+    label: 'Modular & Tailored',
+    monthlyDisplay: 'Custom Quote',
+    defaultTotal: null,
+    billingNote: 'Pay only for the modules & features you need',
+  },
 ];
 
 const CYCLE_MULTIPLIERS = {
   monthly: 1,
-  quarterly: 3,
+  half_yearly: 6,
   yearly: 12,
 };
 
 const CYCLE_DISCOUNTS = {
   monthly: 0,
-  quarterly: 0.15,
-  yearly: 0.30,
+  half_yearly: 0,
+  yearly: 0.20,
 };
 
 const normalizePlanCode = (value) => {
   const normalized = String(value || '').trim().toLowerCase();
   if (normalized === 'business' || normalized === 'enterprise') return 'business';
-  if (normalized === 'pro' || normalized === 'growth') return 'pro';
   return 'pro';
 };
 
@@ -40,22 +65,28 @@ const formatAmount = (value) => {
 };
 
 const cyclePriceForPlan = (plan, cycle) => {
+  if (cycle === 'custom') return null;
   const rawPrice = Number(plan?.[`${cycle}_price`] || 0);
   if (rawPrice > 0 || cycle === 'monthly') {
     return rawPrice;
   }
 
   const monthlyPrice = Number(plan?.monthly_price || 0);
-  return monthlyPrice * (CYCLE_MULTIPLIERS[cycle] || 1) * (1 - (CYCLE_DISCOUNTS[cycle] || 0));
+  if (monthlyPrice > 0) {
+    if (cycle === 'yearly') return Math.round(monthlyPrice * 12 * (1 - (CYCLE_DISCOUNTS.yearly || 0)));
+    return monthlyPrice * (CYCLE_MULTIPLIERS[cycle] || 1);
+  }
+  return cycle === 'yearly' ? 23988 : 15000;
 };
 
 const originalCyclePriceForPlan = (plan, cycle) => {
+  if (cycle === 'custom') return null;
   const rawPrice = Number(plan?.[`original_${cycle}_price`] || 0);
   if (rawPrice > 0 || cycle === 'monthly') {
     return rawPrice;
   }
 
-  const originalMonthly = Number(plan?.original_monthly_price || plan?.monthly_price || 0);
+  const originalMonthly = Number(plan?.original_monthly_price || plan?.monthly_price || 2500);
   return originalMonthly * (CYCLE_MULTIPLIERS[cycle] || 1);
 };
 
@@ -96,11 +127,14 @@ export default function UpgradePromptModal({
 }) {
   useEscKey(onClose, isOpen, 20);
   const [isPaying, setIsPaying] = React.useState(false);
-  const [billingCycle, setBillingCycle] = React.useState('monthly');
+  const [selectedOptionId, setSelectedOptionId] = React.useState('pro_annual');
   const resolvedTargetPlanCode = React.useMemo(
     () => normalizePlanCode(targetPlanCode || targetPlanName),
     [targetPlanCode, targetPlanName]
   );
+
+  const selectedOption = PLAN_OPTIONS.find((opt) => opt.id === selectedOptionId) || PLAN_OPTIONS[1];
+  const billingCycle = selectedOption.cycle;
 
   const { data: planCatalogData } = useQuery({
     queryKey: ['subscription-plans'],
@@ -118,11 +152,12 @@ export default function UpgradePromptModal({
 
   React.useEffect(() => {
     if (isOpen) {
-      setBillingCycle('monthly');
+      setSelectedOptionId('pro_annual');
     }
   }, [isOpen, resolvedTargetPlanCode]);
 
   const handlePayAndUpgrade = async () => {
+    if (billingCycle === 'custom') return;
     try {
       setIsPaying(true);
 
@@ -139,7 +174,7 @@ export default function UpgradePromptModal({
           throw new Error('Payment not confirmed yet. Please wait a moment and retry.');
         }
 
-        toast.success(`Plan upgraded to ${targetPlanName}.`);
+        toast.success(`Plan upgraded to ${selectedOption.name}.`);
         onClose();
         window.location.reload();
         return;
@@ -154,7 +189,9 @@ export default function UpgradePromptModal({
         throw new Error('Cashfree checkout unavailable.');
       }
 
-      const mode = (import.meta.env.VITE_CASHFREE_ENV || 'sandbox').toLowerCase() === 'production' ? 'production' : 'sandbox';
+      const mode = String(order.cashfree_env || import.meta.env.VITE_CASHFREE_ENV || 'sandbox').toLowerCase() === 'production'
+        ? 'production'
+        : 'sandbox';
       const cashfree = CashfreeConstructor({ mode });
 
       await cashfree.checkout({
@@ -164,7 +201,7 @@ export default function UpgradePromptModal({
 
       const confirmRes = await confirmPlanPayment(order.order_id);
       if (confirmRes?.success) {
-        toast.success(`Plan upgraded to ${targetPlanName}!`);
+        toast.success(`Plan upgraded to ${selectedOption.name}!`);
         onClose();
         window.location.reload();
         return;
@@ -190,7 +227,7 @@ export default function UpgradePromptModal({
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative w-full max-w-lg rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden">
+      <div className="relative w-full max-w-2xl rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden max-h-[92vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] bg-[var(--bg-primary)] p-5">
           <div className="flex items-start gap-3">
             <div className="rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-3 text-[var(--status-warning)]">
@@ -214,56 +251,134 @@ export default function UpgradePromptModal({
 
         <div className="space-y-4 p-5">
           <p className="text-sm leading-6 text-[var(--text-secondary)]">
-            {description || `Upgrade to ${targetPlanName} to unlock ${featureName}. This keeps the feature visible while making the restriction obvious.`}
+            {description || `Choose a Cenvora Cloud plan to unlock ${featureName} and full GST & inventory access, or customize modules for your exact trade.`}
           </p>
+
           <div>
-            <label className="mb-2 block text-xs uppercase tracking-wider font-semibold text-[var(--text-muted)]">Billing cycle</label>
-            <select
-              value={billingCycle}
-              onChange={(event) => setBillingCycle(event.target.value)}
-              disabled={isPaying}
-              className="w-full rounded-xl border border-[var(--input-border)] bg-[var(--input-bg)] px-4 py-3 text-sm text-[var(--text-primary)] outline-none transition focus:border-[var(--accent-primary)] disabled:opacity-60"
-            >
-              {BILLING_CYCLES.map((cycle) => (
-                <option key={cycle.value} value={cycle.value}>
-                  {cycle.label}{cycle.discount ? ` (${cycle.discount})` : ''}
-                </option>
-              ))}
-            </select>
-            {!!cyclePrice && (
-              <p className="mt-2 text-sm text-[var(--text-secondary)] font-medium">
-                INR {formatAmount(cyclePrice)}
-                {hasOriginalPrice && (
-                  <span className="ml-2 text-xs text-[var(--text-muted)] line-through">INR {formatAmount(originalCyclePrice)}</span>
-                )}
-              </p>
-            )}
-          </div>
-          <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 p-4">
-            <div className="text-xs uppercase tracking-wider font-semibold text-[var(--text-muted)] mb-2">What happens next</div>
-            <div className="text-sm text-[var(--text-secondary)] space-y-1">
-              <div>• Your current data stays intact.</div>
-              <div>• You can upgrade without losing invoices, customers, or reports.</div>
-              <div>• Complete one-time payment to activate {targetPlanName}.</div>
+            <label className="mb-2 block text-xs uppercase tracking-wider font-semibold text-[var(--text-muted)]">Select a plan</label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {PLAN_OPTIONS.map((option) => {
+                const isSelected = option.id === selectedOptionId;
+                const optionPrice = option.cycle === 'custom'
+                  ? null
+                  : cyclePriceForPlan(targetPlan, option.cycle);
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    disabled={isPaying}
+                    onClick={() => setSelectedOptionId(option.id)}
+                    className={`relative rounded-xl border p-3.5 text-left transition-all flex flex-col justify-between ${
+                      isSelected
+                        ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10 ring-1 ring-[var(--accent-primary)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-primary)]/60 hover:border-[var(--accent-primary)]/50'
+                    } disabled:opacity-60`}
+                  >
+                    {option.badge && (
+                      <span className="mb-2 inline-flex w-fit items-center gap-1 rounded-full bg-[var(--accent-primary)] px-2 py-0.5 text-[10px] font-bold uppercase text-[var(--text-on-accent)]">
+                        <SparklesIcon className="h-3 w-3" />
+                        {option.badge}
+                      </span>
+                    )}
+                    <div>
+                      <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">{option.label}</div>
+                      <div className="mt-0.5 text-base font-bold text-[var(--text-primary)] font-display">{option.name}</div>
+                      <div className="mt-2 flex items-baseline gap-1">
+                        <span className="text-lg font-extrabold text-[var(--text-primary)] font-mono">{option.monthlyDisplay}</span>
+                        {option.cycle !== 'custom' && <span className="text-xs text-[var(--text-muted)]">/mo</span>}
+                      </div>
+                      <p className="mt-1 text-[11px] text-[var(--text-secondary)]">
+                        {optionPrice ? `Billed ₹${formatAmount(optionPrice)}` : option.billingNote}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              disabled={isPaying}
-              onClick={handlePayAndUpgrade}
-              className="btn-primary text-sm font-semibold"
-            >
-              {isPaying ? 'Processing...' : (ctaLabel || `Pay & Upgrade to ${targetPlanName}`)}
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="btn-secondary text-sm font-medium"
-            >
-              Close
-            </button>
-          </div>
+
+          {billingCycle !== 'custom' ? (
+            <>
+              {!!cyclePrice && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/70 px-4 py-3 text-sm">
+                  <div>
+                    <span className="text-[var(--text-muted)]">Total payable ({selectedOption.name}): </span>
+                    <span className="font-bold text-[var(--text-primary)] font-mono">₹{formatAmount(cyclePrice)}</span>
+                    {hasOriginalPrice && (
+                      <span className="ml-2 text-xs text-[var(--text-muted)] line-through">₹{formatAmount(originalCyclePrice)}</span>
+                    )}
+                  </div>
+                  <span className="text-xs text-[var(--text-muted)]">No extra GST · Instant activation</span>
+                </div>
+              )}
+
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 p-4">
+                <div className="text-xs uppercase tracking-wider font-semibold text-[var(--text-muted)] mb-2">What happens next</div>
+                <div className="text-sm text-[var(--text-secondary)] space-y-1.5">
+                  <div className="flex items-center gap-2"><CheckIcon className="h-4 w-4 text-[var(--accent-primary)] shrink-0" /> Your current invoices, customers, and stock stay intact.</div>
+                  <div className="flex items-center gap-2"><CheckIcon className="h-4 w-4 text-[var(--accent-primary)] shrink-0" /> All core ERP modules &amp; 1-Click Tally XML Export unlock immediately.</div>
+                  <div className="flex items-center gap-2"><CheckIcon className="h-4 w-4 text-[var(--accent-primary)] shrink-0" /> Secure one-time payment via Cashfree ({selectedOption.billingNote}).</div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  disabled={isPaying}
+                  onClick={handlePayAndUpgrade}
+                  className="btn-primary text-sm font-semibold"
+                >
+                  {isPaying
+                    ? 'Processing...'
+                    : (ctaLabel || `Pay ₹${formatAmount(cyclePrice || selectedOption.defaultTotal)} & Activate`)}
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="btn-secondary text-sm font-medium"
+                >
+                  Close
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 p-4">
+                <div className="text-xs uppercase tracking-wider font-semibold text-[var(--text-muted)] mb-2">Custom ERP — Tailored to Your Trade</div>
+                <p className="text-sm text-[var(--text-secondary)] mb-2">
+                  Don&apos;t need all modules, or need extra features built specifically for your workflow?
+                </p>
+                <div className="text-sm text-[var(--text-secondary)] space-y-1.5">
+                  <div className="flex items-center gap-2"><CheckIcon className="h-4 w-4 text-[var(--accent-primary)] shrink-0" /> Remove modules you don&apos;t use for leaner pricing</div>
+                  <div className="flex items-center gap-2"><CheckIcon className="h-4 w-4 text-[var(--accent-primary)] shrink-0" /> Custom workflows, reports, domain &amp; white-label PDFs</div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <a
+                  href="https://wa.me/918456966867?text=Hi%20Cenvora%20Team%2C%20I%20am%20interested%20in%20a%20Custom%20ERP%20plan%20and%20would%20like%20to%20discuss%20modules%20and%20pricing%20for%20my%20business."
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-primary text-sm font-semibold inline-flex items-center justify-center"
+                >
+                  Contact Sales on WhatsApp
+                </a>
+                <Link
+                  to="/contact"
+                  onClick={onClose}
+                  className="btn-secondary text-sm font-medium inline-flex items-center justify-center"
+                >
+                  Contact Form
+                </Link>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-3 py-2 text-sm font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>,

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { GST_STATUS_OPTIONS } from '../utils/gstStatus';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
@@ -22,7 +23,8 @@ import {
   KeyIcon,
   BuildingLibraryIcon,
   QrCodeIcon,
-  ExclamationTriangleIcon
+  ExclamationTriangleIcon,
+  CheckIcon
 } from '@heroicons/react/24/outline';
 import Select from 'react-select';
 import { State, City } from 'country-state-city';
@@ -65,21 +67,20 @@ const loadCashfreeSdk = () => {
 };
 
 const BILLING_CYCLE_OPTIONS = [
-  { value: 'monthly', label: 'Monthly' },
-  { value: 'quarterly', label: 'Quarterly', discount: '15% off, 3 months' },
-  { value: 'yearly', label: 'Yearly', discount: '30% off' },
+  { value: 'half_yearly', label: 'Growth (6 Months)' },
+  { value: 'yearly', label: 'Pro Annual (12 Months)', discount: 'Save 20%' },
 ];
 
 const CYCLE_MULTIPLIERS = {
   monthly: 1,
-  quarterly: 3,
+  half_yearly: 6,
   yearly: 12,
 };
 
 const CYCLE_DISCOUNTS = {
   monthly: 0,
-  quarterly: 0.15,
-  yearly: 0.30,
+  half_yearly: 0,
+  yearly: 0.20,
 };
 
 const formatINR = (value) => {
@@ -91,22 +92,32 @@ const formatINR = (value) => {
 };
 
 const cyclePriceForPlan = (plan, cycle) => {
-  const rawPrice = Number(plan?.[`${cycle}Price`] || 0);
+  const camelKey = cycle === 'half_yearly' ? 'halfYearlyPrice' : `${cycle}Price`;
+  const snakeKey = `${cycle}_price`;
+  const rawPrice = Number(plan?.[camelKey] ?? plan?.[snakeKey] ?? 0);
   if (rawPrice > 0 || cycle === 'monthly') {
     return rawPrice;
   }
 
-  const monthlyPrice = Number(plan?.monthlyPrice || 0);
-  return monthlyPrice * (CYCLE_MULTIPLIERS[cycle] || 1) * (1 - (CYCLE_DISCOUNTS[cycle] || 0));
+  const monthlyPrice = Number(plan?.monthlyPrice ?? plan?.monthly_price ?? 0);
+  if (monthlyPrice > 0) {
+    if (cycle === 'yearly') return Math.round(monthlyPrice * 12 * (1 - (CYCLE_DISCOUNTS.yearly || 0)));
+    return monthlyPrice * (CYCLE_MULTIPLIERS[cycle] || 1);
+  }
+  return cycle === 'yearly' ? 23988 : 15000;
 };
 
 const originalCyclePriceForPlan = (plan, cycle) => {
-  const rawPrice = Number(plan?.[`original${cycle.charAt(0).toUpperCase()}${cycle.slice(1)}Price`] || 0);
+  const camelKey = cycle === 'half_yearly'
+    ? 'originalHalfYearlyPrice'
+    : `original${cycle.charAt(0).toUpperCase()}${cycle.slice(1)}Price`;
+  const snakeKey = `original_${cycle}_price`;
+  const rawPrice = Number(plan?.[camelKey] ?? plan?.[snakeKey] ?? 0);
   if (rawPrice > 0 || cycle === 'monthly') {
     return rawPrice;
   }
 
-  const originalMonthly = Number(plan?.originalMonthlyPrice || plan?.monthlyPrice || 0);
+  const originalMonthly = Number(plan?.originalMonthlyPrice ?? plan?.original_monthly_price ?? plan?.monthlyPrice ?? plan?.monthly_price ?? 2500);
   return originalMonthly * (CYCLE_MULTIPLIERS[cycle] || 1);
 };
 
@@ -391,8 +402,9 @@ const Profile = ({ onLogout }) => {
     bank_qr_code: '',
     bank_accounts: []
   });
-  const [selectedTargetPlanCode, setSelectedTargetPlanCode] = useState('free');
-  const [selectedBillingCycle, setSelectedBillingCycle] = useState('monthly');
+  const [selectedTargetPlanCode, setSelectedTargetPlanCode] = useState('pro');
+  const [selectedBillingCycle, setSelectedBillingCycle] = useState('yearly');
+  const [selectedSubscriptionTier, setSelectedSubscriptionTier] = useState('pro_annual');
   const [isPlanActionLoading, setIsPlanActionLoading] = useState(false);
   const paymentWatchIntervalRef = useRef(null);
   const paymentWatchTimeoutRef = useRef(null);
@@ -494,10 +506,13 @@ const Profile = ({ onLogout }) => {
 
   useEffect(() => {
     const currentCode = String(subscriptionData?.data?.plan?.code || userProfile?.profile?.plan_code || 'free').toLowerCase();
-    setSelectedTargetPlanCode(currentCode === 'starter' ? 'free' : currentCode);
-    const currentCycle = String(subscriptionData?.data?.plan?.current_billing_cycle || 'monthly').toLowerCase();
-    const validCycle = BILLING_CYCLE_OPTIONS.some((cycle) => cycle.value === currentCycle) ? currentCycle : 'monthly';
-    setSelectedBillingCycle(currentCode === 'free' || currentCode === 'starter' ? 'monthly' : validCycle);
+    const isFreeOrTrial = currentCode === 'free' || currentCode === 'starter';
+    setSelectedTargetPlanCode(isFreeOrTrial ? 'pro' : currentCode);
+    const currentCycle = String(subscriptionData?.data?.plan?.current_billing_cycle || 'yearly').toLowerCase();
+    const validCycle = BILLING_CYCLE_OPTIONS.some((cycle) => cycle.value === currentCycle) ? currentCycle : 'yearly';
+    const resolvedCycle = isFreeOrTrial ? 'yearly' : validCycle;
+    setSelectedBillingCycle(resolvedCycle);
+    setSelectedSubscriptionTier(resolvedCycle === 'half_yearly' ? 'growth' : 'pro_annual');
   }, [subscriptionData?.data?.plan?.code, subscriptionData?.data?.plan?.current_billing_cycle, userProfile?.profile?.plan_code]);
 
   // Update profile mutation
@@ -1064,23 +1079,23 @@ const Profile = ({ onLogout }) => {
       code: String(plan.code || '').toLowerCase(),
       name: plan.name,
       monthlyPrice: plan.monthly_price,
-      quarterlyPrice: plan.quarterly_price,
+      halfYearlyPrice: plan.half_yearly_price,
       yearlyPrice: plan.yearly_price,
       originalMonthlyPrice: plan.original_monthly_price,
-      originalQuarterlyPrice: plan.original_quarterly_price,
+      originalHalfYearlyPrice: plan.original_half_yearly_price,
       originalYearlyPrice: plan.original_yearly_price,
     }))
     .filter((plan) => planRank(plan.code) >= currentPlanRank)
     .sort((left, right) => planRank(left.code) - planRank(right.code));
-  const selectedPlanOption = availablePlanOptions.find((plan) => plan.code === selectedTargetPlanCode);
+  const selectedPlanOption = availablePlanOptions.find((plan) => plan.code === selectedTargetPlanCode) || availablePlanOptions.find((plan) => plan.code === 'pro');
   const selectedPlanIsPaid = selectedTargetPlanCode !== 'free' && selectedTargetPlanCode !== 'starter';
-  const selectedCyclePrice = selectedPlanOption ? cyclePriceForPlan(selectedPlanOption, selectedBillingCycle) : null;
-  const selectedCycleOriginalPrice = selectedPlanOption ? originalCyclePriceForPlan(selectedPlanOption, selectedBillingCycle) : null;
+  const selectedCyclePrice = cyclePriceForPlan(selectedPlanOption, selectedBillingCycle);
+  const selectedCycleOriginalPrice = originalCyclePriceForPlan(selectedPlanOption, selectedBillingCycle);
   const selectedCycleHasDiscount = Number(selectedCycleOriginalPrice || 0) > Number(selectedCyclePrice || 0);
 
-  let planActionLabel = 'Apply Plan Change';
+  let planActionLabel = `Pay ₹${formatINR(selectedCyclePrice)} & Activate`;
   if (quote?.payment_required) {
-    planActionLabel = `Pay INR ${formatINR(quote.amount)} and Continue`;
+    planActionLabel = `Pay ₹${formatINR(quote.amount)} & Activate`;
   } else if (quote?.action === 'unsupported_paid_schedule') {
     planActionLabel = 'Downgrade Not Available';
   }
@@ -1365,6 +1380,213 @@ const Profile = ({ onLogout }) => {
                         </div>
                       )}
                     </div>
+                  </div>
+                )}
+
+                {isAdmin && (
+                  <div className="bento-card p-6 md:p-8 space-y-6">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-wider text-[var(--accent-primary)] font-mono">Subscription &amp; Billing</p>
+                        <h2 className="mt-1 text-2xl font-semibold text-[var(--text-primary)] font-display">
+                          {isVipAccess ? 'Lifetime VIP Access' : `${entitlementPlanName} Plan`}
+                        </h2>
+                        <p className="mt-1 text-sm text-[var(--text-muted)]">
+                          {isVipAccess
+                            ? 'Your account has Lifetime VIP access with all Cenvora ERP modules unlocked.'
+                            : shouldShowPaidExpiry
+                              ? `${expiryLabel} · ${expirySubLabel}`
+                              : `14-day free trial (${trialDays} days left). Choose a cloud plan below or customize modules for your trade.`}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold ${
+                          isVipAccess
+                            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400'
+                            : shouldShowPaidExpiry && expiryDaysLeft >= 0
+                              ? 'border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--accent-primary)]'
+                              : 'border-amber-500/40 bg-amber-500/10 text-amber-400'
+                        }`}>
+                          <ShieldCheckIcon className="h-4 w-4" />
+                          {isVipAccess ? 'Lifetime VIP' : (profileExpiryBadge || 'Trial Active')}
+                        </span>
+                      </div>
+                    </div>
+
+                    {latestPayment && (
+                      <div className={`rounded-xl border px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-2 ${paymentStatusTone}`}>
+                        <div>
+                          <span className="font-semibold uppercase text-xs tracking-wider mr-2">Latest Payment: {latestPayment.status}</span>
+                          <span className="opacity-90">
+                            {latestPayment.plan_name} · ₹{formatINR(latestPayment.amount)} ({latestPayment.order_id})
+                          </span>
+                          {!!latestPayment.failure_reason && (
+                            <span className="ml-2 text-xs opacity-80">— {latestPayment.failure_reason}</span>
+                          )}
+                        </div>
+                        {!!latestPayment.created_at && (
+                          <span className="text-xs opacity-75">{new Date(latestPayment.created_at).toLocaleDateString()}</span>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      {/* Card 1: Growth (6-Month Cloud Plan) */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedSubscriptionTier('growth');
+                          setSelectedTargetPlanCode('pro');
+                          setSelectedBillingCycle('half_yearly');
+                        }}
+                        className={`rounded-2xl border p-5 text-left transition-all flex flex-col justify-between ${
+                          selectedSubscriptionTier === 'growth'
+                            ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10 ring-1 ring-[var(--accent-primary)]'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 hover:border-[var(--accent-primary)]/50'
+                        }`}
+                      >
+                        <div>
+                          <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">6-Month Cloud Plan</div>
+                          <h3 className="mt-1 text-lg font-bold text-[var(--text-primary)] font-display">Growth</h3>
+                          <div className="mt-3 flex items-baseline gap-1">
+                            <span className="text-2xl font-extrabold text-[var(--text-primary)] font-mono">₹2,500</span>
+                            <span className="text-xs text-[var(--text-muted)]">/mo</span>
+                          </div>
+                          <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                            Billed ₹{formatINR(cyclePriceForPlan(selectedPlanOption, 'half_yearly'))} every 6 months
+                          </p>
+                          <ul className="mt-3 space-y-1.5 text-xs text-[var(--text-muted)]">
+                            <li className="flex items-center gap-1.5"><CheckIcon className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" /> All core ERP &amp; GST modules</li>
+                            <li className="flex items-center gap-1.5"><CheckIcon className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" /> Unlimited invoices &amp; Tally XML</li>
+                          </ul>
+                        </div>
+                      </button>
+
+                      {/* Card 2: Pro Annual (Best Value) */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedSubscriptionTier('pro_annual');
+                          setSelectedTargetPlanCode('pro');
+                          setSelectedBillingCycle('yearly');
+                        }}
+                        className={`relative rounded-2xl border p-5 text-left transition-all flex flex-col justify-between ${
+                          selectedSubscriptionTier === 'pro_annual'
+                            ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10 ring-1 ring-[var(--accent-primary)]'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 hover:border-[var(--accent-primary)]/50'
+                        }`}
+                      >
+                        <span className="mb-2 inline-flex w-fit items-center gap-1 rounded-full bg-[var(--accent-primary)] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[var(--text-on-accent)]">
+                          <SparklesIcon className="h-3 w-3" />
+                          Save 20% · Best Value
+                        </span>
+                        <div>
+                          <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--accent-primary)]">Annual Cloud Plan</div>
+                          <h3 className="mt-1 text-lg font-bold text-[var(--text-primary)] font-display">Pro Annual</h3>
+                          <div className="mt-3 flex items-baseline gap-1">
+                            <span className="text-2xl font-extrabold text-[var(--text-primary)] font-mono">₹1,999</span>
+                            <span className="text-xs text-[var(--text-muted)]">/mo</span>
+                          </div>
+                          <p className="mt-1 text-xs text-[var(--accent-primary)] font-medium">
+                            Billed ₹{formatINR(cyclePriceForPlan(selectedPlanOption, 'yearly'))}/year (Save ₹6,012)
+                          </p>
+                          <ul className="mt-3 space-y-1.5 text-xs text-[var(--text-muted)]">
+                            <li className="flex items-center gap-1.5"><CheckIcon className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" /> Everything in Growth + Priority support</li>
+                            <li className="flex items-center gap-1.5"><CheckIcon className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" /> Data import &amp; onboarding help</li>
+                          </ul>
+                        </div>
+                      </button>
+
+                      {/* Card 3: Custom ERP */}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSubscriptionTier('custom_erp')}
+                        className={`rounded-2xl border p-5 text-left transition-all flex flex-col justify-between ${
+                          selectedSubscriptionTier === 'custom_erp'
+                            ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10 ring-1 ring-[var(--accent-primary)]'
+                            : 'border-[var(--border-subtle)] bg-[var(--bg-primary)]/50 hover:border-[var(--accent-primary)]/50'
+                        }`}
+                      >
+                        <div>
+                          <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--text-muted)]">Modular &amp; Tailored</div>
+                          <h3 className="mt-1 text-lg font-bold text-[var(--text-primary)] font-display">Custom ERP</h3>
+                          <div className="mt-3 text-2xl font-extrabold text-[var(--text-primary)] font-mono">Custom Quote</div>
+                          <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                            Don&apos;t need all modules, or need extra features built specifically for your trade?
+                          </p>
+                          <ul className="mt-3 space-y-1.5 text-xs text-[var(--text-muted)]">
+                            <li className="flex items-center gap-1.5"><CheckIcon className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" /> Pick only the modules you need</li>
+                            <li className="flex items-center gap-1.5"><CheckIcon className="h-3.5 w-3.5 text-[var(--accent-primary)] shrink-0" /> Custom workflows &amp; white-label PDFs</li>
+                          </ul>
+                        </div>
+                      </button>
+                    </div>
+
+                    {selectedSubscriptionTier === 'custom_erp' ? (
+                      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/60 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                        <div>
+                          <h4 className="text-sm font-semibold text-[var(--text-primary)]">Customize Cenvora to your exact workflow</h4>
+                          <p className="mt-1 text-xs text-[var(--text-muted)]">
+                            Talk to our team on WhatsApp to remove unused modules or scope custom features for your business.
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 shrink-0">
+                          <a
+                            href="https://wa.me/918456966867?text=Hi%20Cenvora%20Team%2C%20I%20am%20interested%20in%20a%20Custom%20ERP%20plan%20and%20would%20like%20to%20discuss%20modules%20and%20pricing%20for%20my%20business."
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn-primary px-5 py-2.5 text-sm font-semibold rounded-xl inline-flex items-center justify-center"
+                          >
+                            Contact Sales on WhatsApp
+                          </a>
+                          <Link
+                            to="/contact"
+                            className="rounded-xl border border-[var(--border-subtle)] px-4 py-2.5 text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] transition-colors"
+                          >
+                            Contact Form
+                          </Link>
+                        </div>
+                      </div>
+                    ) : isVipAccess ? (
+                      <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-300">
+                        Your Lifetime VIP license is active and never expires. No subscription payment is required.
+                      </div>
+                    ) : (
+                      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/60 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-mono uppercase tracking-wider text-[var(--text-muted)]">
+                              {selectedSubscriptionTier === 'growth' ? 'Growth · 6 Months' : 'Pro Annual · 12 Months'}
+                            </span>
+                            {selectedCycleHasDiscount && (
+                              <span className="text-xs text-[var(--text-muted)] line-through">₹{formatINR(selectedCycleOriginalPrice)}</span>
+                            )}
+                          </div>
+                          <div className="text-xl font-bold text-[var(--text-primary)] font-mono">
+                            {quoteLoading
+                              ? 'Calculating quote...'
+                              : `Payable: ₹${formatINR(quote?.amount ?? selectedCyclePrice)}`}
+                          </div>
+                          {Number(quote?.proration_credit || 0) > 0 && (
+                            <p className="text-xs text-emerald-400">
+                              Includes ₹{formatINR(quote.proration_credit)} proration credit from your current cycle.
+                            </p>
+                          )}
+                          <p className="text-xs text-[var(--text-muted)]">
+                            Exact amount · No extra GST · Instant activation via Cashfree
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={handlePlanAction}
+                          disabled={isPlanActionLoading || quoteLoading || !quote}
+                          className="btn-primary px-6 py-3 text-sm font-semibold rounded-xl disabled:cursor-not-allowed disabled:opacity-60 shrink-0"
+                        >
+                          {isPlanActionLoading ? 'Processing...' : planActionLabel}
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
 
