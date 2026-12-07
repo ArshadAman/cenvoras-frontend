@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { motion as Motion, useReducedMotion } from 'framer-motion';
 import { toast } from 'react-toastify';
 import {
   ArrowLeftIcon,
+  ArrowPathIcon,
   BuildingOffice2Icon,
   CheckCircleIcon,
   KeyIcon,
@@ -22,6 +24,7 @@ import EmployeeFormModal from '../hr/EmployeeFormModal';
 import { CardGridSkeleton } from '../../components/common/Skeletons';
 import EmptyState from '../../components/common/EmptyState';
 import { DoubleBezelCard, EyebrowTag, PillCtaButton } from './LeadOpsShared';
+import { LEAD_OPS_SPRING } from '../../utils/motion';
 
 const unwrapList = (data) => {
   if (Array.isArray(data)) return data;
@@ -31,6 +34,8 @@ const unwrapList = (data) => {
 
 export default function EmployeeGroups() {
   const queryClient = useQueryClient();
+  const prefersReduced = useReducedMotion();
+  const [togglingDeptId, setTogglingDeptId] = useState(null);
 
   const [showGroupModal, setShowGroupModal] = useState(false);
   const [editingGroup, setEditingGroup] = useState(null);
@@ -156,11 +161,17 @@ export default function EmployeeGroups() {
   const toggleDeptLeadOpsMutation = useMutation({
     mutationFn: ({ id, lead_ops_enabled }) =>
       leadOpsApi.updateDepartment(id, { lead_ops_enabled }),
+    onMutate: ({ id }) => {
+      setTogglingDeptId(id);
+    },
     onSuccess: () => {
       toast.success('Department Lead Operations access updated');
       queryClient.invalidateQueries({ queryKey: ['hr-departments'] });
     },
     onError: (err) => toast.error(err?.response?.data?.detail || 'Could not update department'),
+    onSettled: () => {
+      setTogglingDeptId(null);
+    },
   });
 
   const createLoginMutation = useMutation({
@@ -435,27 +446,54 @@ export default function EmployeeGroups() {
               )}
 
               <ul className="divide-y divide-[var(--border-subtle)] max-h-64 overflow-y-auto">
-                {departments.map((dept) => (
-                  <li key={dept.id} className="py-2.5 flex items-center justify-between gap-2">
-                    <span className="text-sm text-[var(--text-primary)] truncate">{dept.name}</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        toggleDeptLeadOpsMutation.mutate({
-                          id: dept.id,
-                          lead_ops_enabled: !dept.lead_ops_enabled,
-                        })
-                      }
-                      className={`min-h-[36px] px-2.5 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
-                        dept.lead_ops_enabled
-                          ? 'bg-[var(--status-success-bg)] text-[var(--status-success-text)] border-[var(--status-success-border)]'
-                          : 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border-[var(--border-subtle)]'
-                      }`}
-                    >
-                      {dept.lead_ops_enabled ? 'Lead Ops On' : 'Lead Ops Off'}
-                    </button>
-                  </li>
-                ))}
+                {departments.map((dept) => {
+                  const isToggling = togglingDeptId === dept.id;
+                  const isEnabled = Boolean(dept.lead_ops_enabled);
+                  return (
+                    <li key={dept.id} className="py-2 flex items-center justify-between gap-2">
+                      <span className="text-sm text-[var(--text-primary)] truncate">{dept.name}</span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={isEnabled}
+                        aria-label={`Toggle Lead Operations for ${dept.name}`}
+                        disabled={isToggling}
+                        onClick={() =>
+                          toggleDeptLeadOpsMutation.mutate({
+                            id: dept.id,
+                            lead_ops_enabled: !isEnabled,
+                          })
+                        }
+                        className={`inline-flex items-center gap-2 min-h-[38px] pl-3 pr-2 rounded-full text-[11px] font-semibold border transition-[background-color,border-color,color,transform,opacity] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] cursor-pointer disabled:opacity-75 disabled:cursor-wait ${
+                          isEnabled
+                            ? 'bg-[var(--status-success-bg)] text-[var(--status-success-text)] border-[var(--status-success-border)]'
+                            : 'bg-[var(--bg-elevated)] text-[var(--text-muted)] border-[var(--border-subtle)] hover:border-[var(--border-default)]'
+                        }`}
+                      >
+                        <span className="tabular-nums">
+                          {isToggling ? 'Updating...' : isEnabled ? 'Lead Ops On' : 'Lead Ops Off'}
+                        </span>
+                        <span
+                          className={`relative w-8 h-4.5 rounded-full transition-colors duration-150 flex items-center px-0.5 ${
+                            isEnabled ? 'bg-[var(--status-success)]' : 'bg-[var(--border-default)]'
+                          }`}
+                        >
+                          {isToggling ? (
+                            <ArrowPathIcon className="w-3.5 h-3.5 mx-auto animate-spin text-white" />
+                          ) : (
+                            <Motion.span
+                              layout
+                              transition={prefersReduced ? { duration: 0 } : LEAD_OPS_SPRING.responsive}
+                              className={`w-3.5 h-3.5 rounded-full bg-white shadow-sm ${
+                                isEnabled ? 'ml-auto' : 'mr-auto'
+                              }`}
+                            />
+                          )}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
 
