@@ -5,6 +5,7 @@ import { hrApi } from "../../api/hr";
 import { leadOpsApi } from "../../api/leadOps";
 import LeadDetailDrawer from "../leadOps/LeadDetailDrawer";
 import {
+  AppleModal,
   CallOutcomeBadge,
   DoubleBezelCard,
   LeadStatusBadge,
@@ -150,6 +151,7 @@ export default function EmployeePortal() {
   const [showQueryModal, setShowQueryModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState("dashboard");
+  const [selectedAnnouncement, setSelectedAnnouncement] = useState(null);
   const [leadDrawerId, setLeadDrawerId] = useState(null);
   const [leadQueueSort, setLeadQueueSort] = useState("callbacks_first");
   const [leadCallbackOnly, setLeadCallbackOnly] = useState(false);
@@ -382,26 +384,26 @@ export default function EmployeePortal() {
 
       {/* Tabs */}
       <div className="overflow-x-auto pb-1">
-        <div className="flex gap-1 p-1 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl w-fit min-w-full md:min-w-0 whitespace-nowrap shadow-sm">
+        <div className="flex gap-1.5 p-1.5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl w-fit min-w-full md:min-w-0 whitespace-nowrap shadow-sm overflow-x-auto">
           <button onClick={() => setTab("dashboard")}
-            className={`px-4 py-2 text-sm font-semibold rounded-xl transition cursor-pointer ${tab === "dashboard" ? "bg-[var(--accent-primary)] text-[var(--text-on-accent)] shadow-sm" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}>
+            className={`px-4 py-2 min-h-[44px] text-sm font-semibold rounded-xl transition-colors cursor-pointer ${tab === "dashboard" ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-sm" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"}`}>
             My Dashboard
           </button>
           <button onClick={() => setTab("payslips")}
-            className={`px-4 py-2 text-sm font-semibold rounded-xl transition flex items-center gap-2 cursor-pointer ${tab === "payslips" ? "bg-[var(--accent-primary)] text-[var(--text-on-accent)] shadow-sm" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}>
+            className={`px-4 py-2 min-h-[44px] text-sm font-semibold rounded-xl transition-colors flex items-center gap-2 cursor-pointer ${tab === "payslips" ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-sm" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"}`}>
             <BanknotesIcon className="w-4 h-4" />
             <span>My Payslips</span>
             {payslips.length > 0 && (
-              <span className="px-1.5 py-0.2 bg-[var(--bg-primary)]/80 text-xs rounded-full font-mono">{payslips.length}</span>
+              <span className="px-1.5 py-0.2 bg-black/20 text-xs rounded-full font-mono">{payslips.length}</span>
             )}
           </button>
           <button onClick={() => setTab("holidays")}
-            className={`px-4 py-2 text-sm font-semibold rounded-xl transition flex items-center gap-2 cursor-pointer ${tab === "holidays" ? "bg-[var(--accent-primary)] text-[var(--text-on-accent)] shadow-sm" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}>
+            className={`px-4 py-2 min-h-[44px] text-sm font-semibold rounded-xl transition-colors flex items-center gap-2 cursor-pointer ${tab === "holidays" ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-sm" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"}`}>
             <CalendarIcon className="w-4 h-4" />
             <span>Holiday Calendar</span>
           </button>
           <button onClick={() => setTab("announcements")}
-            className={`px-4 py-2 text-sm font-semibold rounded-xl transition relative flex items-center gap-2 cursor-pointer ${tab === "announcements" ? "bg-[var(--accent-primary)] text-[var(--text-on-accent)] shadow-sm" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}>
+            className={`px-4 py-2 min-h-[44px] text-sm font-semibold rounded-xl transition-colors relative flex items-center gap-2 cursor-pointer ${tab === "announcements" ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-sm" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"}`}>
             <BellIcon className="w-4 h-4" />
             <span>Announcements</span>
             {notifications.length > 0 && (
@@ -410,7 +412,7 @@ export default function EmployeePortal() {
           </button>
           {myLeadOps?.has_access === true && (
             <button onClick={() => setTab("lead-ops")}
-              className={`px-4 py-2 min-h-[44px] text-sm font-semibold rounded-xl transition flex items-center gap-2 cursor-pointer ${tab === "lead-ops" ? "bg-[var(--accent-primary)] text-[var(--text-on-accent)] shadow-sm" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}>
+              className={`px-4 py-2 min-h-[44px] text-sm font-semibold rounded-xl transition-colors flex items-center gap-2 cursor-pointer ${tab === "lead-ops" ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-sm" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"}`}>
               <PhoneArrowUpRightIcon className="w-4 h-4" />
               <span>Lead Operations</span>
             </button>
@@ -888,10 +890,15 @@ export default function EmployeePortal() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {notifications.map((n) => (
-                <div key={n.id} className="relative group overflow-hidden rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 hover:border-[var(--accent-primary)] transition-all duration-300 shadow-sm flex flex-col justify-between">
-                  <div>
+                <button
+                  key={n.id}
+                  type="button"
+                  onClick={() => setSelectedAnnouncement(n)}
+                  className="text-left relative group overflow-hidden rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-6 hover:border-[var(--accent-primary)] transition-all duration-200 shadow-sm flex flex-col justify-between cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+                >
+                  <div className="w-full">
                     <div className="flex justify-between items-start gap-4 mb-4">
-                      <span className="px-3 py-1 rounded-full text-xs uppercase font-bold tracking-wider bg-[var(--border-subtle)]/20 text-[var(--accent-primary)] border border-[var(--border-subtle)]">
+                      <span className="px-3 py-1 rounded-full text-xs uppercase font-bold tracking-wider bg-[var(--action-primary-bg)] text-[var(--accent-primary)] border border-[var(--action-primary-border)]">
                         Broadcast
                       </span>
                       <span className="text-xs font-mono text-[var(--text-muted)]">
@@ -902,14 +909,14 @@ export default function EmployeePortal() {
                         })}
                       </span>
                     </div>
-                    <h3 className="text-xl font-bold text-[var(--text-primary)] group-hover:text-[var(--accent-primary)] transition-colors mb-3 leading-snug">{n.title}</h3>
-                    <p className="text-sm text-[var(--text-secondary)] whitespace-pre-wrap leading-relaxed">{n.message}</p>
+                    <h3 className="text-lg font-bold font-['Outfit'] text-[var(--text-primary)] group-hover:text-[var(--accent-primary)] transition-colors mb-2 leading-snug">{n.title}</h3>
+                    <p className="text-sm text-[var(--text-secondary)] line-clamp-3 leading-relaxed">{n.message}</p>
                   </div>
-                  <div className="mt-6 pt-4 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-muted)]">
+                  <div className="w-full mt-5 pt-4 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs text-[var(--text-muted)]">
                     <span>Sender: <strong className="text-[var(--text-primary)] font-semibold">HR Team</strong></span>
-                    <span>Received: {new Date(n.created_at).toLocaleTimeString(undefined, {hour: '2-digit', minute:'2-digit'})}</span>
+                    <span className="font-semibold text-[var(--accent-primary)]">Read full message →</span>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           )}
@@ -1061,7 +1068,7 @@ export default function EmployeePortal() {
                         <button
                           type="button"
                           onClick={() => setLeadDrawerId(lead.id)}
-                          className="min-h-[44px] px-3.5 rounded-xl bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-xs font-semibold cursor-pointer"
+                          className="min-h-[44px] px-3.5 rounded-xl bg-[var(--action-primary)] hover:bg-[var(--action-primary-hover)] text-[var(--action-primary-text)] text-xs font-semibold cursor-pointer"
                         >
                           Log Call
                         </button>
@@ -1217,6 +1224,35 @@ export default function EmployeePortal() {
           </div>
         </div>
       )}
+      <AppleModal
+        isOpen={Boolean(selectedAnnouncement)}
+        onClose={() => setSelectedAnnouncement(null)}
+        title={selectedAnnouncement?.title || 'Announcement'}
+        subtitle={
+          selectedAnnouncement?.created_at
+            ? `HR Team · ${new Date(selectedAnnouncement.created_at).toLocaleString()}`
+            : 'HR Team'
+        }
+        eyebrow="HR Broadcast"
+        icon={BellIcon}
+        maxWidth="max-w-lg"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-[var(--text-secondary)] whitespace-pre-wrap leading-relaxed">
+            {selectedAnnouncement?.message}
+          </p>
+          <div className="pt-3 border-t border-[var(--border-subtle)] flex justify-end">
+            <button
+              type="button"
+              onClick={() => setSelectedAnnouncement(null)}
+              className="min-h-[44px] px-5 rounded-xl bg-[var(--action-primary)] hover:bg-[var(--action-primary-hover)] text-[var(--action-primary-text)] text-sm font-semibold cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </AppleModal>
+
       <LeadDetailDrawer
         leadId={leadDrawerId}
         onClose={() => setLeadDrawerId(null)}
