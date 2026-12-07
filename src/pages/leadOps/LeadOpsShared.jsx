@@ -188,9 +188,10 @@ export function ProgressRing({
   tone = 'accent',
 }) {
   const prefersReduced = useReducedMotion();
-  const safeTarget = Math.max(Number(target) || 1, 1);
+  const rawTarget = Math.max(Number(target) || 0, 0);
+  const safeTarget = Math.max(rawTarget, 1);
   const safeValue = Math.max(Number(value) || 0, 0);
-  const pct = Math.min(Math.round((safeValue / safeTarget) * 100), 100);
+  const pct = rawTarget > 0 ? Math.min(Math.round((safeValue / safeTarget) * 100), 100) : 0;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference - (pct / 100) * circumference;
@@ -246,7 +247,7 @@ export function ProgressRing({
         )}
         <p className="text-xl font-bold font-['Outfit'] text-[var(--text-primary)] tabular-nums mt-0.5">
           {safeValue}{' '}
-          <span className="text-sm font-normal text-[var(--text-muted)]">/ {safeTarget}</span>
+          <span className="text-sm font-normal text-[var(--text-muted)]">/ {rawTarget}</span>
         </p>
         {sublabel && <p className="text-xs text-[var(--text-secondary)] mt-0.5">{sublabel}</p>}
       </div>

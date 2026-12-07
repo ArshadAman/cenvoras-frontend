@@ -298,9 +298,9 @@ export default function CampaignBoard() {
   };
 
   const callsDone = Number(campaign?.calls_done) || 0;
-  const targetCalls = Number(campaign?.target_cold_calls) || 150;
+  const targetCalls = Number(campaign?.target_cold_calls) || 0;
   const approvalsDone = Number(campaign?.approvals_done) || 0;
-  const targetApprovals = Number(campaign?.target_approvals) || 25;
+  const targetApprovals = Number(campaign?.target_approvals) || 0;
   const softCapReached = approvalsDone >= targetApprovals;
 
   const toggleSelectLead = (id) => {
@@ -568,7 +568,7 @@ export default function CampaignBoard() {
               {filteredCallLeads.length === 0 ? (
                 <EmptyState
                   title="No leads in this queue"
-                  description="Upload a CSV or Excel sheet to populate your 150-call pipeline."
+                  description="Upload a CSV or Excel sheet to populate your cold-call pipeline."
                   action={{
                     label: 'Import CSV / Excel',
                     icon: CloudArrowUpIcon,
