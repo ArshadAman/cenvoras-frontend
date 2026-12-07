@@ -4,16 +4,21 @@ import { motion as Motion, useReducedMotion } from 'framer-motion';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import {
+  ArrowDownIcon,
   ArrowLeftIcon,
+  ArrowUpIcon,
   ArrowsRightLeftIcon,
   CheckCircleIcon,
   CloudArrowUpIcon,
+  Cog6ToothIcon,
   ExclamationTriangleIcon,
   LockClosedIcon,
   LockOpenIcon,
   MagnifyingGlassIcon,
   PhoneIcon,
+  PlusIcon,
   ShieldCheckIcon,
+  TrashIcon,
   XCircleIcon,
 } from '@heroicons/react/24/outline';
 import { leadOpsApi } from '../../api/leadOps';
@@ -24,6 +29,7 @@ import EmptyState from '../../components/common/EmptyState';
 import UploadLeadsModal from './UploadLeadsModal';
 import LeadDetailDrawer from './LeadDetailDrawer';
 import {
+  AppleModal,
   CallOutcomeBadge,
   EyebrowTag,
   LeadStatusBadge,
@@ -55,11 +61,19 @@ export default function CampaignBoard() {
   const [activeTab, setActiveTab] = useState('calls');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [callbackOnly, setCallbackOnly] = useState(false);
+  const [callerFilter, setCallerFilter] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [selectedLeadIds, setSelectedLeadIds] = useState([]);
   const [bulkEmployeeId, setBulkEmployeeId] = useState('');
   const [closerSelection, setCloserSelection] = useState({});
   const [mobileStageFilter, setMobileStageFilter] = useState('all');
   const [showUploadModal, setShowUploadModal] = useState(false);
+  const [showAddLeadModal, setShowAddLeadModal] = useState(false);
+  const [newLeadForm, setNewLeadForm] = useState({ name: '', phone: '', email: '', company: '', source: 'Manual' });
+  const [showStagesModal, setShowStagesModal] = useState(false);
+  const [stageDrafts, setStageDrafts] = useState([]);
   const [drawerLeadId, setDrawerLeadId] = useState(null);
 
   const { data: campaign, isLoading: campLoading } = useQuery({
@@ -68,10 +82,55 @@ export default function CampaignBoard() {
     enabled: Boolean(campaignId),
   });
 
-  const { data: leadsRaw, isLoading: leadsLoading } = useQuery({
-    queryKey: ['lead-ops-leads', campaignId],
-    queryFn: () => leadOpsApi.getLeads({ campaign: campaignId, page_size: 500 }).then((r) => r.data),
+  const { data: callsRaw, isLoading: leadsLoading } = useQuery({
+    queryKey: [
+      'lead-ops-leads',
+      campaignId,
+      'calls',
+      page,
+      pageSize,
+      search,
+      statusFilter,
+      callbackOnly,
+      callerFilter,
+    ],
+    queryFn: () =>
+      leadOpsApi
+        .getLeads({
+          campaign: campaignId,
+          page,
+          page_size: pageSize,
+          ...(search.trim() ? { search: search.trim() } : {}),
+          ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
+          ...(callbackOnly ? { outcome: 'callback' } : {}),
+          ...(callerFilter ? { assigned_caller: callerFilter } : {}),
+        })
+        .then((r) => r.data),
     enabled: Boolean(campaignId),
+  });
+
+  const { data: approvalsRaw } = useQuery({
+    queryKey: ['lead-ops-leads', campaignId, 'approvals'],
+    queryFn: () =>
+      leadOpsApi
+        .getLeads({ campaign: campaignId, status: 'pending_approval', page_size: 200 })
+        .then((r) => r.data),
+    enabled: Boolean(campaignId) && activeTab === 'approvals',
+  });
+
+  const { data: stagesRaw } = useQuery({
+    queryKey: ['lead-ops-leads', campaignId, 'stages'],
+    queryFn: () =>
+      leadOpsApi
+        .getLeads({ campaign: campaignId, status: 'approved,in_stages,completed', page_size: 200 })
+        .then((r) => r.data),
+    enabled: Boolean(campaignId) && activeTab === 'stages',
+  });
+
+  const { data: stageTemplatesRaw } = useQuery({
+    queryKey: ['lead-ops-stage-templates', campaignId],
+    queryFn: () => leadOpsApi.getStageTemplates(campaignId).then((r) => r.data),
+    enabled: Boolean(campaignId) && showStagesModal,
   });
 
   const { data: groupData } = useQuery({
@@ -86,7 +145,11 @@ export default function CampaignBoard() {
     enabled: Boolean(campaignId) && activeTab === 'activity',
   });
 
-  const leads = useMemo(() => unwrapList(leadsRaw), [leadsRaw]);
+  const leads = useMemo(() => unwrapList(callsRaw), [callsRaw]);
+  const totalLeadsCount = callsRaw?.count ?? leads.length;
+  const totalPages = callsRaw?.total_pages ?? 1;
+  const approvalsQueueLeads = useMemo(() => unwrapList(approvalsRaw), [approvalsRaw]);
+  const stageExecLeads = useMemo(() => unwrapList(stagesRaw), [stagesRaw]);
   const activityLogs = useMemo(() => unwrapList(logsRaw), [logsRaw]);
   const groupMembers = useMemo(
     () => (groupData?.members_detail || groupData?.member_details || []).filter((m) => m.status === 'active'),
@@ -97,6 +160,52 @@ export default function CampaignBoard() {
     queryClient.invalidateQueries({ queryKey: ['lead-ops-campaign', campaignId] });
     queryClient.invalidateQueries({ queryKey: ['lead-ops-leads', campaignId] });
     queryClient.invalidateQueries({ queryKey: ['lead-ops-campaign-logs', campaignId] });
+  };
+
+  const createLeadMutation = useMutation({
+    mutationFn: (payload) => leadOpsApi.createLead({ ...payload, campaign: campaignId }),
+    onSuccess: () => {
+      toast.success('Lead added to campaign');
+      setShowAddLeadModal(false);
+      setNewLeadForm({ name: '', phone: '', email: '', company: '', source: 'Manual' });
+      invalidateBoard();
+    },
+    onError: (err) => toast.error(err?.response?.data?.detail || err?.response?.data?.error || 'Could not add lead'),
+  });
+
+  const saveStagesMutation = useMutation({
+    mutationFn: (stages) => leadOpsApi.saveStageTemplates(campaignId, { stages }),
+    onSuccess: () => {
+      toast.success('Campaign stage template saved');
+      setShowStagesModal(false);
+      queryClient.invalidateQueries({ queryKey: ['lead-ops-stage-templates', campaignId] });
+      invalidateBoard();
+    },
+    onError: (err) => toast.error(err?.response?.data?.detail || err?.response?.data?.error || 'Could not save stages'),
+  });
+
+  const reassignCloserMutation = useMutation({
+    mutationFn: ({ leadId, closerId }) => leadOpsApi.reassignCloser(leadId, closerId),
+    onSuccess: () => {
+      toast.success('Closer reassigned');
+      invalidateBoard();
+    },
+    onError: (err) => toast.error(err?.response?.data?.detail || err?.response?.data?.error || 'Could not reassign closer'),
+  });
+
+  const openStagesEditor = () => {
+    const existing = unwrapList(stageTemplatesRaw);
+    setStageDrafts(
+      existing.length > 0
+        ? existing.map((s, idx) => ({ name: s.name, order: idx + 1, is_required: s.is_required ?? true }))
+        : [
+            { name: 'Discovery / Follow-up', order: 1, is_required: true },
+            { name: 'Proposal / Demo', order: 2, is_required: true },
+            { name: 'Negotiation / Docs', order: 3, is_required: true },
+            { name: 'Closed / Completed', order: 4, is_required: true },
+          ]
+    );
+    setShowStagesModal(true);
   };
 
   const toggleCampaignLockMutation = useMutation({
@@ -175,28 +284,18 @@ export default function CampaignBoard() {
     onError: (err) => toast.error(err?.response?.data?.detail || 'Could not toggle lead lock'),
   });
 
-  const filteredCallLeads = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return leads.filter((l) => {
-      if (statusFilter !== 'all' && l.status !== statusFilter) return false;
-      if (!q) return true;
-      return (
-        String(l.name || '').toLowerCase().includes(q) ||
-        String(l.phone || '').toLowerCase().includes(q) ||
-        String(l.company || '').toLowerCase().includes(q)
-      );
-    });
-  }, [leads, search, statusFilter]);
+  const filteredCallLeads = leads;
 
-  const approvalLeads = useMemo(
-    () => leads.filter((l) => l.status === 'pending_approval'),
-    [leads]
-  );
+  const approvalLeads = approvalsQueueLeads;
+  const stageLeads = stageExecLeads;
 
-  const stageLeads = useMemo(
-    () => leads.filter((l) => ['approved', 'in_stages', 'completed'].includes(l.status)),
-    [leads]
-  );
+  const currentDrawerIndex = filteredCallLeads.findIndex((l) => l.id === drawerLeadId);
+  const hasNextLead = currentDrawerIndex >= 0 && currentDrawerIndex < filteredCallLeads.length - 1;
+  const handleNextLead = () => {
+    if (hasNextLead) {
+      setDrawerLeadId(filteredCallLeads[currentDrawerIndex + 1].id);
+    }
+  };
 
   const callsDone = Number(campaign?.calls_done) || 0;
   const targetCalls = Number(campaign?.target_cold_calls) || 150;
@@ -246,6 +345,24 @@ export default function CampaignBoard() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={openStagesEditor}
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+            >
+              <Cog6ToothIcon className="w-4 h-4" />
+              <span>Stages</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowAddLeadModal(true)}
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+            >
+              <PlusIcon className="w-4 h-4" />
+              <span>Add Lead</span>
+            </button>
+
             {canManageLocks && campaign && (
               <button
                 type="button"
@@ -347,19 +464,25 @@ export default function CampaignBoard() {
               {/* Filter & Distribution Toolbar */}
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
-                  <div className="relative flex-1 max-w-sm">
+                  <div className="relative flex-1 min-w-[200px] max-w-sm">
                     <MagnifyingGlassIcon className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="search"
                       value={search}
-                      onChange={(e) => setSearch(e.target.value)}
+                      onChange={(e) => {
+                        setSearch(e.target.value);
+                        setPage(1);
+                      }}
                       placeholder="Search lead name, phone, company..."
                       className="w-full min-h-[44px] pl-10 pr-3 rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] text-sm text-[var(--text-primary)]"
                     />
                   </div>
                   <select
                     value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
+                    onChange={(e) => {
+                      setStatusFilter(e.target.value);
+                      setPage(1);
+                    }}
                     aria-label="Filter by lead status"
                     className="min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3 text-sm text-[var(--text-primary)]"
                   >
@@ -369,6 +492,36 @@ export default function CampaignBoard() {
                     <option value="called">Called</option>
                     <option value="pending_approval">Pending Approval</option>
                   </select>
+                  <select
+                    value={callerFilter}
+                    onChange={(e) => {
+                      setCallerFilter(e.target.value);
+                      setPage(1);
+                    }}
+                    aria-label="Filter by assigned caller"
+                    className="min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3 text-sm text-[var(--text-primary)]"
+                  >
+                    <option value="">All Callers</option>
+                    {groupMembers.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.full_name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCallbackOnly((v) => !v);
+                      setPage(1);
+                    }}
+                    className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                      callbackOnly
+                        ? 'bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border-[var(--status-warning-border)]'
+                        : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-default)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    Callbacks
+                  </button>
                 </div>
 
                 {/* Bulk Assign & Auto-Distribute */}
@@ -540,6 +693,46 @@ export default function CampaignBoard() {
                       </div>
                     ))}
                   </div>
+
+                  {/* Server Pagination Bar */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-[var(--text-secondary)]">
+                    <div className="flex items-center gap-2">
+                      <span className="tabular-nums">
+                        Showing {leads.length} of {totalLeadsCount} leads (Page {page} of {Math.max(totalPages, 1)})
+                      </span>
+                      <select
+                        value={pageSize}
+                        onChange={(e) => {
+                          setPageSize(Number(e.target.value));
+                          setPage(1);
+                        }}
+                        aria-label="Leads per page"
+                        className="min-h-[36px] rounded-lg bg-[var(--input-bg)] border border-[var(--input-border)] px-2 text-xs text-[var(--text-primary)]"
+                      >
+                        <option value={25}>25 / page</option>
+                        <option value={50}>50 / page</option>
+                        <option value={150}>150 / page</option>
+                      </select>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={page <= 1}
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        className="min-h-[38px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] font-semibold hover:bg-[var(--bg-surface-hover)] cursor-pointer disabled:opacity-40"
+                      >
+                        Previous
+                      </button>
+                      <button
+                        type="button"
+                        disabled={page >= totalPages}
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                        className="min-h-[38px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] font-semibold hover:bg-[var(--bg-surface-hover)] cursor-pointer disabled:opacity-40"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
                 </>
               )}
             </section>
@@ -693,6 +886,28 @@ export default function CampaignBoard() {
                               <p className="text-xs text-[var(--text-muted)] truncate">
                                 Closer: {lead.assigned_closer_name || lead.assigned_caller_name || 'Unassigned'}
                               </p>
+                              {!isLockedForUser && groupMembers.length > 0 && (
+                                <select
+                                  value={lead.assigned_closer || ''}
+                                  aria-label={`Reassign closer for ${lead.name}`}
+                                  onChange={(e) => {
+                                    if (e.target.value) {
+                                      reassignCloserMutation.mutate({
+                                        leadId: lead.id,
+                                        closerId: e.target.value,
+                                      });
+                                    }
+                                  }}
+                                  className="mt-1.5 min-h-[32px] max-w-[190px] rounded-lg bg-[var(--input-bg)] border border-[var(--input-border)] px-2 text-[11px] text-[var(--text-primary)]"
+                                >
+                                  <option value="">Reassign closer...</option>
+                                  {groupMembers.map((m) => (
+                                    <option key={m.id} value={m.id}>
+                                      {m.full_name}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
                               {canManageLocks && (
@@ -817,11 +1032,218 @@ export default function CampaignBoard() {
         onSuccess={invalidateBoard}
       />
 
+      {/* Manual Add Lead Modal */}
+      <AppleModal
+        isOpen={showAddLeadModal}
+        onClose={() => setShowAddLeadModal(false)}
+        title="Add Lead Manually"
+        subtitle="Create a single lead directly inside this campaign."
+        eyebrow="New Lead"
+        icon={PlusIcon}
+        maxWidth="max-w-md"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            createLeadMutation.mutate(newLeadForm);
+          }}
+          className="space-y-4"
+        >
+          <div>
+            <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
+              Lead Name *
+            </label>
+            <input
+              type="text"
+              required
+              value={newLeadForm.name}
+              onChange={(e) => setNewLeadForm((p) => ({ ...p, name: e.target.value }))}
+              placeholder="e.g., Priya Sharma"
+              className="w-full min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3.5 text-sm text-[var(--text-primary)]"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
+              Phone *
+            </label>
+            <input
+              type="text"
+              required
+              value={newLeadForm.phone}
+              onChange={(e) => setNewLeadForm((p) => ({ ...p, phone: e.target.value }))}
+              placeholder="+91 98765 43210"
+              className="w-full min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3.5 text-sm font-mono text-[var(--text-primary)]"
+            />
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
+                Email
+              </label>
+              <input
+                type="email"
+                value={newLeadForm.email}
+                onChange={(e) => setNewLeadForm((p) => ({ ...p, email: e.target.value }))}
+                placeholder="priya@acme.com"
+                className="w-full min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3.5 text-sm text-[var(--text-primary)]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
+                Company
+              </label>
+              <input
+                type="text"
+                value={newLeadForm.company}
+                onChange={(e) => setNewLeadForm((p) => ({ ...p, company: e.target.value }))}
+                placeholder="Acme Pvt Ltd"
+                className="w-full min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3.5 text-sm text-[var(--text-primary)]"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
+            <button
+              type="button"
+              onClick={() => setShowAddLeadModal(false)}
+              className="min-h-[44px] px-4 rounded-xl border border-[var(--border-default)] text-sm font-semibold text-[var(--text-secondary)] cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={createLeadMutation.isPending}
+              className="min-h-[44px] px-5 rounded-xl bg-[var(--action-primary)] hover:bg-[var(--action-primary-hover)] text-[var(--action-primary-text)] text-sm font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {createLeadMutation.isPending ? 'Adding...' : 'Add Lead'}
+            </button>
+          </div>
+        </form>
+      </AppleModal>
+
+      {/* Configure Campaign Stages Modal */}
+      <AppleModal
+        isOpen={showStagesModal}
+        onClose={() => setShowStagesModal(false)}
+        title="Configure Post-Approval Stages"
+        subtitle="Customize the stages assigned to approved leads in this campaign."
+        eyebrow="Stage Template"
+        icon={Cog6ToothIcon}
+        maxWidth="max-w-lg"
+      >
+        <div className="space-y-4">
+          <div className="space-y-2">
+            {stageDrafts.map((st, idx) => (
+              <div key={idx} className="flex items-center gap-2">
+                <span className="w-6 text-xs font-mono font-semibold text-[var(--text-muted)] text-center">
+                  {idx + 1}.
+                </span>
+                <input
+                  type="text"
+                  value={st.name}
+                  onChange={(e) =>
+                    setStageDrafts((prev) =>
+                      prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
+                    )
+                  }
+                  placeholder={`Stage ${idx + 1}`}
+                  className="flex-1 min-h-[40px] px-3 rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] text-sm text-[var(--text-primary)]"
+                />
+                <button
+                  type="button"
+                  disabled={idx === 0}
+                  onClick={() =>
+                    setStageDrafts((prev) => {
+                      const next = [...prev];
+                      [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                      return next;
+                    })
+                  }
+                  aria-label="Move stage up"
+                  className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border border-[var(--border-subtle)] text-[var(--text-secondary)] disabled:opacity-30 cursor-pointer"
+                >
+                  <ArrowUpIcon className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={idx === stageDrafts.length - 1}
+                  onClick={() =>
+                    setStageDrafts((prev) => {
+                      const next = [...prev];
+                      [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+                      return next;
+                    })
+                  }
+                  aria-label="Move stage down"
+                  className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border border-[var(--border-subtle)] text-[var(--text-secondary)] disabled:opacity-30 cursor-pointer"
+                >
+                  <ArrowDownIcon className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  disabled={stageDrafts.length <= 1}
+                  onClick={() =>
+                    setStageDrafts((prev) => prev.filter((_, i) => i !== idx))
+                  }
+                  aria-label="Remove stage"
+                  className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl border border-[var(--status-danger-border)] text-[var(--status-danger-text)] disabled:opacity-30 cursor-pointer"
+                >
+                  <TrashIcon className="w-4 h-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              setStageDrafts((prev) => [
+                ...prev,
+                { name: '', order: prev.length + 1, is_required: true },
+              ])
+            }
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer"
+          >
+            <PlusIcon className="w-4 h-4" />
+            <span>Add Stage</span>
+          </button>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border-subtle)]">
+            <button
+              type="button"
+              onClick={() => setShowStagesModal(false)}
+              className="min-h-[44px] px-4 rounded-xl border border-[var(--border-default)] text-sm font-semibold text-[var(--text-secondary)] cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={saveStagesMutation.isPending}
+              onClick={() => {
+                const cleaned = stageDrafts
+                  .map((s, i) => ({ name: s.name.trim(), order: i + 1, is_required: Boolean(s.is_required) }))
+                  .filter((s) => s.name);
+                if (cleaned.length === 0) {
+                  toast.warning('Add at least one stage name.');
+                  return;
+                }
+                saveStagesMutation.mutate(cleaned);
+              }}
+              className="min-h-[44px] px-5 rounded-xl bg-[var(--action-primary)] hover:bg-[var(--action-primary-hover)] text-[var(--action-primary-text)] text-sm font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {saveStagesMutation.isPending ? 'Saving...' : 'Save Stages'}
+            </button>
+          </div>
+        </div>
+      </AppleModal>
+
       <LeadDetailDrawer
         leadId={drawerLeadId}
         onClose={() => setDrawerLeadId(null)}
         canManageLocks={canManageLocks}
+        canEditLead
         campaignId={campaignId}
+        hasNextLead={hasNextLead}
+        onNextLead={handleNextLead}
       />
     </div>
   );

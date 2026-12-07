@@ -152,6 +152,7 @@ export default function EmployeePortal() {
   const [tab, setTab] = useState("dashboard");
   const [leadDrawerId, setLeadDrawerId] = useState(null);
   const [leadQueueSort, setLeadQueueSort] = useState("callbacks_first");
+  const [leadCallbackOnly, setLeadCallbackOnly] = useState(false);
   const queryClient = useQueryClient();
 
   const { data: myLeadOps } = useQuery({
@@ -1000,15 +1001,28 @@ export default function EmployeePortal() {
               <h2 className="text-lg font-bold font-['Outfit'] text-[var(--text-primary)]">
                 Today&apos;s Cold Calls
               </h2>
-              <select
-                value={leadQueueSort}
-                onChange={(e) => setLeadQueueSort(e.target.value)}
-                aria-label="Sort call queue"
-                className="min-h-[40px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3 text-xs text-[var(--text-primary)]"
-              >
-                <option value="callbacks_first">Callbacks Due First</option>
-                <option value="new_first">New Leads First</option>
-              </select>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setLeadCallbackOnly((v) => !v)}
+                  className={`min-h-[40px] px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                    leadCallbackOnly
+                      ? 'bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border-[var(--status-warning-border)]'
+                      : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-default)]'
+                  }`}
+                >
+                  Callbacks Only
+                </button>
+                <select
+                  value={leadQueueSort}
+                  onChange={(e) => setLeadQueueSort(e.target.value)}
+                  aria-label="Sort call queue"
+                  className="min-h-[40px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3 text-xs text-[var(--text-primary)]"
+                >
+                  <option value="callbacks_first">Callbacks Due First</option>
+                  <option value="new_first">New Leads First</option>
+                </select>
+              </div>
             </div>
 
             {(!myLeadOps.assigned_calls || myLeadOps.assigned_calls.length === 0) ? (
@@ -1019,6 +1033,7 @@ export default function EmployeePortal() {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {[...myLeadOps.assigned_calls]
+                  .filter((l) => !leadCallbackOnly || l.latest_call_outcome === "callback")
                   .sort((a, b) => {
                     if (leadQueueSort === "callbacks_first") {
                       return (b.latest_call_outcome === "callback" ? 1 : 0) - (a.latest_call_outcome === "callback" ? 1 : 0);
@@ -1206,6 +1221,18 @@ export default function EmployeePortal() {
         leadId={leadDrawerId}
         onClose={() => setLeadDrawerId(null)}
         canManageLocks={false}
+        hasNextLead={(() => {
+          const list = myLeadOps?.assigned_calls || [];
+          const idx = list.findIndex((l) => l.id === leadDrawerId);
+          return idx >= 0 && idx < list.length - 1;
+        })()}
+        onNextLead={() => {
+          const list = myLeadOps?.assigned_calls || [];
+          const idx = list.findIndex((l) => l.id === leadDrawerId);
+          if (idx >= 0 && idx < list.length - 1) {
+            setLeadDrawerId(list[idx + 1].id);
+          }
+        }}
       />
     </>
   );
