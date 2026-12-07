@@ -39,8 +39,8 @@ export default function LeadOpsDashboard() {
     group: '',
     name: '',
     description: '',
-    target_cold_calls: 150,
-    target_approvals: 25,
+    target_cold_calls: '',
+    target_approvals: '',
     status: 'active',
   });
 
@@ -61,9 +61,9 @@ export default function LeadOpsDashboard() {
     const active = campaigns.filter((c) => c.status === 'active');
     const source = active.length > 0 ? active : campaigns;
     const callsDone = source.reduce((acc, c) => acc + (Number(c.calls_done) || 0), 0);
-    const targetCalls = source.reduce((acc, c) => acc + (Number(c.target_cold_calls) || 150), 0) || 150;
+    const targetCalls = source.reduce((acc, c) => acc + (Number(c.target_cold_calls) || 0), 0);
     const approvalsDone = source.reduce((acc, c) => acc + (Number(c.approvals_done) || 0), 0);
-    const targetApprovals = source.reduce((acc, c) => acc + (Number(c.target_approvals) || 25), 0) || 25;
+    const targetApprovals = source.reduce((acc, c) => acc + (Number(c.target_approvals) || 0), 0);
     const stagesCompleted = source.reduce((acc, c) => acc + (Number(c.completed_leads_count) || 0), 0);
     const totalLeads = source.reduce((acc, c) => acc + (Number(c.total_leads) || 0), 0);
     const conversionPct = callsDone > 0 ? Math.round((approvalsDone / callsDone) * 100) : 0;
@@ -99,8 +99,8 @@ export default function LeadOpsDashboard() {
         group: '',
         name: '',
         description: '',
-        target_cold_calls: 150,
-        target_approvals: 25,
+        target_cold_calls: '',
+        target_approvals: '',
         status: 'active',
       });
       if (wasCreate && saved?.id) {
@@ -131,8 +131,8 @@ export default function LeadOpsDashboard() {
       group: camp.group,
       name: camp.name || '',
       description: camp.description || '',
-      target_cold_calls: camp.target_cold_calls ?? 150,
-      target_approvals: camp.target_approvals ?? 25,
+      target_cold_calls: camp.target_cold_calls ?? '',
+      target_approvals: camp.target_approvals ?? '',
       status: camp.status || 'active',
     });
     setShowNewCampaign(true);
@@ -146,8 +146,8 @@ export default function LeadOpsDashboard() {
     }
     createCampaignMutation.mutate({
       ...campaignForm,
-      target_cold_calls: Number(campaignForm.target_cold_calls) || 150,
-      target_approvals: Number(campaignForm.target_approvals) || 25,
+      target_cold_calls: Number(campaignForm.target_cold_calls) || 0,
+      target_approvals: Number(campaignForm.target_approvals) || 0,
     });
   };
 
@@ -326,7 +326,7 @@ export default function LeadOpsDashboard() {
                 title={groups.length === 0 ? 'Create an Employee Group first' : 'No campaigns created yet'}
                 description={
                   groups.length === 0
-                    ? 'Set up a department Employee Group with active employees and a coordinator before launching your first 150-call campaign.'
+                    ? 'Set up a department Employee Group with active employees and a coordinator before launching your first campaign.'
                     : 'Launch a campaign to upload CSV/Excel leads, distribute calls, and track approvals.'
                 }
                 action={
@@ -339,9 +339,9 @@ export default function LeadOpsDashboard() {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {campaigns.map((camp) => {
                   const callsDone = Number(camp.calls_done) || 0;
-                  const targetCalls = Number(camp.target_cold_calls) || 150;
+                  const targetCalls = Number(camp.target_cold_calls) || 0;
                   const approvalsDone = Number(camp.approvals_done) || 0;
-                  const targetApprovals = Number(camp.target_approvals) || 25;
+                  const targetApprovals = Number(camp.target_approvals) || 0;
 
                   return (
                     <Link
@@ -489,6 +489,8 @@ export default function LeadOpsDashboard() {
                   <input
                     type="number"
                     min="1"
+                    required
+                    placeholder="e.g., 150"
                     value={campaignForm.target_cold_calls}
                     onChange={(e) =>
                       setCampaignForm((p) => ({ ...p, target_cold_calls: e.target.value }))
@@ -503,6 +505,8 @@ export default function LeadOpsDashboard() {
                   <input
                     type="number"
                     min="1"
+                    required
+                    placeholder="e.g., 25"
                     value={campaignForm.target_approvals}
                     onChange={(e) =>
                       setCampaignForm((p) => ({ ...p, target_approvals: e.target.value }))
