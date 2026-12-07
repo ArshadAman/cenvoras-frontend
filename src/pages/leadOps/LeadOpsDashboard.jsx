@@ -5,9 +5,11 @@ import { toast } from 'react-toastify';
 import {
   ArrowRightIcon,
   CheckBadgeIcon,
+  PencilSquareIcon,
   PhoneArrowUpRightIcon,
   PlusIcon,
   SparklesIcon,
+  TrashIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline';
 import { leadOpsApi } from '../../api/leadOps';
@@ -78,12 +80,21 @@ export default function LeadOpsDashboard() {
     };
   }, [campaigns]);
 
+  const [editingCampaign, setEditingCampaign] = useState(null);
+
   const createCampaignMutation = useMutation({
-    mutationFn: (payload) => leadOpsApi.createCampaign(payload).then((r) => r.data),
-    onSuccess: (created) => {
-      toast.success(`Campaign "${created.name}" created`);
+    mutationFn: (payload) =>
+      editingCampaign
+        ? leadOpsApi.updateCampaign(editingCampaign.id, payload).then((r) => r.data)
+        : leadOpsApi.createCampaign(payload).then((r) => r.data),
+    onSuccess: (saved) => {
+      toast.success(
+        editingCampaign ? `Campaign "${saved.name}" updated` : `Campaign "${saved.name}" created`
+      );
       queryClient.invalidateQueries({ queryKey: ['lead-ops-campaigns'] });
+      const wasCreate = !editingCampaign;
       setShowNewCampaign(false);
+      setEditingCampaign(null);
       setCampaignForm({
         group: '',
         name: '',
@@ -92,14 +103,40 @@ export default function LeadOpsDashboard() {
         target_approvals: 25,
         status: 'active',
       });
-      if (created?.id) {
-        navigate(`/lead-ops/campaigns/${created.id}`);
+      if (wasCreate && saved?.id) {
+        navigate(`/lead-ops/campaigns/${saved.id}`);
       }
     },
     onError: (err) => {
-      toast.error(err?.response?.data?.detail || 'Failed to create campaign');
+      toast.error(err?.response?.data?.detail || err?.response?.data?.error || 'Failed to save campaign');
     },
   });
+
+  const deleteCampaignMutation = useMutation({
+    mutationFn: (id) => leadOpsApi.deleteCampaign(id),
+    onSuccess: () => {
+      toast.success('Campaign deleted');
+      queryClient.invalidateQueries({ queryKey: ['lead-ops-campaigns'] });
+    },
+    onError: (err) => {
+      toast.error(err?.response?.data?.detail || err?.response?.data?.error || 'Could not delete campaign');
+    },
+  });
+
+  const openEditCampaign = (e, camp) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setEditingCampaign(camp);
+    setCampaignForm({
+      group: camp.group,
+      name: camp.name || '',
+      description: camp.description || '',
+      target_cold_calls: camp.target_cold_calls ?? 150,
+      target_approvals: camp.target_approvals ?? 25,
+      status: camp.status || 'active',
+    });
+    setShowNewCampaign(true);
+  };
 
   const handleCreateCampaign = (e) => {
     e.preventDefault();
@@ -360,9 +397,33 @@ export default function LeadOpsDashboard() {
                           <CheckBadgeIcon className="w-4 h-4 text-[var(--status-success-text)]" aria-hidden="true" />
                           <span className="tabular-nums">{camp.total_leads || 0} leads</span>
                         </span>
-                        <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent-primary)]">
-                          Open Board <ArrowRightIcon className="w-3.5 h-3.5" />
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={(e) => openEditCampaign(e, camp)}
+                            aria-label={`Edit ${camp.name}`}
+                            className="p-1.5 rounded-lg border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
+                          >
+                            <PencilSquareIcon className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              if (window.confirm(`Delete campaign "${camp.name}" and its leads?`)) {
+                                deleteCampaignMutation.mutate(camp.id);
+                              }
+                            }}
+                            aria-label={`Delete ${camp.name}`}
+                            className="p-1.5 rounded-lg border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--status-danger-text)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
+                          >
+                            <TrashIcon className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="inline-flex items-center gap-1 font-semibold text-[var(--accent-primary)] ml-1">
+                            Open <ArrowRightIcon className="w-3.5 h-3.5" />
+                          </span>
+                        </div>
                       </div>
                     </Link>
                   );
@@ -373,13 +434,16 @@ export default function LeadOpsDashboard() {
         </>
       )}
 
-      {/* Create Campaign Modal */}
+      {/* Create / Edit Campaign Modal */}
       <AppleModal
         isOpen={showNewCampaign}
-        onClose={() => setShowNewCampaign(false)}
-        title="Create Lead Campaign"
+        onClose={() => {
+          setShowNewCampaign(false);
+          setEditingCampaign(null);
+        }}
+        title={editingCampaign ? 'Edit Lead Campaign' : 'Create Lead Campaign'}
         subtitle="Set cold-call and approval targets for a department group."
-        eyebrow="New Campaign"
+        eyebrow={editingCampaign ? 'Edit Campaign' : 'New Campaign'}
         icon={SparklesIcon}
         maxWidth="max-w-lg"
       >
@@ -448,23 +512,43 @@ export default function LeadOpsDashboard() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
-                  Description
-                </label>
-                <textarea
-                  rows={2}
-                  value={campaignForm.description}
-                  onChange={(e) => setCampaignForm((p) => ({ ...p, description: e.target.value }))}
-                  placeholder="Optional script focus or target criteria..."
-                  className="w-full rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] p-3 text-sm text-[var(--text-primary)]"
-                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
+                    Status
+                  </label>
+                  <select
+                    value={campaignForm.status}
+                    onChange={(e) => setCampaignForm((p) => ({ ...p, status: e.target.value }))}
+                    className="w-full min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3.5 text-sm text-[var(--text-primary)]"
+                  >
+                    <option value="draft">Draft</option>
+                    <option value="active">Active</option>
+                    <option value="paused">Paused</option>
+                    <option value="completed">Completed</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
+                    Description
+                  </label>
+                  <input
+                    type="text"
+                    value={campaignForm.description}
+                    onChange={(e) => setCampaignForm((p) => ({ ...p, description: e.target.value }))}
+                    placeholder="Optional script focus..."
+                    className="w-full min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3.5 text-sm text-[var(--text-primary)]"
+                  />
+                </div>
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--border-subtle)]">
                 <button
                   type="button"
-                  onClick={() => setShowNewCampaign(false)}
+                  onClick={() => {
+                    setShowNewCampaign(false);
+                    setEditingCampaign(null);
+                  }}
                   className="min-h-[44px] px-4 rounded-xl border border-[var(--border-default)] text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
                 >
                   Cancel
@@ -475,7 +559,13 @@ export default function LeadOpsDashboard() {
                   className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-xl bg-[var(--action-primary)] hover:bg-[var(--action-primary-hover)] text-[var(--action-primary-text)] text-sm font-semibold shadow-sm transition-[background-color,transform,opacity] duration-100 active:scale-[0.97] cursor-pointer disabled:opacity-50"
                 >
                   <SparklesIcon className="w-4 h-4" />
-                  <span>{createCampaignMutation.isPending ? 'Creating...' : 'Launch Campaign'}</span>
+                  <span>
+                    {createCampaignMutation.isPending
+                      ? 'Saving...'
+                      : editingCampaign
+                        ? 'Save Changes'
+                        : 'Launch Campaign'}
+                  </span>
                 </button>
               </div>
             </form>
