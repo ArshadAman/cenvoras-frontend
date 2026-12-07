@@ -44,6 +44,80 @@ const unwrapList = (data) => {
   return [];
 };
 
+const OUTCOME_LABELS = {
+  interested: 'Interested',
+  callback: 'Callback',
+  no_answer: 'No Answer',
+  not_interested: 'Not Interested',
+  wrong_number: 'Wrong Number',
+};
+
+const ACTION_TITLES = {
+  stage_updated: 'Stage Updated',
+  lead_approved: 'Lead Approved',
+  lead_rejected: 'Lead Rejected',
+  call_logged: 'Call Logged',
+  lead_assigned: 'Leads Assigned',
+  leads_imported: 'Leads Imported',
+  lock_toggled: 'Lock Updated',
+  manager_override: 'Manager Override',
+  lead_updated: 'Lead Updated',
+  lead_deleted: 'Lead Deleted',
+  coordinator_assigned: 'Coordinator Updated',
+};
+
+function formatActivitySummary(log, memberNameById) {
+  const d = log?.details || {};
+  const leadPrefix = log?.lead_name ? `${log.lead_name} — ` : '';
+  const resolveMember = (id) => (id && memberNameById[id]) || 'Team Member';
+
+  switch (log?.action) {
+    case 'stage_updated': {
+      const stage = d.stage_name || 'Stage';
+      const st = String(d.status || '').replace(/_/g, ' ');
+      return `${leadPrefix}Marked "${stage}" as ${st || 'updated'}.`;
+    }
+    case 'lead_approved': {
+      const closer = d.closer_id ? resolveMember(d.closer_id) : 'assigned caller';
+      const capNote = d.soft_cap_warning ? ' (beyond target cap)' : '';
+      return `${leadPrefix}Approved and assigned to ${closer}${capNote}.`;
+    }
+    case 'lead_rejected':
+      return `${leadPrefix}Lead rejected.`;
+    case 'call_logged': {
+      const label = OUTCOME_LABELS[d.outcome] || String(d.outcome || '').replace(/_/g, ' ');
+      return `${leadPrefix}Call outcome recorded: ${label || 'Logged'}.`;
+    }
+    case 'lead_assigned': {
+      if (d.mode === 'auto_distribute') {
+        const count = d.distributed_count ?? 0;
+        const breakdown = Object.entries(d.assignments || {})
+          .filter(([, n]) => Number(n) > 0)
+          .map(([id, n]) => `${resolveMember(id)}: ${n}`)
+          .join(', ');
+        return `Auto-distributed ${count} ${count === 1 ? 'lead' : 'leads'}${breakdown ? ` (${breakdown})` : ''}.`;
+      }
+      const emp = d.employee_id ? resolveMember(d.employee_id) : 'team member';
+      const count = d.assigned_count ?? d.count ?? 1;
+      return `Assigned ${count} ${count === 1 ? 'lead' : 'leads'} to ${emp}.`;
+    }
+    case 'leads_imported':
+      return `Imported ${d.created ?? 0} leads${d.skipped_duplicates ? ` (${d.skipped_duplicates} duplicates skipped)` : ''}.`;
+    case 'lock_toggled':
+      return `${leadPrefix}${d.locked_by_manager ? 'Locked by Manager (read-only for coordinators).' : 'Unlocked by Manager.'}`;
+    case 'manager_override':
+      return `${leadPrefix}Manager updated or overrode coordinator changes.`;
+    case 'lead_deleted':
+      return `Deleted lead${d.name ? ` "${d.name}"` : ''}.`;
+    default: {
+      const cleanEntries = Object.entries(d)
+        .filter(([k, v]) => !k.endsWith('_id') && v !== null && v !== undefined && typeof v !== 'object')
+        .map(([k, v]) => `${k.replace(/_/g, ' ')}: ${String(v).replace(/_/g, ' ')}`);
+      return cleanEntries.length > 0 ? `${leadPrefix}${cleanEntries.join(' · ')}` : '';
+    }
+  }
+}
+
 const TABS = [
   { id: 'calls', label: 'Cold Call Queue' },
   { id: 'approvals', label: 'Approval Queue' },
@@ -154,6 +228,10 @@ export default function CampaignBoard() {
   const groupMembers = useMemo(
     () => (groupData?.members_detail || groupData?.member_details || []).filter((m) => m.status === 'active'),
     [groupData]
+  );
+  const memberNameById = useMemo(
+    () => Object.fromEntries(groupMembers.map((m) => [m.id, m.full_name])),
+    [groupMembers]
   );
 
   const invalidateBoard = () => {
@@ -987,37 +1065,43 @@ export default function CampaignBoard() {
                 />
               ) : (
                 <ul className="space-y-2.5">
-                  {activityLogs.map((log) => (
-                    <li
-                      key={log.id}
-                      className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                    >
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--accent-primary)]">
-                            <ShieldCheckIcon className="w-3.5 h-3.5" />
-                            <span>{log.actor_role}</span>
-                          </span>
-                          <span className="text-sm font-semibold text-[var(--text-primary)]">
-                            {log.action?.replace(/_/g, ' ')}
-                          </span>
-                          {log.actor_name && (
-                            <span className="text-xs text-[var(--text-secondary)]">
-                              by {log.actor_name}
+                  {activityLogs.map((log) => {
+                    const summary = formatActivitySummary(log, memberNameById);
+                    const roleLabel = (log.actor_role || '').toLowerCase() === 'hr'
+                      ? 'HR'
+                      : (log.actor_role || '').replace(/^./, (c) => c.toUpperCase());
+                    return (
+                      <li
+                        key={log.id}
+                        className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--accent-primary)]">
+                              <ShieldCheckIcon className="w-3.5 h-3.5" />
+                              <span>{roleLabel || 'System'}</span>
                             </span>
+                            <span className="text-sm font-semibold text-[var(--text-primary)]">
+                              {ACTION_TITLES[log.action] || log.action?.replace(/_/g, ' ')}
+                            </span>
+                            {log.actor_name && (
+                              <span className="text-xs text-[var(--text-secondary)]">
+                                by {log.actor_name}
+                              </span>
+                            )}
+                          </div>
+                          {summary && (
+                            <p className="text-xs text-[var(--text-secondary)]">
+                              {summary}
+                            </p>
                           )}
                         </div>
-                        {log.details && Object.keys(log.details).length > 0 && (
-                          <p className="text-xs font-mono text-[var(--text-muted)] break-all">
-                            {JSON.stringify(log.details)}
-                          </p>
-                        )}
-                      </div>
-                      <span className="text-xs font-mono text-[var(--text-muted)] shrink-0">
-                        {log.created_at ? new Date(log.created_at).toLocaleString() : ''}
-                      </span>
-                    </li>
-                  ))}
+                        <span className="text-xs font-mono text-[var(--text-muted)] shrink-0">
+                          {log.created_at ? new Date(log.created_at).toLocaleString() : ''}
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </section>
