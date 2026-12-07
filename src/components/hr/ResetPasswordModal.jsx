@@ -120,7 +120,7 @@ export default function ResetPasswordModal({ isOpen, onClose, employee }) {
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               Leave blank to auto-generate a secure temporary password, or enter a custom password below. New credentials will be emailed to{' '}
               <span className="font-medium text-[var(--text-primary)]">
-                {employee.personal_email || 'their portal email'}
+                {employee?.personal_email || 'their portal email'}
               </span>.
             </p>
             <div>
