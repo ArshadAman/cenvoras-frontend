@@ -729,17 +729,26 @@ export default function EmployeeGroups() {
               </label>
               <select
                 value={groupForm.coordinator || ''}
-                onChange={(e) => setGroupForm((p) => ({ ...p, coordinator: e.target.value }))}
+                onChange={(e) => {
+                  const coordId = e.target.value;
+                  setGroupForm((p) => ({
+                    ...p,
+                    coordinator: coordId,
+                    members:
+                      coordId && !p.members.includes(coordId)
+                        ? [...p.members, coordId]
+                        : p.members,
+                  }));
+                }}
                 className="w-full min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3.5 text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] focus:border-[var(--accent-primary)] transition"
               >
                 <option value="">No coordinator yet</option>
-                {eligibleEmployees
-                  .filter((emp) => groupForm.members.includes(emp.id))
-                  .map((emp) => (
-                    <option key={emp.id} value={emp.id}>
-                      {emp.full_name}
-                    </option>
-                  ))}
+                {eligibleEmployees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.full_name}
+                    {emp.department_name ? ` (${emp.department_name})` : ''}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
