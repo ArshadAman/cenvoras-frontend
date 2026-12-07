@@ -24,6 +24,7 @@ import {
   ProgressRing,
   ScaleProgressBar,
 } from './LeadOpsShared';
+import LeadMetricLeadsModal from './LeadMetricLeadsModal';
 
 const unwrapList = (data) => {
   if (Array.isArray(data)) return data;
@@ -35,6 +36,7 @@ export default function LeadOpsDashboard() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [showNewCampaign, setShowNewCampaign] = useState(false);
+  const [selectedMetric, setSelectedMetric] = useState(null);
   const [campaignForm, setCampaignForm] = useState({
     group: '',
     name: '',
@@ -77,6 +79,7 @@ export default function LeadOpsDashboard() {
       stagesCompleted,
       totalLeads,
       conversionPct,
+      campaignIds: source.map((campaign) => campaign.id),
     };
   }, [campaigns]);
 
@@ -237,20 +240,24 @@ export default function LeadOpsDashboard() {
               {/* Milestone Strip */}
               <div className="pt-4 border-t border-[var(--border-subtle)] grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {[
-                  { label: 'Total Leads', val: aggregate.totalLeads },
-                  { label: 'Unique Called', val: aggregate.callsDone },
-                  { label: 'Approved', val: aggregate.approvalsDone },
-                  { label: 'Closed / Done', val: aggregate.stagesCompleted },
+                  { id: 'total', label: 'Total Leads', val: aggregate.totalLeads },
+                  { id: 'called', label: 'Unique Called', val: aggregate.callsDone },
+                  { id: 'approved', label: 'Approved', val: aggregate.approvalsDone },
+                  { id: 'closed', label: 'Closed / Done', val: aggregate.stagesCompleted },
                 ].map((stat) => (
-                  <div
-                    key={stat.label}
-                    className="rounded-xl bg-[var(--bg-elevated)]/60 border border-[var(--border-subtle)] px-3.5 py-2.5"
+                  <button
+                    key={stat.id}
+                    type="button"
+                    disabled={aggregate.campaignIds.length === 0}
+                    onClick={() => setSelectedMetric(stat.id)}
+                    aria-label={`View ${stat.label} leads`}
+                    className="rounded-xl bg-[var(--bg-elevated)]/60 border border-[var(--border-subtle)] px-3.5 py-2.5 text-left transition-colors hover:border-[var(--border-default)] hover:bg-[var(--bg-surface-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <p className="text-[11px] text-[var(--text-muted)]">{stat.label}</p>
                     <p className="text-lg font-bold font-['Outfit'] text-[var(--text-primary)] tabular-nums">
                       {stat.val}
                     </p>
-                  </div>
+                  </button>
                 ))}
               </div>
             </DoubleBezelCard>
@@ -574,6 +581,14 @@ export default function LeadOpsDashboard() {
               </div>
             </form>
       </AppleModal>
+      {selectedMetric && (
+            <LeadMetricLeadsModal
+              metric={selectedMetric}
+              campaignIds={aggregate.campaignIds}
+              campaigns={campaigns}
+              onClose={() => setSelectedMetric(null)}
+            />
+      )}
     </div>
   );
 }

@@ -72,6 +72,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
   const [allEmployees, setAllEmployees] = useState([]);
   const [activeTab, setActiveTab] = useState(initialTab || 'personal');
   const [loading, setLoading] = useState(false);
+  const [saveSucceeded, setSaveSucceeded] = useState(false);
   const [calcBusy, setCalcBusy] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [errorMessage, setErrorMessage] = useState('');
@@ -135,6 +136,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
       setFieldErrors({});
       setNaConfirmFields(null);
       setErrorMessage('');
+      setSaveSucceeded(false);
       setFormData({ ...EMPTY_FORM, work_state: companyWorkState });
       return;
     }
@@ -151,6 +153,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
     setSalaryEdited(false);
     setFieldErrors({});
     setErrorMessage('');
+    setSaveSucceeded(false);
     setCalculatorKey((k) => k + 1);
     fetchDropdowns();
     setAadhaarFile(null);
@@ -253,6 +256,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
       const res = await hrApi.createDepartment({ name: newDeptName.trim() });
       const created = res.data;
       setDepartments((prev) => [...prev, created]);
+      setSaveSucceeded(false);
       setFormData((prev) => ({ ...prev, department_id: created.id }));
       toast.success(`Department "${created.name}" created`);
       setNewDeptName('');
@@ -272,6 +276,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
       const res = await hrApi.createDesignation({ name: newDesigName.trim() });
       const created = res.data;
       setDesignations((prev) => [...prev, created]);
+      setSaveSucceeded(false);
       setFormData((prev) => ({ ...prev, designation_id: created.id }));
       toast.success(`Designation "${created.name}" created`);
       setNewDesigName('');
@@ -285,6 +290,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
+    setSaveSucceeded(false);
     setFormData((prev) => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
     if (naConfirmFields) setNaConfirmFields(null);
     if (fieldErrors[name]) {
@@ -478,6 +484,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
       if (employee) {
         const res = await hrApi.updateEmployee(employee.id, payload);
         savedEmp = res.data;
+        setSaveSucceeded(true);
         toast.success('Employee updated successfully');
       } else {
         const res = await hrApi.createEmployee(payload);
@@ -519,7 +526,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
       }
 
       onSuccess();
-      onClose();
+      if (!employee) onClose();
     } catch (err) {
       const errors = err.response?.data;
       if (errors && typeof errors === 'object') {
@@ -846,12 +853,18 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
               <div className="flex flex-wrap gap-6 text-sm text-[var(--text-secondary)]">
                 <label className="flex items-center gap-2">
                   <input type="checkbox" checked={!!formData.pt_exempt_disability}
-                    onChange={(e) => setFormData((p) => ({ ...p, pt_exempt_disability: e.target.checked }))} />
+                    onChange={(e) => {
+                      setSaveSucceeded(false);
+                      setFormData((p) => ({ ...p, pt_exempt_disability: e.target.checked }));
+                    }} />
                   PT exempt: 40%+ disability
                 </label>
                 <label className="flex items-center gap-2">
                   <input type="checkbox" checked={!!formData.pt_exempt_armed_forces}
-                    onChange={(e) => setFormData((p) => ({ ...p, pt_exempt_armed_forces: e.target.checked }))} />
+                    onChange={(e) => {
+                      setSaveSucceeded(false);
+                      setFormData((p) => ({ ...p, pt_exempt_armed_forces: e.target.checked }));
+                    }} />
                   PT exempt: armed forces
                 </label>
               </div>
@@ -1042,7 +1055,10 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
                 <input
                   type="file"
                   accept=".pdf,image/png,image/jpeg,image/jpg"
-                  onChange={(e) => setAadhaarFile(e.target.files?.[0] || null)}
+                  onChange={(e) => {
+                    setSaveSucceeded(false);
+                    setAadhaarFile(e.target.files?.[0] || null);
+                  }}
                   className="w-full text-xs text-[var(--text-muted)] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[var(--accent-primary)]/20 file:text-[var(--accent-primary)] hover:file:bg-[var(--accent-primary)]/30 cursor-pointer"
                 />
                 {aadhaarFile && (
@@ -1067,7 +1083,10 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
                 <input
                   type="file"
                   accept=".pdf,image/png,image/jpeg,image/jpg"
-                  onChange={(e) => setPanFile(e.target.files?.[0] || null)}
+                  onChange={(e) => {
+                    setSaveSucceeded(false);
+                    setPanFile(e.target.files?.[0] || null);
+                  }}
                   className="w-full text-xs text-[var(--text-muted)] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[var(--accent-primary)]/20 file:text-[var(--accent-primary)] hover:file:bg-[var(--accent-primary)]/30 cursor-pointer"
                 />
                 {panFile && (
@@ -1092,7 +1111,10 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
                 <input
                   type="file"
                   accept=".pdf,image/png,image/jpeg,image/jpg"
-                  onChange={(e) => setMarksheetFile(e.target.files?.[0] || null)}
+                  onChange={(e) => {
+                    setSaveSucceeded(false);
+                    setMarksheetFile(e.target.files?.[0] || null);
+                  }}
                   className="w-full text-xs text-[var(--text-muted)] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[var(--accent-primary)]/20 file:text-[var(--accent-primary)] hover:file:bg-[var(--accent-primary)]/30 cursor-pointer"
                 />
                 {marksheetFile && (
@@ -1161,6 +1183,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
                     initialTaxRegime={formData.tax_regime || 'new'}
                     initialWorkState={formData.work_state || companyWorkState}
                     onWorkStateChange={(ws) => {
+                      setSaveSucceeded(false);
                       setFormData((prev) => ({ ...prev, work_state: ws }));
                       setSalaryConfig((prev) => (prev ? { ...prev, work_state: ws } : prev));
                     }}
@@ -1175,6 +1198,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
                       const session = formSessionRef.current;
                       // Ignore stale calculator responses from a previous open session
                       if (session !== formSessionRef.current) return;
+                      setSaveSucceeded(false);
                       setSalaryEdited(true);
                       setSalaryConfig(calcData);
                       setFormData((prev) => ({
@@ -1244,6 +1268,11 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
                 </div>
 
                 <div className="flex items-center gap-3">
+                  {saveSucceeded && (
+                    <span role="status" aria-live="polite" className="text-xs font-medium text-[var(--status-success-text)]">
+                      Changes saved
+                    </span>
+                  )}
                   {!isFirstStep && (
                     <button
                       type="button"
