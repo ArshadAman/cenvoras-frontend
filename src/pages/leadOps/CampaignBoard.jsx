@@ -126,6 +126,7 @@ const TABS = [
   { id: 'calls', label: 'Cold Call Queue' },
   { id: 'approvals', label: 'Approval Queue' },
   { id: 'stages', label: 'Stage Execution' },
+  { id: 'closed', label: 'Closed Leads' },
   { id: 'activity', label: 'Activity & Overrides' },
 ];
 
@@ -143,6 +144,8 @@ export default function CampaignBoard() {
   const [callerFilter, setCallerFilter] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  const [closedPage, setClosedPage] = useState(1);
+  const [closedPageSize, setClosedPageSize] = useState(15);
   const [selectedLeadIds, setSelectedLeadIds] = useState([]);
   const [bulkEmployeeId, setBulkEmployeeId] = useState('');
   const [closerSelection, setCloserSelection] = useState({});
@@ -211,6 +214,26 @@ export default function CampaignBoard() {
     enabled: Boolean(campaignId) && activeTab === 'stages',
   });
 
+  const {
+    data: closedRaw,
+    isLoading: closedLoading,
+    isError: closedError,
+    error: closedQueryError,
+    refetch: refetchClosed,
+  } = useQuery({
+    queryKey: ['lead-ops-leads', campaignId, 'closed', closedPage, closedPageSize],
+    queryFn: () =>
+      leadOpsApi
+        .getLeads({
+          campaign: campaignId,
+          status: 'completed',
+          page: closedPage,
+          page_size: closedPageSize,
+        })
+        .then((r) => r.data),
+    enabled: Boolean(campaignId) && activeTab === 'closed',
+  });
+
   const { data: stageTemplatesRaw } = useQuery({
     queryKey: ['lead-ops-stage-templates', campaignId],
     queryFn: () => leadOpsApi.getStageTemplates(campaignId).then((r) => r.data),
@@ -240,6 +263,7 @@ export default function CampaignBoard() {
   const totalPages = callsRaw?.total_pages ?? 1;
   const approvalsQueueLeads = useMemo(() => unwrapList(approvalsRaw), [approvalsRaw]);
   const stageExecLeads = useMemo(() => unwrapList(stagesRaw), [stagesRaw]);
+  const closedLeads = useMemo(() => unwrapList(closedRaw), [closedRaw]);
   const activityLogs = useMemo(() => unwrapList(logsRaw), [logsRaw]);
   const groupMembers = useMemo(
     () => (groupData?.members_detail || groupData?.member_details || []).filter((m) => m.status === 'active'),
@@ -426,6 +450,8 @@ export default function CampaignBoard() {
 
   const approvalLeads = approvalsQueueLeads;
   const stageLeads = stageExecLeads;
+  const closedTotalCount = closedRaw?.count ?? 0;
+  const closedTotalPages = Math.max(closedRaw?.total_pages ?? 1, 1);
 
   const currentDrawerIndex = filteredCallLeads.findIndex((l) => l.id === drawerLeadId);
   const hasNextLead = currentDrawerIndex >= 0 && currentDrawerIndex < filteredCallLeads.length - 1;
@@ -561,7 +587,13 @@ export default function CampaignBoard() {
           {TABS.map((t) => {
             const active = activeTab === t.id;
             const badgeCount =
-              t.id === 'approvals' ? approvalLeads.length : t.id === 'stages' ? stageLeads.length : null;
+              t.id === 'approvals'
+                ? approvalLeads.length
+                : t.id === 'stages'
+                  ? stageLeads.length
+                  : t.id === 'closed'
+                    ? Number(campaign?.completed_leads_count) || 0
+                    : null;
             return (
               <button
                 key={t.id}
@@ -1333,6 +1365,138 @@ export default function CampaignBoard() {
                       );
                     })}
                 </div>
+              )}
+            </section>
+          )}
+
+          {activeTab === 'closed' && (
+            <section className="space-y-4">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h2 className="text-lg font-bold font-['Outfit'] text-[var(--text-primary)]">
+                    Closed Leads
+                  </h2>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                    Leads whose required stages are complete.
+                  </p>
+                </div>
+                <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-3 py-1 text-xs font-semibold tabular-nums text-[var(--text-secondary)]">
+                  {closedLoading ? campaign?.completed_leads_count ?? '…' : closedTotalCount} total
+                </span>
+              </div>
+
+              {closedLoading && <ListRowSkeleton rows={5} />}
+
+              {closedError && (
+                <div role="alert" className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-4">
+                  <p className="text-sm text-[var(--status-danger-text)]">
+                    Could not load closed leads. {closedQueryError?.response?.data?.detail || closedQueryError?.message || ''}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => refetchClosed()}
+                    className="mt-3 min-h-[44px] rounded-xl border border-[var(--status-danger-border)] px-4 text-sm font-semibold text-[var(--status-danger-text)]"
+                  >
+                    Try again
+                  </button>
+                </div>
+              )}
+
+              {!closedLoading && !closedError && closedLeads.length === 0 && (
+                <EmptyState
+                  title="No closed leads yet"
+                  description="A lead appears here after its required campaign stages are completed."
+                />
+              )}
+
+              {!closedLoading && !closedError && closedLeads.length > 0 && (
+                <>
+                  <ul className="space-y-2">
+                    {closedLeads.map((lead) => {
+                      const completedStages = (lead.stages || []).filter((stage) => stage.status === 'completed');
+                      const finalCompletedStage = completedStages[completedStages.length - 1];
+                      return (
+                        <li
+                          key={lead.id}
+                          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => setDrawerLeadId(lead.id)}
+                                className="min-h-[44px] text-left font-semibold text-[var(--text-primary)] hover:text-[var(--accent-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)]"
+                              >
+                                {lead.name}
+                              </button>
+                              <p className="text-xs text-[var(--text-secondary)]">
+                                {[lead.company, lead.phone].filter(Boolean).join(' · ') || 'No company or phone'}
+                              </p>
+                              {finalCompletedStage?.notes && (
+                                <p className="mt-2 line-clamp-2 whitespace-pre-wrap text-xs text-[var(--text-muted)]">
+                                  {finalCompletedStage.notes}
+                                </p>
+                              )}
+                            </div>
+                            <div className="flex shrink-0 flex-wrap items-center gap-2">
+                              <LeadStatusBadge status={lead.status} />
+                              {lead.latest_call_outcome && (
+                                <CallOutcomeBadge outcome={lead.latest_call_outcome} />
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setDrawerLeadId(lead.id)}
+                                aria-label={`View details for ${lead.name}`}
+                                className="min-h-[44px] rounded-xl border border-[var(--border-default)] px-3 text-xs font-semibold text-[var(--accent-primary)] hover:bg-[var(--bg-elevated)]"
+                              >
+                                View details
+                              </button>
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] pt-3 text-xs text-[var(--text-secondary)]">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span>
+                        Showing {closedLeads.length} of {closedTotalCount} leads (Page {closedPage} of {closedTotalPages})
+                      </span>
+                      <select
+                        value={closedPageSize}
+                        onChange={(e) => {
+                          setClosedPageSize(Number(e.target.value));
+                          setClosedPage(1);
+                        }}
+                        aria-label="Closed leads per page"
+                        className="min-h-[40px] rounded-lg border border-[var(--input-border)] bg-[var(--input-bg)] px-2 text-xs text-[var(--text-primary)]"
+                      >
+                        {[15, 25, 50].map((size) => (
+                          <option key={size} value={size}>{size} / page</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={closedPage <= 1}
+                        onClick={() => setClosedPage((current) => Math.max(1, current - 1))}
+                        className="min-h-[40px] rounded-xl border border-[var(--border-default)] px-3 font-semibold hover:bg-[var(--bg-surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        Previous
+                      </button>
+                      <button
+                        type="button"
+                        disabled={closedPage >= closedTotalPages}
+                        onClick={() => setClosedPage((current) => Math.min(closedTotalPages, current + 1))}
+                        className="min-h-[40px] rounded-xl border border-[var(--border-default)] px-3 font-semibold hover:bg-[var(--bg-surface-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                </>
               )}
             </section>
           )}
