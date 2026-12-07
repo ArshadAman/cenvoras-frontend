@@ -21,6 +21,7 @@ import { leadOpsApi } from '../../api/leadOps';
 import { getTeamMembers } from '../../api/team';
 import { getUserProfile } from '../../api/users';
 import EmployeeFormModal from '../hr/EmployeeFormModal';
+import ResetPasswordModal from '../../components/hr/ResetPasswordModal';
 import { CardGridSkeleton } from '../../components/common/Skeletons';
 import EmptyState from '../../components/common/EmptyState';
 import { DoubleBezelCard, EyebrowTag, PillCtaButton } from './LeadOpsShared';
@@ -36,6 +37,9 @@ export default function EmployeeGroups() {
   const queryClient = useQueryClient();
   const prefersReduced = useReducedMotion();
   const [togglingDeptId, setTogglingDeptId] = useState(null);
+  const [loginEmailPromptFor, setLoginEmailPromptFor] = useState(null);
+  const [loginEmailInput, setLoginEmailInput] = useState('');
+  const [resetPwEmployee, setResetPwEmployee] = useState(null);
 
   const [showGroupModal, setShowGroupModal] = useState(false);
   const [editingGroup, setEditingGroup] = useState(null);
@@ -175,12 +179,15 @@ export default function EmployeeGroups() {
   });
 
   const createLoginMutation = useMutation({
-    mutationFn: (employeeId) => leadOpsApi.createEmployeePortalLogin(employeeId),
-    onSuccess: (res, employeeId) => {
+    mutationFn: ({ employeeId, email }) =>
+      leadOpsApi.createEmployeePortalLogin(employeeId, email ? { email } : {}),
+    onSuccess: (res, { employeeId }) => {
       toast.success(
         res?.data?.message || 'Portal login created and credentials sent to employee.'
       );
       setCreatingLoginFor(null);
+      setLoginEmailPromptFor(null);
+      setLoginEmailInput('');
       queryClient.invalidateQueries({ queryKey: ['hr-employees'] });
       if (showGroupModal) {
         setGroupForm((p) => ({
@@ -191,7 +198,11 @@ export default function EmployeeGroups() {
     },
     onError: (err) => {
       setCreatingLoginFor(null);
-      toast.error(err?.response?.data?.detail || 'Failed to create portal login');
+      toast.error(
+        err?.response?.data?.error ||
+          err?.response?.data?.detail ||
+          'Failed to create portal login'
+      );
     },
   });
 
@@ -516,30 +527,112 @@ export default function EmployeeGroups() {
                 </div>
               ) : (
                 <ul className="divide-y divide-[var(--border-subtle)] max-h-64 overflow-y-auto">
-                  {employeesMissingLogin.map((emp) => (
-                    <li key={emp.id} className="py-2.5 flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-[var(--text-primary)] truncate">
-                          {emp.full_name}
-                        </p>
-                        <p className="text-[11px] text-[var(--text-muted)] truncate">
-                          {emp.personal_email || 'No email'}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={creatingLoginFor === emp.id}
-                        onClick={() => {
-                          setCreatingLoginFor(emp.id);
-                          createLoginMutation.mutate(emp.id);
-                        }}
-                        className="shrink-0 min-h-[38px] px-3 rounded-xl bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] border border-[var(--accent-primary)]/30 text-xs font-semibold hover:bg-[var(--accent-primary)]/25 cursor-pointer disabled:opacity-50"
-                      >
-                        {creatingLoginFor === emp.id ? 'Creating...' : 'Create Portal Login'}
-                      </button>
-                    </li>
-                  ))}
+                  {employeesMissingLogin.map((emp) => {
+                    const isPromptOpen = loginEmailPromptFor === emp.id;
+                    return (
+                      <li key={emp.id} className="py-2.5 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-[var(--text-primary)] truncate">
+                              {emp.full_name}
+                            </p>
+                            <p className="text-[11px] text-[var(--text-muted)] truncate">
+                              {emp.personal_email || 'No email — enter email to provision'}
+                            </p>
+                          </div>
+                          {!isPromptOpen && (
+                            <button
+                              type="button"
+                              disabled={creatingLoginFor === emp.id}
+                              onClick={() => {
+                                if (!emp.personal_email) {
+                                  setLoginEmailPromptFor(emp.id);
+                                  setLoginEmailInput('');
+                                  return;
+                                }
+                                setCreatingLoginFor(emp.id);
+                                createLoginMutation.mutate({ employeeId: emp.id });
+                              }}
+                              className="shrink-0 min-h-[38px] px-3 rounded-xl bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] border border-[var(--accent-primary)]/30 text-xs font-semibold hover:bg-[var(--accent-primary)]/25 cursor-pointer disabled:opacity-50"
+                            >
+                              {creatingLoginFor === emp.id ? 'Creating...' : 'Create Portal Login'}
+                            </button>
+                          )}
+                        </div>
+                        {isPromptOpen && (
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              if (!loginEmailInput.trim()) return;
+                              setCreatingLoginFor(emp.id);
+                              createLoginMutation.mutate({
+                                employeeId: emp.id,
+                                email: loginEmailInput.trim(),
+                              });
+                            }}
+                            className="flex items-center gap-2"
+                          >
+                            <input
+                              type="email"
+                              required
+                              autoFocus
+                              value={loginEmailInput}
+                              onChange={(e) => setLoginEmailInput(e.target.value)}
+                              placeholder="employee@company.com"
+                              className="flex-1 min-w-0 min-h-[38px] px-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-default)] text-xs text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)]"
+                            />
+                            <button
+                              type="submit"
+                              disabled={creatingLoginFor === emp.id}
+                              className="min-h-[38px] px-3 rounded-xl bg-[var(--action-primary)] text-[var(--action-primary-text)] text-xs font-semibold cursor-pointer disabled:opacity-50"
+                            >
+                              {creatingLoginFor === emp.id ? 'Saving...' : 'Save & Create'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setLoginEmailPromptFor(null);
+                                setLoginEmailInput('');
+                              }}
+                              className="min-h-[38px] px-2.5 rounded-xl border border-[var(--border-default)] text-xs text-[var(--text-secondary)] cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </form>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
+              )}
+
+              {eligibleEmployees.length > 0 && (
+                <div className="pt-3 border-t border-[var(--border-subtle)] space-y-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    Active Portal Accounts ({eligibleEmployees.length})
+                  </p>
+                  <div className="max-h-36 overflow-y-auto divide-y divide-[var(--border-subtle)]">
+                    {eligibleEmployees.map((emp) => (
+                      <div key={emp.id} className="py-2 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium text-[var(--text-primary)] truncate">
+                            {emp.full_name}
+                          </p>
+                          <p className="text-[11px] text-[var(--text-muted)] truncate">
+                            {emp.personal_email || emp.employee_code}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setResetPwEmployee(emp)}
+                          className="shrink-0 min-h-[34px] px-2.5 rounded-lg border border-[var(--border-default)] text-[11px] font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
+                        >
+                          Reset Password
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
           </div>
@@ -729,6 +822,12 @@ export default function EmployeeGroups() {
           setShowEmployeeModal(false);
           queryClient.invalidateQueries({ queryKey: ['hr-employees'] });
         }}
+      />
+
+      <ResetPasswordModal
+        isOpen={Boolean(resetPwEmployee)}
+        onClose={() => setResetPwEmployee(null)}
+        employee={resetPwEmployee}
       />
     </div>
   );
