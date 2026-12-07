@@ -49,8 +49,13 @@ export function PillCtaButton({
 }) {
   const baseStyles =
     variant === 'primary'
-      ? 'bg-gradient-to-r from-cyan-500 to-violet-500 hover:from-cyan-400 hover:to-violet-400 text-white shadow-lg shadow-cyan-500/20'
+      ? 'bg-[var(--action-primary)] hover:bg-[var(--action-primary-hover)] text-[var(--action-primary-text)] shadow-sm'
       : 'bg-[var(--bg-elevated)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border border-[var(--border-default)]';
+
+  const iconWrapStyles =
+    variant === 'primary'
+      ? 'bg-white/20 text-[var(--action-primary-text)]'
+      : 'bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)]';
 
   return (
     <button
@@ -61,7 +66,7 @@ export function PillCtaButton({
       className={`group inline-flex items-center justify-center gap-2.5 pl-4 pr-2 py-1.5 min-h-[44px] rounded-full text-sm font-semibold transition-[transform,opacity,background-color] duration-100 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-primary)] disabled:opacity-50 disabled:pointer-events-none cursor-pointer ${baseStyles} ${className}`}
     >
       <span>{children}</span>
-      <span className="w-7 h-7 rounded-full bg-white/15 flex items-center justify-center transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+      <span className={`w-7 h-7 rounded-full flex items-center justify-center transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${iconWrapStyles}`}>
         {React.createElement(icon, { className: 'w-4 h-4' })}
       </span>
     </button>
