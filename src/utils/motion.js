@@ -14,6 +14,87 @@ export const MOTION_DURATION = {
   deliberate: 0.22, // 220ms - larger mobile drawers
 };
 
+/**
+ * Lead Operations Motion Tokens (Section 8.8 & 8.9)
+ * Restrained 70% functional / 20% expressive / 10% decorative motion.
+ * GPU-only (transform & opacity); reduced-motion safe.
+ */
+export const LEAD_OPS_DURATION = {
+  instant: 0.1,      // 100ms - button press
+  fast: 0.16,        // 160ms - toggles, lock icon
+  normal: 0.25,      // 250ms - dropdowns, tooltips
+  moderate: 0.35,    // 350ms - drawers, modals
+  celebration: 0.75, // 750ms - 25/25 approval & 150/150 call milestone
+};
+
+export const LEAD_OPS_EASE = {
+  standard: [0.2, 0, 0, 1],
+  enter: [0, 0, 0.2, 1],
+  exit: [0.4, 0, 1, 1],
+};
+
+export const LEAD_OPS_SPRING = {
+  // Quick call-outcome pills, stage completion toggles, Manager Lock switch
+  responsive: {
+    type: 'spring',
+    stiffness: 420,
+    damping: 30,
+    mass: 0.8,
+  },
+  // Lead detail slide-over drawer, Campaign tab indicator
+  smooth: {
+    type: 'spring',
+    stiffness: 300,
+    damping: 32,
+    mass: 1,
+  },
+  // Mobile bottom sheets (zero distracting bounce)
+  sheet: {
+    type: 'spring',
+    stiffness: 340,
+    damping: 36,
+  },
+};
+
+export const drawerSlideVariants = {
+  hidden: { opacity: 0, x: '100%' },
+  visible: {
+    opacity: 1,
+    x: 0,
+    transition: LEAD_OPS_SPRING.smooth,
+  },
+  exit: {
+    opacity: 0,
+    x: '100%',
+    transition: { duration: LEAD_OPS_DURATION.fast, ease: LEAD_OPS_EASE.exit },
+  },
+};
+
+export const sheetSlideVariants = {
+  hidden: { opacity: 0, y: 24 },
+  visible: {
+    opacity: 1,
+    y: 0,
+    transition: LEAD_OPS_SPRING.sheet,
+  },
+  exit: {
+    opacity: 0,
+    y: 16,
+    transition: { duration: LEAD_OPS_DURATION.fast, ease: LEAD_OPS_EASE.exit },
+  },
+};
+
+/** Staggered entrance capped at first 8 visible rows */
+export const getStaggerRowTransition = (index, prefersReduced = false) => {
+  if (prefersReduced) return { duration: 0 };
+  const cappedIndex = Math.min(index, 7);
+  return {
+    duration: LEAD_OPS_DURATION.fast,
+    delay: cappedIndex * 0.03,
+    ease: LEAD_OPS_EASE.enter,
+  };
+};
+
 export const MOTION_EASE = {
   // Deceleration curve for elements entering the interface
   out: [0.16, 1, 0.3, 1],

@@ -69,6 +69,11 @@ import HRReports from './pages/hr/HRReports'
 // Employee Pages
 import EmployeePortal from './pages/employee/EmployeePortal'
 
+// Lead Operations Pages
+import LeadOpsDashboard from './pages/leadOps/LeadOpsDashboard'
+import EmployeeGroups from './pages/leadOps/EmployeeGroups'
+import CampaignBoard from './pages/leadOps/CampaignBoard'
+
 // Critical Gap Pages
 import GSTDashboard from './pages/reports/GSTDashboard'
 import GSTShieldPage from './pages/reports/GSTShieldPage'
@@ -403,6 +408,19 @@ function App() {
         <Route
           path="/hr/dashboard"
           element={isAuthenticated ? <ModuleProtectedRoute moduleKey="hr"><HRDashboard /></ModuleProtectedRoute> : <Navigate to="/" replace />}
+        />
+        {/* Lead Operations Routes */}
+        <Route
+          path="/lead-ops/dashboard"
+          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="lead_ops"><LeadOpsDashboard /></ModuleProtectedRoute> : <Navigate to="/" replace />}
+        />
+        <Route
+          path="/lead-ops/groups"
+          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="lead_ops"><EmployeeGroups /></ModuleProtectedRoute> : <Navigate to="/" replace />}
+        />
+        <Route
+          path="/lead-ops/campaigns/:id"
+          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="lead_ops" allowEmployeeCoordinator><CampaignBoard /></ModuleProtectedRoute> : <Navigate to="/" replace />}
         />
         <Route
           path="/employee/portal"

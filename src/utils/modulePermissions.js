@@ -5,6 +5,7 @@ export const MODULE_ALIASES = {
   inventory: ['inventory'],
   financials: ['financials', 'finance', 'financial'],
   hr: ['hr'],
+  lead_ops: ['lead_ops', 'hr'],
 };
 
 export function resolvePermissionLevel(permissions, moduleKey) {

@@ -47,6 +47,8 @@ import {
   ArrowRightOnRectangleIcon,
   MagnifyingGlassIcon,
   CommandLineIcon,
+  PhoneArrowUpRightIcon,
+  UserGroupIcon,
 } from '@heroicons/react/24/outline';
 import { getUserRole } from "../utils/auth";
 import OnboardingWizard from './OnboardingWizard';
@@ -304,6 +306,13 @@ export default function Layout({ children, onLogout }) {
       ]
     },
     {
+      title: "Lead Operations",
+      items: [
+        { path: "/lead-ops/dashboard", label: "Lead Ops Dashboard", icon: PhoneArrowUpRightIcon, roles: ['admin', 'hr', 'manager'] },
+        { path: "/lead-ops/groups", label: "Employee Groups", icon: UserGroupIcon, roles: ['admin', 'hr', 'manager'] }
+      ]
+    },
+    {
       title: "Employee Portal",
       items: [
         { path: "/employee/portal", label: "My Portal", icon: UserIcon, roles: ['employee'] }
@@ -410,6 +419,7 @@ export default function Layout({ children, onLogout }) {
     'Inventory & Logistics': 'inventory',
     'Financials': 'financials',
     'HRMS': 'hr',
+    'Lead Operations': 'lead_ops',
   };
   const profileLoaded = role === 'admin' || Boolean(profileData?.profile);
   const groupHiddenByPermission = (groupTitle) => {
@@ -443,7 +453,7 @@ export default function Layout({ children, onLogout }) {
   // Filter groups by role and by the same module permission the route guard uses.
   const filteredGroups = navigationGroups.map(group => {
     // Strict role-based isolation
-    if (role === 'hr' && group.title !== 'HR & Payroll' && group.title !== 'System') return null;
+    if (role === 'hr' && group.title !== 'HR & Payroll' && group.title !== 'HRMS' && group.title !== 'Lead Operations' && group.title !== 'System') return null;
     if (role === 'employee' && group.title !== 'Employee Portal' && group.title !== 'System') return null;
     if (role !== 'employee' && group.title === 'Employee Portal') return null;
     // Hide modules the route guard would block for this role.
