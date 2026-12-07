@@ -28,6 +28,10 @@ export const leadOpsApi = {
     api.post(`/lead-ops/campaigns/${campaignId}/stage-templates/`, { stages }),
   getCampaignActivityLogs: (campaignId, params) =>
     api.get(`/lead-ops/campaigns/${campaignId}/activity-logs/`, { params }),
+  getCampaignCallerStats: (campaignId) =>
+    api.get(`/lead-ops/campaigns/${campaignId}/caller-stats/`),
+  manualDistributeLeads: (campaignId, data) =>
+    api.post(`/lead-ops/campaigns/${campaignId}/manual-distribute/`, data),
 
   // Excel / CSV Import
   downloadImportTemplate: (campaignId) =>

@@ -9,6 +9,8 @@ import {
   ArrowUpIcon,
   ArrowsRightLeftIcon,
   CheckCircleIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
   CloudArrowUpIcon,
   Cog6ToothIcon,
   ExclamationTriangleIcon,
@@ -19,6 +21,8 @@ import {
   PlusIcon,
   ShieldCheckIcon,
   TrashIcon,
+  UserGroupIcon,
+  UserPlusIcon,
   XCircleIcon,
 } from '@heroicons/react/24/outline';
 import { leadOpsApi } from '../../api/leadOps';
@@ -149,6 +153,12 @@ export default function CampaignBoard() {
   const [showStagesModal, setShowStagesModal] = useState(false);
   const [stageDrafts, setStageDrafts] = useState([]);
   const [drawerLeadId, setDrawerLeadId] = useState(null);
+  const [showWorkloadStrip, setShowWorkloadStrip] = useState(true);
+  const [showManualDistModal, setShowManualDistModal] = useState(false);
+  const [manualDistSource, setManualDistSource] = useState('unassigned');
+  const [manualDistMode, setManualDistMode] = useState('split');
+  const [manualSingleEmpId, setManualSingleEmpId] = useState('');
+  const [manualSplitCounts, setManualSplitCounts] = useState({});
 
   const { data: campaign, isLoading: campLoading } = useQuery({
     queryKey: ['lead-ops-campaign', campaignId],
@@ -219,6 +229,12 @@ export default function CampaignBoard() {
     enabled: Boolean(campaignId) && activeTab === 'activity',
   });
 
+  const { data: callerStats } = useQuery({
+    queryKey: ['lead-ops-caller-stats', campaignId],
+    queryFn: () => leadOpsApi.getCampaignCallerStats(campaignId).then((r) => r.data),
+    enabled: Boolean(campaignId),
+  });
+
   const leads = useMemo(() => unwrapList(callsRaw), [callsRaw]);
   const totalLeadsCount = callsRaw?.count ?? leads.length;
   const totalPages = callsRaw?.total_pages ?? 1;
@@ -234,10 +250,20 @@ export default function CampaignBoard() {
     [groupMembers]
   );
 
+  const callerStatsList = useMemo(() => callerStats?.callers || [], [callerStats]);
+  const callerStatsById = useMemo(
+    () => Object.fromEntries(callerStatsList.map((c) => [c.employee_id, c])),
+    [callerStatsList]
+  );
+  const currentEmployeeId = callerStats?.current_employee_id || null;
+  const canDistribute = callerStats?.can_distribute ?? canManageLocks;
+  const unassignedColdCallCount = callerStats?.unassigned_cold_call_count ?? 0;
+
   const invalidateBoard = () => {
     queryClient.invalidateQueries({ queryKey: ['lead-ops-campaign', campaignId] });
     queryClient.invalidateQueries({ queryKey: ['lead-ops-leads', campaignId] });
     queryClient.invalidateQueries({ queryKey: ['lead-ops-campaign-logs', campaignId] });
+    queryClient.invalidateQueries({ queryKey: ['lead-ops-caller-stats', campaignId] });
   };
 
   const createLeadMutation = useMutation({
@@ -300,14 +326,48 @@ export default function CampaignBoard() {
       leadOpsApi.bulkAssignLeads({
         campaign_id: campaignId,
         lead_ids: selectedLeadIds,
-        employee_id: bulkEmployeeId,
+        employee_id: bulkEmployeeId === 'unassigned' ? null : bulkEmployeeId,
+        unassign: bulkEmployeeId === 'unassigned',
       }),
     onSuccess: () => {
-      toast.success(`Assigned ${selectedLeadIds.length} leads`);
+      toast.success(
+        bulkEmployeeId === 'unassigned'
+          ? `Unassigned ${selectedLeadIds.length} leads`
+          : `Assigned ${selectedLeadIds.length} leads`
+      );
       setSelectedLeadIds([]);
       invalidateBoard();
     },
-    onError: (err) => toast.error(err?.response?.data?.detail || 'Bulk assign failed'),
+    onError: (err) => toast.error(err?.response?.data?.error || err?.response?.data?.detail || 'Bulk assign failed'),
+  });
+
+  const inlineAssignMutation = useMutation({
+    mutationFn: ({ leadId, employeeId }) =>
+      leadOpsApi.bulkAssignLeads({
+        campaign_id: campaignId,
+        lead_ids: [leadId],
+        employee_id: employeeId || null,
+        unassign: !employeeId,
+      }),
+    onSuccess: (_res, vars) => {
+      toast.success(vars.employeeId ? 'Lead assigned' : 'Lead unassigned');
+      invalidateBoard();
+    },
+    onError: (err) => toast.error(err?.response?.data?.error || err?.response?.data?.detail || 'Assignment failed'),
+  });
+
+  const manualDistributeMutation = useMutation({
+    mutationFn: (payload) => leadOpsApi.manualDistributeLeads(campaignId, payload),
+    onSuccess: (res) => {
+      const count = res?.data?.distributed_count ?? 0;
+      toast.success(`Manually distributed ${count} ${count === 1 ? 'lead' : 'leads'}`);
+      setShowManualDistModal(false);
+      setSelectedLeadIds([]);
+      setManualSplitCounts({});
+      setManualSingleEmpId('');
+      invalidateBoard();
+    },
+    onError: (err) => toast.error(err?.response?.data?.error || err?.response?.data?.detail || 'Manual distribute failed'),
   });
 
   const autoDistributeMutation = useMutation({
@@ -539,6 +599,123 @@ export default function CampaignBoard() {
           {/* TAB 1: COLD CALL QUEUE */}
           {activeTab === 'calls' && (
             <section className="space-y-4">
+              {/* Team Workload & Call Progress Strip */}
+              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowWorkloadStrip((v) => !v)}
+                  className="w-full flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-left hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-2">
+                    <UserGroupIcon className="w-4 h-4 text-[var(--accent-primary)]" />
+                    <span className="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">
+                      Team Workload &amp; Call Progress
+                    </span>
+                    <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-[var(--bg-elevated)] text-[var(--text-secondary)]">
+                      {unassignedColdCallCount} unassigned
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    {currentEmployeeId && callerStatsById[currentEmployeeId] && (
+                      <span className="text-xs text-[var(--text-secondary)] hidden sm:inline">
+                        My progress:{' '}
+                        <strong className="text-[var(--text-primary)] font-mono">
+                          {callerStatsById[currentEmployeeId].leads_called}/{callerStatsById[currentEmployeeId].assigned_count}
+                        </strong>{' '}
+                        called ({callerStatsById[currentEmployeeId].total_calls_logged} logs)
+                      </span>
+                    )}
+                    {showWorkloadStrip ? (
+                      <ChevronUpIcon className="w-4 h-4 text-[var(--text-muted)]" />
+                    ) : (
+                      <ChevronDownIcon className="w-4 h-4 text-[var(--text-muted)]" />
+                    )}
+                  </div>
+                </button>
+
+                {showWorkloadStrip && (
+                  <div className="px-4 pb-4 pt-1 border-t border-[var(--border-subtle)] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCallerFilter((prev) => (prev === 'unassigned' ? '' : 'unassigned'));
+                        setPage(1);
+                      }}
+                      className={`text-left rounded-xl border p-3 transition-all cursor-pointer ${
+                        callerFilter === 'unassigned'
+                          ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10'
+                          : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 hover:border-[var(--border-default)]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-[var(--text-primary)]">Unassigned Pool</span>
+                        <span className="text-sm font-bold font-mono text-[var(--status-warning-text)]">
+                          {unassignedColdCallCount}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                        {callerFilter === 'unassigned' ? 'Filtering unassigned leads' : 'Click to filter unassigned'}
+                      </p>
+                    </button>
+
+                    {callerStatsList.map((member) => {
+                      const isActiveFilter = callerFilter === member.employee_id;
+                      const pct =
+                        member.assigned_count > 0
+                          ? Math.round((member.leads_called / member.assigned_count) * 100)
+                          : 0;
+                      return (
+                        <button
+                          key={member.employee_id}
+                          type="button"
+                          onClick={() => {
+                            setCallerFilter((prev) =>
+                              prev === member.employee_id ? '' : member.employee_id
+                            );
+                            setPage(1);
+                          }}
+                          className={`text-left rounded-xl border p-3 transition-all cursor-pointer ${
+                            isActiveFilter
+                              ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10'
+                              : 'border-[var(--border-subtle)] bg-[var(--bg-elevated)]/50 hover:border-[var(--border-default)]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                              {member.full_name}
+                              {currentEmployeeId === member.employee_id ? ' (You)' : ''}
+                            </span>
+                            <span className="text-[11px] font-mono font-semibold text-[var(--accent-primary)] shrink-0">
+                              {member.assigned_count} assigned
+                            </span>
+                          </div>
+                          <div className="mt-1.5 h-1.5 w-full rounded-full bg-[var(--bg-surface)] overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-[var(--accent-primary)] transition-all"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[var(--text-muted)] font-mono">
+                            <span>Called: {member.leads_called} ({member.total_calls_logged} logs)</span>
+                            <span>Left: {member.remaining_not_called}</span>
+                            {member.qualified_or_pending > 0 && (
+                              <span className="text-[var(--status-success-text)]">
+                                Qual: {member.qualified_or_pending}
+                              </span>
+                            )}
+                            {member.callbacks_count > 0 && (
+                              <span className="text-[var(--status-warning-text)]">
+                                CB: {member.callbacks_count}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
               {/* Filter & Distribution Toolbar */}
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
@@ -580,12 +757,32 @@ export default function CampaignBoard() {
                     className="min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3 text-sm text-[var(--text-primary)]"
                   >
                     <option value="">All Callers</option>
-                    {groupMembers.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.full_name}
-                      </option>
-                    ))}
+                    <option value="unassigned">Unassigned ({unassignedColdCallCount})</option>
+                    {groupMembers.map((m) => {
+                      const st = callerStatsById[m.id];
+                      return (
+                        <option key={m.id} value={m.id}>
+                          {m.full_name} {st ? `(${st.leads_called}/${st.assigned_count})` : ''}
+                        </option>
+                      );
+                    })}
                   </select>
+                  {currentEmployeeId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCallerFilter((prev) => (prev === currentEmployeeId ? '' : currentEmployeeId));
+                        setPage(1);
+                      }}
+                      className={`min-h-[44px] px-3.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                        callerFilter === currentEmployeeId
+                          ? 'bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] border-[var(--accent-primary)]/40'
+                          : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-default)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      My Leads
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
@@ -602,45 +799,68 @@ export default function CampaignBoard() {
                   </button>
                 </div>
 
-                {/* Bulk Assign & Auto-Distribute */}
-                <div className="flex flex-wrap items-center gap-2">
-                  {selectedLeadIds.length > 0 && (
-                    <>
-                      <select
-                        value={bulkEmployeeId}
-                        onChange={(e) => setBulkEmployeeId(e.target.value)}
-                        aria-label="Select employee for bulk assign"
-                        className="min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3 text-xs text-[var(--text-primary)]"
-                      >
-                        <option value="">Assign to employee...</option>
-                        {groupMembers.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {m.full_name}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        disabled={!bulkEmployeeId || bulkAssignMutation.isPending}
-                        onClick={() => bulkAssignMutation.mutate()}
-                        className="min-h-[44px] px-3.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
-                      >
-                        Assign ({selectedLeadIds.length})
-                      </button>
-                    </>
-                  )}
-                  <button
-                    type="button"
-                    disabled={autoDistributeMutation.isPending || leads.length === 0}
-                    onClick={() => autoDistributeMutation.mutate()}
-                    className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] border border-[var(--accent-primary)]/30 text-xs font-semibold hover:bg-[var(--accent-primary)]/25 cursor-pointer disabled:opacity-50"
-                  >
-                    <ArrowsRightLeftIcon className="w-4 h-4" />
-                    <span>
-                      {autoDistributeMutation.isPending ? 'Distributing...' : 'Auto-Distribute'}
-                    </span>
-                  </button>
-                </div>
+                {/* Bulk Assign, Distribute Manually & Auto-Distribute */}
+                {canDistribute && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {selectedLeadIds.length > 0 && (
+                      <>
+                        <select
+                          value={bulkEmployeeId}
+                          onChange={(e) => setBulkEmployeeId(e.target.value)}
+                          aria-label="Select employee for bulk assign"
+                          className="min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3 text-xs text-[var(--text-primary)]"
+                        >
+                          <option value="">Assign to employee...</option>
+                          <option value="unassigned">Unassign (back to pool)</option>
+                          {groupMembers.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.full_name}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={!bulkEmployeeId || bulkAssignMutation.isPending}
+                          onClick={() => bulkAssignMutation.mutate()}
+                          className="min-h-[44px] px-3.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
+                        >
+                          {bulkEmployeeId === 'unassigned'
+                            ? `Unassign (${selectedLeadIds.length})`
+                            : `Assign (${selectedLeadIds.length})`}
+                        </button>
+                      </>
+                    )}
+                    <button
+                      type="button"
+                      disabled={leads.length === 0 && unassignedColdCallCount === 0}
+                      onClick={() => {
+                        setManualDistSource(
+                          selectedLeadIds.length > 0
+                            ? 'selected'
+                            : unassignedColdCallCount > 0
+                            ? 'unassigned'
+                            : 'all_cold_call'
+                        );
+                        setShowManualDistModal(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer disabled:opacity-50"
+                    >
+                      <UserPlusIcon className="w-4 h-4" />
+                      <span>Distribute Manually</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={autoDistributeMutation.isPending || leads.length === 0}
+                      onClick={() => autoDistributeMutation.mutate()}
+                      className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] border border-[var(--accent-primary)]/30 text-xs font-semibold hover:bg-[var(--accent-primary)]/25 cursor-pointer disabled:opacity-50"
+                    >
+                      <ArrowsRightLeftIcon className="w-4 h-4" />
+                      <span>
+                        {autoDistributeMutation.isPending ? 'Distributing...' : 'Auto-Distribute'}
+                      </span>
+                    </button>
+                  </div>
+                )}
               </div>
 
               {filteredCallLeads.length === 0 ? (
@@ -675,6 +895,7 @@ export default function CampaignBoard() {
                           <th scope="col" className="px-4 py-3.5 font-semibold">Lead Name</th>
                           <th scope="col" className="px-4 py-3.5 font-semibold">Phone</th>
                           <th scope="col" className="px-4 py-3.5 font-semibold">Company</th>
+                          <th scope="col" className="px-4 py-3.5 font-semibold">Assigned To</th>
                           <th scope="col" className="px-4 py-3.5 font-semibold">Current Outcome</th>
                           <th scope="col" className="px-4 py-3.5 font-semibold text-right">Action</th>
                         </tr>
@@ -715,7 +936,50 @@ export default function CampaignBoard() {
                               {lead.company || '—'}
                             </td>
                             <td className="px-4 py-3">
-                              <CallOutcomeBadge outcome={lead.latest_call_outcome} />
+                              {canDistribute && !(lead.locked_by_manager && !canManageLocks) ? (
+                                <select
+                                  value={lead.assigned_caller || ''}
+                                  aria-label={`Assign caller for ${lead.name}`}
+                                  disabled={inlineAssignMutation.isPending}
+                                  onChange={(e) =>
+                                    inlineAssignMutation.mutate({
+                                      leadId: lead.id,
+                                      employeeId: e.target.value,
+                                    })
+                                  }
+                                  className="min-h-[34px] max-w-[165px] rounded-lg bg-[var(--input-bg)] border border-[var(--input-border)] px-2 text-xs text-[var(--text-primary)]"
+                                >
+                                  <option value="">Unassigned</option>
+                                  {groupMembers.map((m) => (
+                                    <option key={m.id} value={m.id}>
+                                      {m.full_name}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <span
+                                  className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium ${
+                                    lead.assigned_caller_name
+                                      ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
+                                      : 'bg-[var(--status-warning-bg)] text-[var(--status-warning-text)]'
+                                  }`}
+                                >
+                                  {lead.assigned_caller_name || 'Unassigned'}
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex flex-col items-start gap-1">
+                                <CallOutcomeBadge outcome={lead.latest_call_outcome} />
+                                {(lead.call_count > 0 || lead.called_at) && (
+                                  <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                                    {lead.call_count || 1} {lead.call_count === 1 ? 'call' : 'calls'}
+                                    {lead.called_at
+                                      ? ` · ${new Date(lead.called_at).toLocaleDateString()}`
+                                      : ''}
+                                  </span>
+                                )}
+                              </div>
                             </td>
                             <td className="px-4 py-3 text-right">
                               <button
@@ -750,6 +1014,20 @@ export default function CampaignBoard() {
                             </p>
                           </div>
                           <CallOutcomeBadge outcome={lead.latest_call_outcome} />
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+                          <span>
+                            Caller:{' '}
+                            <strong className="text-[var(--text-primary)]">
+                              {lead.assigned_caller_name || 'Unassigned'}
+                            </strong>
+                          </span>
+                          {(lead.call_count > 0 || lead.called_at) && (
+                            <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                              {lead.call_count || 1} {lead.call_count === 1 ? 'call' : 'calls'}
+                            </span>
+                          )}
                         </div>
 
                         <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
@@ -859,6 +1137,9 @@ export default function CampaignBoard() {
                           <p className="text-xs text-[var(--text-secondary)]">
                             {lead.company || '—'} • <span className="font-mono">{lead.phone}</span>
                           </p>
+                          <p className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                            Caller: <strong className="text-[var(--text-primary)]">{lead.assigned_caller_name || lead.called_by_name || 'Unassigned'}</strong>
+                          </p>
                         </div>
                         <LeadStatusBadge status={lead.status} />
                       </div>
@@ -962,7 +1243,8 @@ export default function CampaignBoard() {
                                 {lead.name}
                               </button>
                               <p className="text-xs text-[var(--text-muted)] truncate">
-                                Closer: {lead.assigned_closer_name || lead.assigned_caller_name || 'Unassigned'}
+                                Caller: {lead.assigned_caller_name || lead.called_by_name || 'Unassigned'} · Closer:{' '}
+                                {lead.assigned_closer_name || lead.assigned_caller_name || 'Unassigned'}
                               </p>
                               {!isLockedForUser && groupMembers.length > 0 && (
                                 <select
@@ -1315,6 +1597,211 @@ export default function CampaignBoard() {
               className="min-h-[44px] px-5 rounded-xl bg-[var(--action-primary)] hover:bg-[var(--action-primary-hover)] text-[var(--action-primary-text)] text-sm font-semibold cursor-pointer disabled:opacity-50"
             >
               {saveStagesMutation.isPending ? 'Saving...' : 'Save Stages'}
+            </button>
+          </div>
+        </div>
+      </AppleModal>
+
+      <AppleModal
+        open={showManualDistModal}
+        onClose={() => setShowManualDistModal(false)}
+        title="Distribute Leads Manually"
+      >
+        <div className="space-y-4">
+          {/* Source Pool */}
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              1. Which leads to distribute
+            </p>
+            {selectedLeadIds.length > 0 ? (
+              <div className="rounded-xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/10 px-3.5 py-2.5 text-xs text-[var(--text-primary)]">
+                Distributing <strong>{selectedLeadIds.length}</strong> selected{' '}
+                {selectedLeadIds.length === 1 ? 'lead' : 'leads'} from the queue.
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setManualDistSource('unassigned')}
+                  className={`min-h-[42px] px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
+                    manualDistSource === 'unassigned'
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]'
+                      : 'border-[var(--border-default)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  Unassigned ({unassignedColdCallCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setManualDistSource('all_cold_call')}
+                  className={`min-h-[42px] px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
+                    manualDistSource === 'all_cold_call'
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]'
+                      : 'border-[var(--border-default)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  All Cold-Call Leads
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Allocation Mode */}
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+              2. Distribution mode
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setManualDistMode('split')}
+                className={`min-h-[40px] px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
+                  manualDistMode === 'split'
+                    ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]'
+                    : 'border-[var(--border-default)] text-[var(--text-secondary)]'
+                }`}
+              >
+                Custom Count per Caller
+              </button>
+              <button
+                type="button"
+                onClick={() => setManualDistMode('single')}
+                className={`min-h-[40px] px-3 rounded-xl border text-xs font-semibold cursor-pointer ${
+                  manualDistMode === 'single'
+                    ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]'
+                    : 'border-[var(--border-default)] text-[var(--text-secondary)]'
+                }`}
+              >
+                Assign All to 1 Caller
+              </button>
+            </div>
+          </div>
+
+          {manualDistMode === 'single' ? (
+            <div>
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">
+                Target Caller
+              </label>
+              <select
+                value={manualSingleEmpId}
+                onChange={(e) => setManualSingleEmpId(e.target.value)}
+                className="w-full min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3 text-sm text-[var(--text-primary)]"
+              >
+                <option value="">Select caller...</option>
+                {groupMembers.map((m) => {
+                  const st = callerStatsById[m.id];
+                  return (
+                    <option key={m.id} value={m.id}>
+                      {m.full_name} {st ? `(${st.assigned_count} assigned, ${st.leads_called} called)` : ''}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                  Lead count per caller
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const poolCount =
+                      selectedLeadIds.length > 0
+                        ? selectedLeadIds.length
+                        : manualDistSource === 'unassigned'
+                        ? unassignedColdCallCount
+                        : totalLeadsCount;
+                    if (groupMembers.length === 0 || poolCount <= 0) return;
+                    const base = Math.floor(poolCount / groupMembers.length);
+                    let rem = poolCount % groupMembers.length;
+                    const next = {};
+                    groupMembers.forEach((m) => {
+                      next[m.id] = base + (rem > 0 ? 1 : 0);
+                      if (rem > 0) rem -= 1;
+                    });
+                    setManualSplitCounts(next);
+                  }}
+                  className="text-xs font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer"
+                >
+                  Split Evenly
+                </button>
+              </div>
+              <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
+                {groupMembers.map((m) => {
+                  const st = callerStatsById[m.id];
+                  return (
+                    <div
+                      key={m.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-elevated)]/40 px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                          {m.full_name}
+                        </p>
+                        <p className="text-[11px] font-mono text-[var(--text-muted)]">
+                          {st ? `${st.assigned_count} assigned · ${st.leads_called} called` : '0 assigned'}
+                        </p>
+                      </div>
+                      <input
+                        type="number"
+                        min={0}
+                        value={manualSplitCounts[m.id] ?? ''}
+                        onChange={(e) =>
+                          setManualSplitCounts((prev) => ({
+                            ...prev,
+                            [m.id]: e.target.value === '' ? '' : Math.max(0, Number(e.target.value)),
+                          }))
+                        }
+                        placeholder="0"
+                        className="w-20 min-h-[38px] rounded-lg bg-[var(--input-bg)] border border-[var(--input-border)] px-2.5 text-sm font-mono text-right text-[var(--text-primary)]"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border-subtle)]">
+            <button
+              type="button"
+              onClick={() => setShowManualDistModal(false)}
+              className="min-h-[44px] px-4 rounded-xl border border-[var(--border-default)] text-sm font-semibold text-[var(--text-secondary)] cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={manualDistributeMutation.isPending}
+              onClick={() => {
+                const payload = {
+                  ...(selectedLeadIds.length > 0
+                    ? { lead_ids: selectedLeadIds }
+                    : { source: manualDistSource }),
+                };
+                if (manualDistMode === 'single') {
+                  if (!manualSingleEmpId) {
+                    toast.warning('Please select a target caller.');
+                    return;
+                  }
+                  payload.employee_id = manualSingleEmpId;
+                } else {
+                  const allocations = Object.entries(manualSplitCounts)
+                    .map(([employee_id, count]) => ({ employee_id, count: Number(count || 0) }))
+                    .filter((a) => a.count > 0);
+                  if (allocations.length === 0) {
+                    toast.warning('Enter a positive lead count for at least one caller.');
+                    return;
+                  }
+                  payload.allocations = allocations;
+                }
+                manualDistributeMutation.mutate(payload);
+              }}
+              className="min-h-[44px] px-5 rounded-xl bg-[var(--action-primary)] hover:bg-[var(--action-primary-hover)] text-[var(--action-primary-text)] text-sm font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {manualDistributeMutation.isPending ? 'Distributing...' : 'Distribute Leads'}
             </button>
           </div>
         </div>
