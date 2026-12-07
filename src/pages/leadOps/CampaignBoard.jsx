@@ -1,0 +1,828 @@
+import React, { useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { motion as Motion, useReducedMotion } from 'framer-motion';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'react-toastify';
+import {
+  ArrowLeftIcon,
+  ArrowsRightLeftIcon,
+  CheckCircleIcon,
+  CloudArrowUpIcon,
+  ExclamationTriangleIcon,
+  LockClosedIcon,
+  LockOpenIcon,
+  MagnifyingGlassIcon,
+  PhoneIcon,
+  ShieldCheckIcon,
+  XCircleIcon,
+} from '@heroicons/react/24/outline';
+import { leadOpsApi } from '../../api/leadOps';
+import { getUserRole } from '../../utils/auth';
+import { getStaggerRowTransition, LEAD_OPS_SPRING } from '../../utils/motion';
+import { ListRowSkeleton } from '../../components/common/Skeletons';
+import EmptyState from '../../components/common/EmptyState';
+import UploadLeadsModal from './UploadLeadsModal';
+import LeadDetailDrawer from './LeadDetailDrawer';
+import {
+  CallOutcomeBadge,
+  EyebrowTag,
+  LeadStatusBadge,
+  ManagerLockBadge,
+  PillCtaButton,
+  ScaleProgressBar,
+} from './LeadOpsShared';
+
+const unwrapList = (data) => {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.results)) return data.results;
+  return [];
+};
+
+const TABS = [
+  { id: 'calls', label: 'Cold Call Queue' },
+  { id: 'approvals', label: 'Approval Queue' },
+  { id: 'stages', label: 'Stage Execution' },
+  { id: 'activity', label: 'Activity & Overrides' },
+];
+
+export default function CampaignBoard() {
+  const { id: campaignId } = useParams();
+  const prefersReduced = useReducedMotion();
+  const queryClient = useQueryClient();
+  const role = getUserRole();
+  const canManageLocks = ['admin', 'hr', 'manager'].includes(role);
+
+  const [activeTab, setActiveTab] = useState('calls');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [selectedLeadIds, setSelectedLeadIds] = useState([]);
+  const [bulkEmployeeId, setBulkEmployeeId] = useState('');
+  const [closerSelection, setCloserSelection] = useState({});
+  const [mobileStageFilter, setMobileStageFilter] = useState('all');
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  const [drawerLeadId, setDrawerLeadId] = useState(null);
+
+  const { data: campaign, isLoading: campLoading } = useQuery({
+    queryKey: ['lead-ops-campaign', campaignId],
+    queryFn: () => leadOpsApi.getCampaign(campaignId).then((r) => r.data),
+    enabled: Boolean(campaignId),
+  });
+
+  const { data: leadsRaw, isLoading: leadsLoading } = useQuery({
+    queryKey: ['lead-ops-leads', campaignId],
+    queryFn: () => leadOpsApi.getLeads({ campaign: campaignId, page_size: 500 }).then((r) => r.data),
+    enabled: Boolean(campaignId),
+  });
+
+  const { data: groupData } = useQuery({
+    queryKey: ['lead-ops-group', campaign?.group],
+    queryFn: () => leadOpsApi.getGroup(campaign.group).then((r) => r.data),
+    enabled: Boolean(campaign?.group),
+  });
+
+  const { data: logsRaw } = useQuery({
+    queryKey: ['lead-ops-campaign-logs', campaignId],
+    queryFn: () => leadOpsApi.getCampaignActivityLogs(campaignId).then((r) => r.data),
+    enabled: Boolean(campaignId) && activeTab === 'activity',
+  });
+
+  const leads = useMemo(() => unwrapList(leadsRaw), [leadsRaw]);
+  const activityLogs = useMemo(() => unwrapList(logsRaw), [logsRaw]);
+  const groupMembers = useMemo(
+    () => (groupData?.members_detail || groupData?.member_details || []).filter((m) => m.status === 'active'),
+    [groupData]
+  );
+
+  const invalidateBoard = () => {
+    queryClient.invalidateQueries({ queryKey: ['lead-ops-campaign', campaignId] });
+    queryClient.invalidateQueries({ queryKey: ['lead-ops-leads', campaignId] });
+    queryClient.invalidateQueries({ queryKey: ['lead-ops-campaign-logs', campaignId] });
+  };
+
+  const toggleCampaignLockMutation = useMutation({
+    mutationFn: () => leadOpsApi.toggleCampaignLock(campaignId),
+    onSuccess: () => {
+      toast.success(campaign?.locked_by_manager ? 'Campaign unlocked' : 'Campaign locked by Manager');
+      invalidateBoard();
+    },
+    onError: (err) => toast.error(err?.response?.data?.detail || 'Could not toggle lock'),
+  });
+
+  const bulkAssignMutation = useMutation({
+    mutationFn: () =>
+      leadOpsApi.bulkAssignLeads({
+        campaign_id: campaignId,
+        lead_ids: selectedLeadIds,
+        employee_id: bulkEmployeeId,
+      }),
+    onSuccess: () => {
+      toast.success(`Assigned ${selectedLeadIds.length} leads`);
+      setSelectedLeadIds([]);
+      invalidateBoard();
+    },
+    onError: (err) => toast.error(err?.response?.data?.detail || 'Bulk assign failed'),
+  });
+
+  const autoDistributeMutation = useMutation({
+    mutationFn: () =>
+      leadOpsApi.autoDistributeLeads({
+        campaign_id: campaignId,
+        lead_ids: selectedLeadIds.length > 0 ? selectedLeadIds : undefined,
+      }),
+    onSuccess: (res) => {
+      toast.success(res?.data?.message || 'Leads distributed round-robin across active members');
+      setSelectedLeadIds([]);
+      invalidateBoard();
+    },
+    onError: (err) => toast.error(err?.response?.data?.detail || 'Auto-distribute failed'),
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: ({ leadId, closerId }) =>
+      leadOpsApi.approveLead(leadId, closerId ? { closer_id: closerId } : {}),
+    onSuccess: () => {
+      toast.success('Lead approved & stages initialized');
+      invalidateBoard();
+    },
+    onError: (err) => toast.error(err?.response?.data?.detail || 'Could not approve lead'),
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: (leadId) => leadOpsApi.rejectLead(leadId, {}),
+    onSuccess: () => {
+      toast.info('Lead rejected');
+      invalidateBoard();
+    },
+    onError: (err) => toast.error(err?.response?.data?.detail || 'Could not reject lead'),
+  });
+
+  const updateStageMutation = useMutation({
+    mutationFn: ({ leadId, stageId, status }) =>
+      leadOpsApi.updateLeadStage(leadId, stageId, { status }),
+    onSuccess: () => {
+      toast.success('Stage updated');
+      invalidateBoard();
+    },
+    onError: (err) => toast.error(err?.response?.data?.detail || 'Could not update stage'),
+  });
+
+  const toggleLeadLockMutation = useMutation({
+    mutationFn: (leadId) => leadOpsApi.toggleLeadLock(leadId),
+    onSuccess: () => {
+      toast.success('Lead lock updated');
+      invalidateBoard();
+    },
+    onError: (err) => toast.error(err?.response?.data?.detail || 'Could not toggle lead lock'),
+  });
+
+  const filteredCallLeads = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return leads.filter((l) => {
+      if (statusFilter !== 'all' && l.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        String(l.name || '').toLowerCase().includes(q) ||
+        String(l.phone || '').toLowerCase().includes(q) ||
+        String(l.company || '').toLowerCase().includes(q)
+      );
+    });
+  }, [leads, search, statusFilter]);
+
+  const approvalLeads = useMemo(
+    () => leads.filter((l) => l.status === 'pending_approval'),
+    [leads]
+  );
+
+  const stageLeads = useMemo(
+    () => leads.filter((l) => ['approved', 'in_stages', 'completed'].includes(l.status)),
+    [leads]
+  );
+
+  const callsDone = Number(campaign?.calls_done) || 0;
+  const targetCalls = Number(campaign?.target_cold_calls) || 150;
+  const approvalsDone = Number(campaign?.approvals_done) || 0;
+  const targetApprovals = Number(campaign?.target_approvals) || 25;
+  const softCapReached = approvalsDone >= targetApprovals;
+
+  const toggleSelectLead = (id) => {
+    setSelectedLeadIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAllCalls = () => {
+    if (selectedLeadIds.length === filteredCallLeads.length) {
+      setSelectedLeadIds([]);
+    } else {
+      setSelectedLeadIds(filteredCallLeads.map((l) => l.id));
+    }
+  };
+
+  const isLoading = campLoading || leadsLoading;
+
+  return (
+    <div className="min-h-[100dvh] p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
+      {/* Header */}
+      <header className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <Link
+              to={role === 'employee' ? '/employee/portal' : '/lead-ops/dashboard'}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] mb-2"
+            >
+              <ArrowLeftIcon className="w-3.5 h-3.5" />
+              <span>{role === 'employee' ? 'Back to Employee Portal' : 'Back to Dashboard'}</span>
+            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <EyebrowTag>{campaign?.group_name || 'Campaign Workspace'}</EyebrowTag>
+              <ManagerLockBadge locked={campaign?.locked_by_manager} />
+            </div>
+            <h1
+              className="font-['Outfit'] font-bold tracking-[-0.02em] text-[var(--text-primary)] mt-2"
+              style={{ fontSize: 'clamp(1.35rem, 2.2vw, 2rem)' }}
+            >
+              {campaign?.name || 'Campaign Board'}
+            </h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {canManageLocks && campaign && (
+              <button
+                type="button"
+                onClick={() => toggleCampaignLockMutation.mutate()}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
+              >
+                {campaign.locked_by_manager ? (
+                  <>
+                    <LockClosedIcon className="w-4 h-4 text-[var(--status-warning-text)]" />
+                    <span>Unlock Campaign</span>
+                  </>
+                ) : (
+                  <>
+                    <LockOpenIcon className="w-4 h-4" />
+                    <span>Manager Lock</span>
+                  </>
+                )}
+              </button>
+            )}
+
+            <PillCtaButton icon={CloudArrowUpIcon} onClick={() => setShowUploadModal(true)}>
+              Upload Leads
+            </PillCtaButton>
+          </div>
+        </div>
+
+        {/* Target Bars */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4" aria-live="polite">
+          <div>
+            <div className="flex justify-between text-xs mb-1.5">
+              <span className="font-medium text-[var(--text-secondary)]">Cold Call Milestone</span>
+              <span className="font-bold font-['Outfit'] text-[var(--text-primary)] tabular-nums">
+                {callsDone} / {targetCalls}
+              </span>
+            </div>
+            <ScaleProgressBar value={callsDone} target={targetCalls} tone="accent" />
+          </div>
+          <div>
+            <div className="flex justify-between text-xs mb-1.5">
+              <span className="font-medium text-[var(--text-secondary)]">Approval Gate Target</span>
+              <span className="font-bold font-['Outfit'] text-[var(--text-primary)] tabular-nums">
+                {approvalsDone} / {targetApprovals}
+              </span>
+            </div>
+            <ScaleProgressBar
+              value={approvalsDone}
+              target={targetApprovals}
+              tone={softCapReached ? 'success' : 'warning'}
+            />
+          </div>
+        </div>
+
+        {/* Segmented Tabs */}
+        <nav
+          aria-label="Campaign views"
+          className="flex items-center gap-1 overflow-x-auto pb-1 border-b border-[var(--border-subtle)]"
+        >
+          {TABS.map((t) => {
+            const active = activeTab === t.id;
+            const badgeCount =
+              t.id === 'approvals' ? approvalLeads.length : t.id === 'stages' ? stageLeads.length : null;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`relative shrink-0 min-h-[44px] px-4 py-2 text-sm font-semibold transition-colors cursor-pointer ${
+                  active ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <span>{t.label}</span>
+                  {badgeCount !== null && badgeCount > 0 && (
+                    <span className="px-2 py-0.5 rounded-full text-[11px] bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] tabular-nums">
+                      {badgeCount}
+                    </span>
+                  )}
+                </span>
+                {active && (
+                  <Motion.div
+                    layoutId="lead-ops-campaign-tab"
+                    transition={prefersReduced ? { duration: 0 } : LEAD_OPS_SPRING.smooth}
+                    className="absolute bottom-0 left-2 right-2 h-0.5 rounded-full bg-[var(--accent-primary)]"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      </header>
+
+      {isLoading ? (
+        <ListRowSkeleton rows={6} />
+      ) : (
+        <>
+          {/* TAB 1: COLD CALL QUEUE */}
+          {activeTab === 'calls' && (
+            <section className="space-y-4">
+              {/* Filter & Distribution Toolbar */}
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+                  <div className="relative flex-1 max-w-sm">
+                    <MagnifyingGlassIcon className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="search"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Search lead name, phone, company..."
+                      className="w-full min-h-[44px] pl-10 pr-3 rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] text-sm text-[var(--text-primary)]"
+                    />
+                  </div>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    aria-label="Filter by lead status"
+                    className="min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3 text-sm text-[var(--text-primary)]"
+                  >
+                    <option value="all">All Statuses</option>
+                    <option value="new">New (Unassigned)</option>
+                    <option value="cold_call_assigned">Assigned</option>
+                    <option value="called">Called</option>
+                    <option value="pending_approval">Pending Approval</option>
+                  </select>
+                </div>
+
+                {/* Bulk Assign & Auto-Distribute */}
+                <div className="flex flex-wrap items-center gap-2">
+                  {selectedLeadIds.length > 0 && (
+                    <>
+                      <select
+                        value={bulkEmployeeId}
+                        onChange={(e) => setBulkEmployeeId(e.target.value)}
+                        aria-label="Select employee for bulk assign"
+                        className="min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3 text-xs text-[var(--text-primary)]"
+                      >
+                        <option value="">Assign to employee...</option>
+                        {groupMembers.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.full_name}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        disabled={!bulkEmployeeId || bulkAssignMutation.isPending}
+                        onClick={() => bulkAssignMutation.mutate()}
+                        className="min-h-[44px] px-3.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-elevated)] text-xs font-semibold text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
+                      >
+                        Assign ({selectedLeadIds.length})
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    disabled={autoDistributeMutation.isPending || leads.length === 0}
+                    onClick={() => autoDistributeMutation.mutate()}
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] border border-[var(--accent-primary)]/30 text-xs font-semibold hover:bg-[var(--accent-primary)]/25 cursor-pointer disabled:opacity-50"
+                  >
+                    <ArrowsRightLeftIcon className="w-4 h-4" />
+                    <span>
+                      {autoDistributeMutation.isPending ? 'Distributing...' : 'Auto-Distribute'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {filteredCallLeads.length === 0 ? (
+                <EmptyState
+                  title="No leads in this queue"
+                  description="Upload a CSV or Excel sheet to populate your 150-call pipeline."
+                  action={{
+                    label: 'Import CSV / Excel',
+                    icon: CloudArrowUpIcon,
+                    onClick: () => setShowUploadModal(true),
+                  }}
+                />
+              ) : (
+                <>
+                  {/* Desktop Table (>= 768px) — 4 primary data points + 1 action */}
+                  <div className="hidden md:block overflow-x-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+                    <table className="min-w-full divide-y divide-[var(--border-subtle)] text-sm text-left">
+                      <thead className="bg-[var(--bg-elevated)]/60 text-xs uppercase tracking-wider text-[var(--text-muted)]">
+                        <tr>
+                          <th scope="col" className="px-4 py-3.5 w-10">
+                            <input
+                              type="checkbox"
+                              aria-label="Select all visible leads"
+                              checked={
+                                filteredCallLeads.length > 0 &&
+                                selectedLeadIds.length === filteredCallLeads.length
+                              }
+                              onChange={toggleSelectAllCalls}
+                              className="rounded"
+                            />
+                          </th>
+                          <th scope="col" className="px-4 py-3.5 font-semibold">Lead Name</th>
+                          <th scope="col" className="px-4 py-3.5 font-semibold">Phone</th>
+                          <th scope="col" className="px-4 py-3.5 font-semibold">Company</th>
+                          <th scope="col" className="px-4 py-3.5 font-semibold">Current Outcome</th>
+                          <th scope="col" className="px-4 py-3.5 font-semibold text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--border-subtle)]">
+                        {filteredCallLeads.map((lead, idx) => (
+                          <Motion.tr
+                            key={lead.id}
+                            initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={getStaggerRowTransition(idx, prefersReduced)}
+                            className="hover:bg-[var(--bg-surface-hover)] transition-colors"
+                          >
+                            <td className="px-4 py-3">
+                              <input
+                                type="checkbox"
+                                aria-label={`Select ${lead.name}`}
+                                checked={selectedLeadIds.includes(lead.id)}
+                                onChange={() => toggleSelectLead(lead.id)}
+                                className="rounded"
+                              />
+                            </td>
+                            <td className="px-4 py-3 font-medium text-[var(--text-primary)]">
+                              <div className="flex items-center gap-2">
+                                <span>{lead.name}</span>
+                                {lead.locked_by_manager && (
+                                  <LockClosedIcon
+                                    className="w-3.5 h-3.5 text-[var(--status-warning-text)]"
+                                    title="Locked by Manager"
+                                  />
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3 font-mono text-xs text-[var(--text-secondary)]">
+                              {lead.phone}
+                            </td>
+                            <td className="px-4 py-3 text-[var(--text-secondary)]">
+                              {lead.company || '—'}
+                            </td>
+                            <td className="px-4 py-3">
+                              <CallOutcomeBadge outcome={lead.latest_call_outcome} />
+                            </td>
+                            <td className="px-4 py-3 text-right">
+                              <button
+                                type="button"
+                                onClick={() => setDrawerLeadId(lead.id)}
+                                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] text-xs font-semibold hover:bg-[var(--accent-primary)]/25 cursor-pointer"
+                              >
+                                <PhoneIcon className="w-3.5 h-3.5" />
+                                <span>Log Call</span>
+                              </button>
+                            </td>
+                          </Motion.tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Mobile Card Collapse (< 768px) */}
+                  <div className="md:hidden space-y-3">
+                    {filteredCallLeads.map((lead) => (
+                      <div
+                        key={lead.id}
+                        className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-[var(--text-primary)] truncate">
+                              {lead.name}
+                            </p>
+                            <p className="text-xs text-[var(--text-muted)] truncate">
+                              {lead.company || 'No company'}
+                            </p>
+                          </div>
+                          <CallOutcomeBadge outcome={lead.latest_call_outcome} />
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
+                          <a
+                            href={`tel:${lead.phone}`}
+                            className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl bg-[var(--bg-elevated)] border border-[var(--border-default)] font-mono text-xs font-semibold text-[var(--accent-primary)]"
+                          >
+                            <PhoneIcon className="w-4 h-4" />
+                            <span>{lead.phone}</span>
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => setDrawerLeadId(lead.id)}
+                            className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-xs font-semibold cursor-pointer"
+                          >
+                            Log Call
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </section>
+          )}
+
+          {/* TAB 2: APPROVAL QUEUE */}
+          {activeTab === 'approvals' && (
+            <section className="space-y-4">
+              {softCapReached && (
+                <div
+                  role="status"
+                  className="flex items-start gap-3 rounded-2xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-4 text-sm text-[var(--status-warning-text)]"
+                >
+                  <ExclamationTriangleIcon className="w-5 h-5 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-semibold">
+                      Approval target reached ({approvalsDone}/{targetApprovals})
+                      {canManageLocks ? ' — Manager override active' : ''}
+                    </p>
+                    <p className="text-xs opacity-90 mt-0.5">
+                      {canManageLocks
+                        ? 'As Manager/Admin, you can approve additional qualified leads beyond the soft cap.'
+                        : 'Only your Group Manager or Admin can approve leads beyond the target cap.'}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {approvalLeads.length === 0 ? (
+                <EmptyState
+                  title="Approval queue is clear"
+                  description="Qualified leads submitted from the Cold Call Queue will appear here for approval and stage assignment."
+                />
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {approvalLeads.map((lead) => (
+                    <div
+                      key={lead.id}
+                      className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h3 className="font-bold font-['Outfit'] text-[var(--text-primary)]">
+                            {lead.name}
+                          </h3>
+                          <p className="text-xs text-[var(--text-secondary)]">
+                            {lead.company || '—'} • <span className="font-mono">{lead.phone}</span>
+                          </p>
+                        </div>
+                        <LeadStatusBadge status={lead.status} />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1">
+                          Assign Closer for Stages (defaults to caller)
+                        </label>
+                        <select
+                          value={closerSelection[lead.id] ?? lead.assigned_caller ?? ''}
+                          onChange={(e) =>
+                            setCloserSelection((p) => ({ ...p, [lead.id]: e.target.value }))
+                          }
+                          className="w-full min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3 text-xs text-[var(--text-primary)]"
+                        >
+                          <option value="">Keep original caller</option>
+                          {groupMembers.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.full_name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
+                        <button
+                          type="button"
+                          onClick={() => rejectMutation.mutate(lead.id)}
+                          disabled={rejectMutation.isPending}
+                          className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-text)] text-xs font-semibold cursor-pointer"
+                        >
+                          <XCircleIcon className="w-4 h-4" />
+                          <span>Reject</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            approveMutation.mutate({
+                              leadId: lead.id,
+                              closerId: closerSelection[lead.id] || lead.assigned_caller || null,
+                            })
+                          }
+                          disabled={approveMutation.isPending || (softCapReached && !canManageLocks)}
+                          className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[var(--status-success)] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          <CheckCircleIcon className="w-4 h-4" />
+                          <span>Approve &amp; Assign Stages</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* TAB 3: STAGE EXECUTION BOARD */}
+          {activeTab === 'stages' && (
+            <section className="space-y-4">
+              {/* Mobile Stage Filter */}
+              <div className="flex md:hidden items-center gap-2 overflow-x-auto pb-1">
+                {['all', 'approved', 'in_stages', 'completed'].map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setMobileStageFilter(st)}
+                    className={`shrink-0 min-h-[40px] px-3.5 rounded-full text-xs font-semibold border cursor-pointer ${
+                      mobileStageFilter === st
+                        ? 'bg-[var(--accent-primary)] text-[var(--text-on-accent)] border-[var(--accent-primary)]'
+                        : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
+                    }`}
+                  >
+                    {st === 'all' ? 'All' : st.replace('_', ' ')}
+                  </button>
+                ))}
+              </div>
+
+              {stageLeads.length === 0 ? (
+                <EmptyState
+                  title="No approved leads in stages yet"
+                  description="Approve qualified leads in the Approval Queue to begin multi-stage execution."
+                />
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {stageLeads
+                    .filter((l) => mobileStageFilter === 'all' || l.status === mobileStageFilter)
+                    .map((lead) => {
+                      const isLockedForUser = lead.locked_by_manager && !canManageLocks;
+                      return (
+                        <div
+                          key={lead.id}
+                          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-3"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => setDrawerLeadId(lead.id)}
+                                className="text-left font-bold font-['Outfit'] text-[var(--text-primary)] hover:text-[var(--accent-primary)] truncate cursor-pointer"
+                              >
+                                {lead.name}
+                              </button>
+                              <p className="text-xs text-[var(--text-muted)] truncate">
+                                Closer: {lead.assigned_closer_name || lead.assigned_caller_name || 'Unassigned'}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              {canManageLocks && (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleLeadLockMutation.mutate(lead.id)}
+                                  aria-label={lead.locked_by_manager ? 'Unlock lead' : 'Lock lead'}
+                                  className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[var(--text-secondary)] cursor-pointer"
+                                >
+                                  {lead.locked_by_manager ? (
+                                    <LockClosedIcon className="w-4 h-4 text-[var(--status-warning-text)]" />
+                                  ) : (
+                                    <LockOpenIcon className="w-4 h-4" />
+                                  )}
+                                </button>
+                              )}
+                              <LeadStatusBadge status={lead.status} />
+                            </div>
+                          </div>
+
+                          <ManagerLockBadge locked={lead.locked_by_manager} />
+
+                          <ul className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+                            {(lead.stages || []).map((st) => {
+                              const done = st.status === 'completed';
+                              return (
+                                <li
+                                  key={st.id}
+                                  className="flex items-center justify-between gap-2 text-xs"
+                                >
+                                  <span
+                                    className={
+                                      done
+                                        ? 'line-through text-[var(--text-muted)]'
+                                        : 'text-[var(--text-primary)] font-medium'
+                                    }
+                                  >
+                                    {st.stage_name}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    disabled={isLockedForUser || st.locked_by_manager}
+                                    onClick={() =>
+                                      updateStageMutation.mutate({
+                                        leadId: lead.id,
+                                        stageId: st.id,
+                                        status: done ? 'in_progress' : 'completed',
+                                      })
+                                    }
+                                    className={`min-h-[34px] px-2.5 rounded-lg border font-semibold cursor-pointer disabled:opacity-50 ${
+                                      done
+                                        ? 'bg-[var(--status-success-bg)] text-[var(--status-success-text)] border-[var(--status-success-border)]'
+                                        : 'bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-default)]'
+                                    }`}
+                                  >
+                                    {done ? 'Completed' : 'Mark Done'}
+                                  </button>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* TAB 4: ACTIVITY & OVERRIDE LOG */}
+          {activeTab === 'activity' && (
+            <section className="space-y-3">
+              {activityLogs.length === 0 ? (
+                <EmptyState
+                  title="No activity logged yet"
+                  description="Coordinator actions, lead imports, and Manager overrides will appear in this audit timeline."
+                />
+              ) : (
+                <ul className="space-y-2.5">
+                  {activityLogs.map((log) => (
+                    <li
+                      key={log.id}
+                      className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--accent-primary)]">
+                            <ShieldCheckIcon className="w-3.5 h-3.5" />
+                            <span>{log.actor_role}</span>
+                          </span>
+                          <span className="text-sm font-semibold text-[var(--text-primary)]">
+                            {log.action?.replace(/_/g, ' ')}
+                          </span>
+                          {log.actor_name && (
+                            <span className="text-xs text-[var(--text-secondary)]">
+                              by {log.actor_name}
+                            </span>
+                          )}
+                        </div>
+                        {log.details && Object.keys(log.details).length > 0 && (
+                          <p className="text-xs font-mono text-[var(--text-muted)] break-all">
+                            {JSON.stringify(log.details)}
+                          </p>
+                        )}
+                      </div>
+                      <span className="text-xs font-mono text-[var(--text-muted)] shrink-0">
+                        {log.created_at ? new Date(log.created_at).toLocaleString() : ''}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+        </>
+      )}
+
+      <UploadLeadsModal
+        isOpen={showUploadModal}
+        onClose={() => setShowUploadModal(false)}
+        campaignId={campaignId}
+        onSuccess={invalidateBoard}
+      />
+
+      <LeadDetailDrawer
+        leadId={drawerLeadId}
+        onClose={() => setDrawerLeadId(null)}
+        canManageLocks={canManageLocks}
+        campaignId={campaignId}
+      />
+    </div>
+  );
+}

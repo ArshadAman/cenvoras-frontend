@@ -1,5 +1,15 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { Link } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { hrApi } from "../../api/hr";
+import { leadOpsApi } from "../../api/leadOps";
+import LeadDetailDrawer from "../leadOps/LeadDetailDrawer";
+import {
+  CallOutcomeBadge,
+  DoubleBezelCard,
+  LeadStatusBadge,
+  ProgressRing,
+} from "../leadOps/LeadOpsShared";
 import EmptyState from "../../components/common/EmptyState";
 import { CardGridSkeleton, ListRowSkeleton } from "../../components/common/Skeletons";
 import { toast } from "react-toastify";
@@ -7,7 +17,7 @@ import {
   UserIcon, ClockIcon, CalendarDaysIcon, BriefcaseIcon, 
   ChatBubbleLeftRightIcon, CheckCircleIcon, ArrowPathIcon, PlusIcon,
   XMarkIcon, BellIcon, ArrowDownTrayIcon, BanknotesIcon, BuildingLibraryIcon,
-  CalendarIcon
+  CalendarIcon, PhoneArrowUpRightIcon, PhoneIcon, ShieldCheckIcon, ArrowRightIcon
 } from '@heroicons/react/24/outline';
 import DateInputField from "../../components/common/DateInputField";
 
@@ -140,6 +150,30 @@ export default function EmployeePortal() {
   const [showQueryModal, setShowQueryModal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState("dashboard");
+  const [leadDrawerId, setLeadDrawerId] = useState(null);
+  const [leadQueueSort, setLeadQueueSort] = useState("callbacks_first");
+  const queryClient = useQueryClient();
+
+  const { data: myLeadOps } = useQuery({
+    queryKey: ['my-lead-ops'],
+    queryFn: () => leadOpsApi.getMyLeadOps().then((r) => r.data),
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  const { data: coordCampaignsRaw } = useQuery({
+    queryKey: ['lead-ops-coord-campaigns'],
+    queryFn: () => leadOpsApi.getCampaigns().then((r) => r.data),
+    enabled: Boolean(myLeadOps?.is_coordinator),
+    staleTime: 60_000,
+    retry: false,
+  });
+
+  const coordCampaigns = Array.isArray(coordCampaignsRaw)
+    ? coordCampaignsRaw
+    : Array.isArray(coordCampaignsRaw?.results)
+      ? coordCampaignsRaw.results
+      : [];
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
@@ -373,6 +407,13 @@ export default function EmployeePortal() {
               <span className="flex h-2 w-2 rounded-full bg-[var(--status-danger)] animate-pulse"></span>
             )}
           </button>
+          {myLeadOps?.has_access === true && (
+            <button onClick={() => setTab("lead-ops")}
+              className={`px-4 py-2 min-h-[44px] text-sm font-semibold rounded-xl transition flex items-center gap-2 cursor-pointer ${tab === "lead-ops" ? "bg-[var(--accent-primary)] text-[var(--text-on-accent)] shadow-sm" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"}`}>
+              <PhoneArrowUpRightIcon className="w-4 h-4" />
+              <span>Lead Operations</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -883,6 +924,202 @@ export default function EmployeePortal() {
         onStatusChange={handleUpdateTaskStatus}
       />
 
+      {/* LEAD OPERATIONS TAB (Conditional: has_access === true) */}
+      {tab === "lead-ops" && myLeadOps?.has_access === true && (
+        <div className="space-y-6 animate-fade-up">
+          {/* Coordinator Banner */}
+          {myLeadOps.is_coordinator && coordCampaigns.length > 0 && (
+            <div className="rounded-2xl border border-[var(--accent-primary)]/30 bg-[var(--accent-primary)]/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <ShieldCheckIcon className="w-6 h-6 text-[var(--accent-primary)] shrink-0" />
+                <div>
+                  <p className="text-sm font-bold text-[var(--text-primary)]">
+                    Group Coordinator Access Active
+                  </p>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Manage lead uploads, round-robin distribution, and approvals on your Campaign Board.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {coordCampaigns.map((camp) => (
+                  <Link
+                    key={camp.id}
+                    to={`/lead-ops/campaigns/${camp.id}`}
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-xs font-semibold"
+                  >
+                    <span>Open {camp.name}</span>
+                    <ArrowRightIcon className="w-3.5 h-3.5" />
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Personal Mastery Ring & Summary */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <DoubleBezelCard className="lg:col-span-5">
+              <ProgressRing
+                value={myLeadOps.personal_progress?.calls_completed ?? 0}
+                target={Math.max(
+                  (myLeadOps.personal_progress?.calls_completed ?? 0) +
+                    (myLeadOps.personal_progress?.total_assigned_calls ?? 0),
+                  1
+                )}
+                label="My Cold Call Mastery"
+                sublabel={`${myLeadOps.personal_progress?.qualified_leads ?? 0} qualified • ${myLeadOps.personal_progress?.stages_completed ?? 0} stages done`}
+                tone="accent"
+              />
+            </DoubleBezelCard>
+
+            <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+                <p className="text-xs text-[var(--text-muted)]">Calls Completed</p>
+                <p className="text-2xl font-bold font-['Outfit'] text-[var(--text-primary)] tabular-nums mt-1">
+                  {myLeadOps.personal_progress?.calls_completed ?? 0}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+                <p className="text-xs text-[var(--text-muted)]">Qualified Leads</p>
+                <p className="text-2xl font-bold font-['Outfit'] text-[var(--status-success-text)] tabular-nums mt-1">
+                  {myLeadOps.personal_progress?.qualified_leads ?? 0}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 col-span-2 sm:col-span-1">
+                <p className="text-xs text-[var(--text-muted)]">Active Stages</p>
+                <p className="text-2xl font-bold font-['Outfit'] text-[var(--text-primary)] tabular-nums mt-1">
+                  {myLeadOps.personal_progress?.total_assigned_stages ?? (myLeadOps.assigned_stages || []).length}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Today's Cold Calls */}
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-bold font-['Outfit'] text-[var(--text-primary)]">
+                Today&apos;s Cold Calls
+              </h2>
+              <select
+                value={leadQueueSort}
+                onChange={(e) => setLeadQueueSort(e.target.value)}
+                aria-label="Sort call queue"
+                className="min-h-[40px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3 text-xs text-[var(--text-primary)]"
+              >
+                <option value="callbacks_first">Callbacks Due First</option>
+                <option value="new_first">New Leads First</option>
+              </select>
+            </div>
+
+            {(!myLeadOps.assigned_calls || myLeadOps.assigned_calls.length === 0) ? (
+              <EmptyState
+                title="No cold calls assigned right now"
+                description="Your coordinator or manager will assign leads to your queue."
+              />
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {[...myLeadOps.assigned_calls]
+                  .sort((a, b) => {
+                    if (leadQueueSort === "callbacks_first") {
+                      return (b.latest_call_outcome === "callback" ? 1 : 0) - (a.latest_call_outcome === "callback" ? 1 : 0);
+                    }
+                    return (b.status === "cold_call_assigned" ? 1 : 0) - (a.status === "cold_call_assigned" ? 1 : 0);
+                  })
+                  .map((lead) => (
+                    <div
+                      key={lead.id}
+                      className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <p className="font-semibold text-[var(--text-primary)] truncate">{lead.name}</p>
+                        <p className="text-xs text-[var(--text-muted)] truncate">{lead.company || "—"}</p>
+                        <CallOutcomeBadge outcome={lead.latest_call_outcome} />
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <a
+                          href={`tel:${lead.phone}`}
+                          aria-label={`Call ${lead.name}`}
+                          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-elevated)] text-[var(--accent-primary)]"
+                        >
+                          <PhoneIcon className="w-4 h-4" />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => setLeadDrawerId(lead.id)}
+                          className="min-h-[44px] px-3.5 rounded-xl bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-xs font-semibold cursor-pointer"
+                        >
+                          Log Call
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            )}
+          </section>
+
+          {/* My Approved Leads / Stages */}
+          <section className="space-y-3">
+            <h2 className="text-lg font-bold font-['Outfit'] text-[var(--text-primary)]">
+              My Approved Leads &amp; Stages
+            </h2>
+            {(!myLeadOps.assigned_stages || myLeadOps.assigned_stages.length === 0) ? (
+              <p className="text-sm text-[var(--text-muted)]">No approved leads in stage execution yet.</p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {myLeadOps.assigned_stages.map((lead) => (
+                  <div
+                    key={lead.id}
+                    className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-bold font-['Outfit'] text-[var(--text-primary)] truncate">{lead.name}</p>
+                        <p className="text-xs text-[var(--text-muted)] font-mono">{lead.phone}</p>
+                      </div>
+                      <LeadStatusBadge status={lead.status} />
+                    </div>
+                    <ul className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+                      {(lead.stages || []).map((st) => {
+                        const done = st.status === "completed";
+                        return (
+                          <li key={st.id} className="flex items-center justify-between gap-2 text-xs">
+                            <span className={done ? "line-through text-[var(--text-muted)]" : "text-[var(--text-primary)]"}>
+                              {st.stage_name}
+                            </span>
+                            <button
+                              type="button"
+                              disabled={lead.locked_by_manager || st.locked_by_manager}
+                              onClick={async () => {
+                                try {
+                                  await leadOpsApi.updateLeadStage(lead.id, st.id, {
+                                    status: done ? "in_progress" : "completed",
+                                  });
+                                  toast.success("Stage updated");
+                                  queryClient.invalidateQueries({ queryKey: ["my-lead-ops"] });
+                                } catch (err) {
+                                  toast.error(err?.response?.data?.detail || "Could not update stage");
+                                }
+                              }}
+                              className={`min-h-[36px] px-2.5 rounded-lg border font-semibold cursor-pointer disabled:opacity-50 ${
+                                done
+                                  ? "bg-[var(--status-success-bg)] text-[var(--status-success-text)] border-[var(--status-success-border)]"
+                                  : "bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-default)]"
+                              }`}
+                            >
+                              {done ? "Completed" : "Mark Done"}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
       {/* LEAVE MODAL */}
       {showLeaveModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
@@ -965,6 +1202,11 @@ export default function EmployeePortal() {
           </div>
         </div>
       )}
+      <LeadDetailDrawer
+        leadId={leadDrawerId}
+        onClose={() => setLeadDrawerId(null)}
+        canManageLocks={false}
+      />
     </>
   );
 }
