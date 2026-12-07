@@ -307,6 +307,7 @@ export default function Layout({ children, onLogout }) {
     },
     {
       title: "Lead Operations",
+      badge: "Beta",
       items: [
         { path: "/lead-ops/dashboard", label: "Lead Ops Dashboard", icon: PhoneArrowUpRightIcon, roles: ['admin', 'hr', 'manager'] },
         { path: "/lead-ops/groups", label: "Employee Groups", icon: UserGroupIcon, roles: ['admin', 'hr', 'manager'] }
@@ -577,7 +578,14 @@ export default function Layout({ children, onLogout }) {
                     className="w-full flex items-center justify-between px-3.5 py-1.5 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors group mb-1 cursor-pointer select-none"
                     title={isCollapsed ? `Expand ${group.title}` : `Collapse ${group.title}`}
                   >
-                    <span className="truncate">{group.title}</span>
+                    <span className="truncate flex items-center gap-1.5">
+                      <span>{group.title}</span>
+                      {group.badge && (
+                        <span className="px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 leading-none">
+                          {group.badge}
+                        </span>
+                      )}
+                    </span>
                     <ChevronDownIcon
                       className={`w-3.5 h-3.5 text-[var(--text-muted)] group-hover:text-[var(--text-primary)] transition-transform duration-200 shrink-0 ${
                         isCollapsed ? "-rotate-90" : "rotate-0"
@@ -970,7 +978,14 @@ export default function Layout({ children, onLogout }) {
                       onClick={() => toggleSection(group.title)}
                       className="w-full flex items-center justify-between px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors group mb-1 cursor-pointer select-none"
                     >
-                      <span>{group.title}</span>
+                      <span className="flex items-center gap-1.5">
+                        <span>{group.title}</span>
+                        {group.badge && (
+                          <span className="px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30 leading-none">
+                            {group.badge}
+                          </span>
+                        )}
+                      </span>
                       <ChevronDownIcon
                         className={`w-3.5 h-3.5 text-[var(--text-muted)] group-hover:text-[var(--text-primary)] transition-transform duration-200 ${
                           isCollapsed ? "-rotate-90" : "rotate-0"
