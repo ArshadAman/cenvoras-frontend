@@ -64,6 +64,8 @@ export const leadOpsApi = {
   getEmployees: (params) => api.get('/hr/employees/', { params }),
   createEmployeePortalLogin: (employeeId, data = {}) =>
     api.post(`/hr/employees/${employeeId}/create-portal-login/`, data),
+  resetEmployeePortalPassword: (employeeId, data = {}) =>
+    api.post(`/hr/employees/${employeeId}/reset-portal-password/`, data),
 };
 
 export default leadOpsApi;

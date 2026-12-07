@@ -5,11 +5,12 @@ import { ListRowSkeleton } from "../../components/common/Skeletons";
 import {
   UserGroupIcon, PlusIcon, PencilIcon, TrashIcon,
   CurrencyRupeeIcon, ClockIcon, XMarkIcon, ArrowTrendingUpIcon,
-  EyeIcon, InformationCircleIcon, CalculatorIcon, CalendarDaysIcon
+  EyeIcon, InformationCircleIcon, CalculatorIcon, CalendarDaysIcon, KeyIcon
 } from '@heroicons/react/24/outline';
 import { toast } from "react-toastify";
 import EmployeeFormModal from "./EmployeeFormModal";
 import DojCorrectionModal from "../../components/hr/DojCorrectionModal";
+import ResetPasswordModal from "../../components/hr/ResetPasswordModal";
 import { getUserRole } from "../../utils/auth";
 import SalaryBreakdownCalculator from "../../components/hr/SalaryBreakdownCalculator";
 import { getTodayKolkata } from "../../utils/date";
@@ -535,7 +536,10 @@ export default function Employees() {
   const [historyEmp, setHistoryEmp] = useState(null);
   const [breakdownEmp, setBreakdownEmp] = useState(null);
   const [dojEmp, setDojEmp] = useState(null);
-  const isAdmin = getUserRole() === 'admin';
+  const [resetPwEmp, setResetPwEmp] = useState(null);
+  const userRole = getUserRole();
+  const isAdmin = userRole === 'admin';
+  const canManageLogins = ['admin', 'hr', 'manager'].includes(userRole);
 
   // Ignore out-of-order responses so an older (pre-save) list can't overwrite a newer one.
   const fetchSeq = React.useRef(0);
@@ -712,6 +716,16 @@ export default function Employees() {
                             <CalendarDaysIcon className="w-4 h-4" />
                           </button>
                         )}
+                        {canManageLogins && emp.user && (
+                          <button
+                            title="Reset Portal Password"
+                            aria-label="Reset Portal Password"
+                            onClick={() => setResetPwEmp(emp)}
+                            className="p-1.5 rounded-lg bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:text-[var(--accent-primary)] border border-[var(--border-subtle)] transition inline-flex items-center"
+                          >
+                            <KeyIcon className="w-4 h-4" />
+                          </button>
+                        )}
                         <button
                           title="Edit Profile"
                           onClick={() => { setSelectedEmployee(emp); setIsModalOpen(true); }}
@@ -778,6 +792,12 @@ export default function Employees() {
         isOpen={!!breakdownEmp}
         onClose={() => setBreakdownEmp(null)}
         employee={breakdownEmp}
+      />
+
+      <ResetPasswordModal
+        isOpen={!!resetPwEmp}
+        onClose={() => setResetPwEmp(null)}
+        employee={resetPwEmp}
       />
     </>
   );
