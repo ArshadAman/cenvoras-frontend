@@ -96,6 +96,9 @@ describe('EmployeeFormModal', () => {
     await user.keyboard('{Enter}');
     expect(hrApi.updateEmployee).not.toHaveBeenCalled();
 
+    fireEvent.submit(document.body.querySelector('form'));
+    expect(hrApi.updateEmployee).not.toHaveBeenCalled();
+
     fireEvent.click(screen.getByRole('button', { name: 'Save Employee' }));
     await waitFor(() => expect(hrApi.updateEmployee).toHaveBeenCalledWith('employee-1', expect.any(Object)));
 

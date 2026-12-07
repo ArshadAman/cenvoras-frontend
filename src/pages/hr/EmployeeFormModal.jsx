@@ -303,7 +303,13 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
   };
 
   const handleSubmit = async (e, skipNaConfirm = false) => {
-    if (e) e.preventDefault();
+    if (e) {
+      e.preventDefault();
+      const form = e.currentTarget instanceof HTMLFormElement
+        ? e.currentTarget
+        : e.currentTarget.form;
+      if (form && !form.reportValidity()) return;
+    }
     if (calcBusy) return;  // safety net: the breakdown is still updating
     setErrorMessage('');
     setFieldErrors({});
@@ -640,15 +646,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
           })}
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
-              event.preventDefault();
-            }
-          }}
-          className="p-6 space-y-4"
-        >
+        <form onSubmit={(event) => event.preventDefault()} className="p-6 space-y-4">
           {errorMessage && (
             <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 flex items-start gap-3 text-red-400">
               <div className="flex-1">
@@ -1300,7 +1298,8 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
                     </button>
                   ) : (
                     <button
-                      type="submit"
+                      type="button"
+                      onClick={handleSubmit}
                       disabled={loading || calcBusy}
                       aria-busy={calcBusy || undefined}
                       className="btn-primary px-5 py-2 text-sm font-medium rounded-xl disabled:opacity-50 inline-flex items-center gap-2"
