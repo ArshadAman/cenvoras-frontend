@@ -4,7 +4,7 @@ import * as Yup from 'yup';
 import api from '../api/api.js';
 import Loader from '../components/Loader';
 import { Link } from 'react-router-dom';
-import { ArrowRightIcon, ShieldCheckIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, ArrowRightIcon, BuildingOffice2Icon, ShieldCheckIcon } from '@heroicons/react/24/outline';
 import Seo from '../components/Seo';
 import AuthPrismCanvas from '../components/3d/AuthPrismCanvas';
 import BrandLogo from '../components/common/BrandLogo';
@@ -19,9 +19,46 @@ export default function Login({ onLogin }) {
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [googleError, setGoogleError] = useState('');
+  const [workspaceSelection, setWorkspaceSelection] = useState(null);
+  const [workspaceError, setWorkspaceError] = useState('');
+
+  const completeLogin = (data, rememberMe = false) => {
+    const token = data?.token || data?.access;
+    if (!token) return false;
+    localStorage.setItem('token', token);
+    localStorage.setItem('refresh', data.refresh);
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      localStorage.setItem('role', payload.role || 'admin');
+    } catch (e) {
+      console.error('Failed to parse token', e);
+    }
+    if (onLogin) onLogin(rememberMe);
+    return true;
+  };
+
+  const handleSelectWorkspace = async (tenantId) => {
+    if (!workspaceSelection) return;
+    setLoading(true);
+    setWorkspaceError('');
+    try {
+      const response = await api.post('/users/login/', {
+        username: workspaceSelection.email,
+        email: workspaceSelection.email,
+        password: workspaceSelection.password,
+        tenant_id: tenantId,
+      });
+      if (!completeLogin(response.data, workspaceSelection.rememberMe)) {
+        setWorkspaceError('No login token received for this workspace.');
+      }
+    } catch (err) {
+      setWorkspaceError(err?.response?.data?.detail || 'Could not sign in to the selected workspace.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   React.useEffect(() => {
-    /* global google */
     const initGoogleSignIn = () => {
       if (window.google) {
         window.google.accounts.id.initialize({
@@ -43,6 +80,7 @@ export default function Login({ onLogin }) {
       }
     };
     initGoogleSignIn();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleGoogleCredentialResponse = async (response) => {
@@ -155,6 +193,63 @@ export default function Login({ onLogin }) {
                 <CenvyMascot state={loading ? 'thinking' : googleError ? 'alert' : 'idle'} size="sm" />
               </div>
 
+              {workspaceSelection ? (
+                <div className="space-y-4">
+                  <div>
+                    <h2 className="text-lg font-bold text-[var(--text-primary)] font-display">
+                      Choose Workspace
+                    </h2>
+                    <p className="text-xs text-[var(--text-muted)] mt-1">
+                      Multiple workspaces match <span className="font-semibold text-[var(--text-primary)]">{workspaceSelection.email}</span>. Select one to continue.
+                    </p>
+                  </div>
+
+                  {workspaceError && (
+                    <div className="rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-2.5 text-xs text-[var(--status-danger-text)]">
+                      {workspaceError}
+                    </div>
+                  )}
+
+                  <div className="space-y-2.5 max-h-72 overflow-y-auto pr-0.5">
+                    {workspaceSelection.workspaces.map((ws) => (
+                      <button
+                        key={ws.tenant_id}
+                        type="button"
+                        disabled={loading}
+                        onClick={() => handleSelectWorkspace(ws.tenant_id)}
+                        className="w-full min-h-[56px] flex items-center justify-between gap-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)] hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface-hover)] px-4 py-3 text-left transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-lg bg-[var(--accent-primary)]/10 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
+                            <BuildingOffice2Icon className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                              {ws.business_name || 'Workspace'}
+                            </p>
+                            <p className="text-[11px] uppercase tracking-wider font-medium text-[var(--text-muted)]">
+                              Role: {ws.role}
+                            </p>
+                          </div>
+                        </div>
+                        <ArrowRightIcon className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWorkspaceSelection(null);
+                      setWorkspaceError('');
+                    }}
+                    className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-[var(--border-default)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-primary)] transition-colors cursor-pointer"
+                  >
+                    <ArrowLeftIcon className="w-4 h-4" />
+                    <span>Back to sign in</span>
+                  </button>
+                </div>
+              ) : (
               <Formik
                 initialValues={{ username: '', password: '', rememberMe: false }}
                 validationSchema={LoginSchema}
@@ -166,20 +261,18 @@ export default function Login({ onLogin }) {
                       password: values.password,
                     };
                     const response = await api.post('/users/login/', payload);
-                    const token = response.data.token || response.data.access;
-                    if (token) {
-                      localStorage.setItem('token', token);
-                      localStorage.setItem('refresh', response.data.refresh);
-                      
-                      try {
-                        const payload = JSON.parse(atob(token.split('.')[1]));
-                        localStorage.setItem('role', payload.role || 'admin');
-                      } catch (e) {
-                        console.error("Failed to parse token", e);
-                      }
-
-                      if (onLogin) onLogin(values.rememberMe);
-                    } else {
+                    if (
+                      response.data?.requires_workspace_selection &&
+                      Array.isArray(response.data?.workspaces)
+                    ) {
+                      setWorkspaceSelection({
+                        email: values.username,
+                        password: values.password,
+                        rememberMe: values.rememberMe,
+                        workspaces: response.data.workspaces,
+                      });
+                      setWorkspaceError('');
+                    } else if (!completeLogin(response.data, values.rememberMe)) {
                       setFieldError('username', 'No login token received.');
                     }
                   } catch {
@@ -280,6 +373,7 @@ export default function Login({ onLogin }) {
                   </Form>
                 )}
               </Formik>
+              )}
 
               <div className="mt-8 pt-6 border-t border-[var(--border-subtle)] text-center text-xs text-[var(--text-muted)]">
                 Don't have an account?{' '}
