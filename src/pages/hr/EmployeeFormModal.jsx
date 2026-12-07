@@ -1226,51 +1226,58 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
           )}
 
           {/* Actions */}
-          <div className="pt-4 flex flex-wrap justify-between items-center gap-3 border-t border-[var(--border-subtle)]">
-            <div className="flex items-center gap-2">
-              {activeTab !== 'personal' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const tabs = ['personal', 'employment', 'statutory', 'bank', 'kyc', 'compensation'];
-                    const idx = tabs.indexOf(activeTab);
-                    if (idx > 0) setActiveTab(tabs[idx - 1]);
-                  }}
-                  className="btn-secondary px-4 py-2 text-xs font-medium rounded-xl"
-                >
-                  ← Back
-                </button>
-              )}
-              {activeTab !== 'compensation' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const tabs = ['personal', 'employment', 'statutory', 'bank', 'kyc', 'compensation'];
-                    const idx = tabs.indexOf(activeTab);
-                    if (idx < tabs.length - 1) setActiveTab(tabs[idx + 1]);
-                  }}
-                  className="btn-secondary px-4 py-2 text-xs font-medium rounded-xl"
-                >
-                  Next →
-                </button>
-              )}
-              <span className="text-xs font-mono text-[var(--text-muted)] ml-1">
-                Step {['personal', 'employment', 'statutory', 'bank', 'kyc', 'compensation'].indexOf(activeTab) + 1} of 6
-              </span>
-            </div>
+          {(() => {
+            const tabOrder = ['personal', 'employment', 'statutory', 'bank', 'kyc', 'compensation'];
+            const currentStepIdx = tabOrder.indexOf(activeTab);
+            const isFirstStep = currentStepIdx <= 0;
+            const isLastStep = currentStepIdx === tabOrder.length - 1;
 
-            <div className="flex gap-3">
-              <button type="button" onClick={onClose} className="btn-secondary px-5 py-2 text-sm font-medium rounded-xl">
-                Cancel
-              </button>
-              <button type="submit" disabled={loading || calcBusy} aria-busy={calcBusy || undefined} className="btn-primary px-5 py-2 text-sm font-medium rounded-xl disabled:opacity-50 inline-flex items-center gap-2">
-                {calcBusy && !loading && (
-                  <span className="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" aria-hidden="true" />
-                )}
-                {loading ? 'Saving...' : calcBusy ? 'Updating breakdown…' : 'Save Employee'}
-              </button>
-            </div>
-          </div>
+            return (
+              <div className="pt-4 flex flex-wrap justify-between items-center gap-3 border-t border-[var(--border-subtle)]">
+                <div className="flex items-center gap-3">
+                  <button type="button" onClick={onClose} className="btn-secondary px-5 py-2 text-sm font-medium rounded-xl">
+                    Cancel
+                  </button>
+                  <span className="text-xs font-mono text-[var(--text-muted)]">
+                    Step {currentStepIdx + 1} of {tabOrder.length}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  {!isFirstStep && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab(tabOrder[currentStepIdx - 1])}
+                      className="btn-secondary px-5 py-2 text-sm font-medium rounded-xl"
+                    >
+                      ← Previous
+                    </button>
+                  )}
+                  {!isLastStep ? (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab(tabOrder[currentStepIdx + 1])}
+                      className="btn-primary px-5 py-2 text-sm font-medium rounded-xl"
+                    >
+                      Next →
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      disabled={loading || calcBusy}
+                      aria-busy={calcBusy || undefined}
+                      className="btn-primary px-5 py-2 text-sm font-medium rounded-xl disabled:opacity-50 inline-flex items-center gap-2"
+                    >
+                      {calcBusy && !loading && (
+                        <span className="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+                      )}
+                      {loading ? 'Saving...' : calcBusy ? 'Updating breakdown…' : 'Save Employee'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </form>
       </div>
 
