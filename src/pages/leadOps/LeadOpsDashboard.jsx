@@ -9,12 +9,12 @@ import {
   PlusIcon,
   SparklesIcon,
   UserGroupIcon,
-  XMarkIcon,
 } from '@heroicons/react/24/outline';
 import { leadOpsApi } from '../../api/leadOps';
 import { CardGridSkeleton, ListRowSkeleton } from '../../components/common/Skeletons';
 import EmptyState from '../../components/common/EmptyState';
 import {
+  AppleModal,
   DoubleBezelCard,
   EyebrowTag,
   ManagerLockBadge,
@@ -374,29 +374,16 @@ export default function LeadOpsDashboard() {
       )}
 
       {/* Create Campaign Modal */}
-      {showNewCampaign && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="new-campaign-title"
-        >
-          <div className="w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-2xl border border-[var(--border-default)] bg-[var(--bg-elevated)] p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-[var(--border-subtle)]">
-              <h2 id="new-campaign-title" className="text-lg font-bold font-['Outfit'] text-[var(--text-primary)]">
-                Create Lead Campaign
-              </h2>
-              <button
-                type="button"
-                onClick={() => setShowNewCampaign(false)}
-                aria-label="Close modal"
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] cursor-pointer"
-              >
-                <XMarkIcon className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateCampaign} className="mt-4 space-y-4">
+      <AppleModal
+        isOpen={showNewCampaign}
+        onClose={() => setShowNewCampaign(false)}
+        title="Create Lead Campaign"
+        subtitle="Set cold-call and approval targets for a department group."
+        eyebrow="New Campaign"
+        icon={SparklesIcon}
+        maxWidth="max-w-lg"
+      >
+        <form onSubmit={handleCreateCampaign} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
                   Employee Group *
@@ -474,22 +461,25 @@ export default function LeadOpsDashboard() {
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-2">
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--border-subtle)]">
                 <button
                   type="button"
                   onClick={() => setShowNewCampaign(false)}
-                  className="min-h-[44px] px-4 rounded-xl border border-[var(--border-default)] text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] cursor-pointer"
+                  className="min-h-[44px] px-4 rounded-xl border border-[var(--border-default)] text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
                 >
                   Cancel
                 </button>
-                <PillCtaButton type="submit" disabled={createCampaignMutation.isPending}>
-                  {createCampaignMutation.isPending ? 'Creating...' : 'Launch Campaign'}
-                </PillCtaButton>
+                <button
+                  type="submit"
+                  disabled={createCampaignMutation.isPending}
+                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-xl bg-[var(--action-primary)] hover:bg-[var(--action-primary-hover)] text-[var(--action-primary-text)] text-sm font-semibold shadow-sm transition-[background-color,transform,opacity] duration-100 active:scale-[0.97] cursor-pointer disabled:opacity-50"
+                >
+                  <SparklesIcon className="w-4 h-4" />
+                  <span>{createCampaignMutation.isPending ? 'Creating...' : 'Launch Campaign'}</span>
+                </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </AppleModal>
     </div>
   );
 }

@@ -4,9 +4,9 @@ import {
   CheckIcon,
   ClipboardDocumentIcon,
   KeyIcon,
-  XMarkIcon,
 } from '@heroicons/react/24/outline';
 import { hrApi } from '../../api/hr';
+import { AppleModal } from '../../pages/leadOps/LeadOpsShared';
 
 export default function ResetPasswordModal({ isOpen, onClose, employee }) {
   const [customPassword, setCustomPassword] = useState('');
@@ -22,10 +22,9 @@ export default function ResetPasswordModal({ isOpen, onClose, employee }) {
     }
   }, [isOpen, employee?.id]);
 
-  if (!isOpen || !employee) return null;
-
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!employee?.id) return;
     const trimmed = customPassword.trim();
     if (trimmed && trimmed.length < 8) {
       toast.error('Custom password must be at least 8 characters');
@@ -62,38 +61,20 @@ export default function ResetPasswordModal({ isOpen, onClose, employee }) {
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Reset portal password for ${employee.full_name}`}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
+    <AppleModal
+      isOpen={Boolean(isOpen && employee)}
+      onClose={onClose}
+      title="Reset Portal Password"
+      subtitle={
+        employee
+          ? `${employee.full_name}${employee.employee_code ? ` (${employee.employee_code})` : ''}`
+          : ''
+      }
+      eyebrow="Portal Access"
+      icon={KeyIcon}
+      maxWidth="max-w-md"
     >
-      <div className="w-full max-w-md rounded-3xl bg-[var(--bg-surface)] border border-[var(--border-default)] p-6 space-y-5 shadow-2xl">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <span className="w-9 h-9 rounded-xl bg-[var(--action-primary-bg)] text-[var(--accent-primary)] flex items-center justify-center">
-              <KeyIcon className="w-5 h-5" />
-            </span>
-            <div>
-              <h2 className="text-lg font-bold font-['Outfit'] text-[var(--text-primary)]">
-                Reset Portal Password
-              </h2>
-              <p className="text-xs text-[var(--text-secondary)]">
-                {employee.full_name} {employee.employee_code ? `(${employee.employee_code})` : ''}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close modal"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
-          >
-            <XMarkIcon className="w-5 h-5" />
-          </button>
-        </div>
-
+      <div className="space-y-4">
         {result ? (
           <div className="space-y-4">
             <div className="p-4 rounded-2xl bg-[var(--status-success-bg)] border border-[var(--status-success-border)] space-y-2">
@@ -173,6 +154,6 @@ export default function ResetPasswordModal({ isOpen, onClose, employee }) {
           </form>
         )}
       </div>
-    </div>
+    </AppleModal>
   );
 }

@@ -84,6 +84,39 @@ export const sheetSlideVariants = {
   },
 };
 
+export const modalScrimVariants = {
+  hidden: { opacity: 0 },
+  visible: {
+    opacity: 1,
+    transition: { duration: 0.18, ease: LEAD_OPS_EASE.enter },
+  },
+  exit: {
+    opacity: 0,
+    transition: { duration: 0.14, ease: LEAD_OPS_EASE.exit },
+  },
+};
+
+export const modalPanelVariants = {
+  hidden: { opacity: 0, scale: 0.96, y: 12 },
+  visible: {
+    opacity: 1,
+    scale: 1,
+    y: 0,
+    transition: {
+      type: 'spring',
+      stiffness: 360,
+      damping: 32,
+      mass: 0.9,
+    },
+  },
+  exit: {
+    opacity: 0,
+    scale: 0.97,
+    y: 8,
+    transition: { duration: 0.14, ease: LEAD_OPS_EASE.exit },
+  },
+};
+
 /** Staggered entrance capped at first 8 visible rows */
 export const getStaggerRowTransition = (index, prefersReduced = false) => {
   if (prefersReduced) return { duration: 0 };
