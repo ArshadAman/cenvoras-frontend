@@ -3,6 +3,7 @@
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 vi.mock('../../api/hr', () => ({
@@ -23,7 +24,12 @@ vi.mock('../../api/users', () => ({
 }));
 
 vi.mock('../../components/hr/SalaryBreakdownCalculator', () => ({
-  default: () => <div>Salary calculator</div>,
+  default: () => (
+    <label>
+      Test salary field
+      <input type="text" />
+    </label>
+  ),
   INDIAN_STATES: ['Maharashtra'],
 }));
 
@@ -36,7 +42,7 @@ afterEach(() => {
 });
 
 describe('EmployeeFormModal', () => {
-  it('keeps an edited employee open on the final step and shows saved feedback', async () => {
+  it('saves only after an explicit action on the final step and keeps the editor open', async () => {
     const onClose = vi.fn();
     const onSuccess = vi.fn();
     hrApi.updateEmployee.mockResolvedValue({ data: { id: 'employee-1' } });
@@ -83,6 +89,12 @@ describe('EmployeeFormModal', () => {
     for (let step = 0; step < 5; step += 1) {
       fireEvent.click(screen.getByRole('button', { name: /Next/ }));
     }
+
+    expect(hrApi.updateEmployee).not.toHaveBeenCalled();
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText('Test salary field'));
+    await user.keyboard('{Enter}');
+    expect(hrApi.updateEmployee).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save Employee' }));
     await waitFor(() => expect(hrApi.updateEmployee).toHaveBeenCalledWith('employee-1', expect.any(Object)));

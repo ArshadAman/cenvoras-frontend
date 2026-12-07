@@ -640,7 +640,15 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
           })}
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form
+          onSubmit={handleSubmit}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+              event.preventDefault();
+            }
+          }}
+          className="p-6 space-y-4"
+        >
           {errorMessage && (
             <div className="p-4 rounded-xl bg-red-500/10 border border-red-500/30 flex items-start gap-3 text-red-400">
               <div className="flex-1">
