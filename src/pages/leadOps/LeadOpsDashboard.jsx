@@ -301,7 +301,7 @@ export default function LeadOpsDashboard() {
                         </p>
                       </div>
                       <span className="shrink-0 px-2.5 py-1 rounded-full text-xs font-medium bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)] tabular-nums">
-                        {g.member_count ?? g.members?.length ?? 0} reps
+                        {g.member_count ?? g.members_detail?.length ?? g.members?.length ?? 0} reps
                       </span>
                     </li>
                   ))}

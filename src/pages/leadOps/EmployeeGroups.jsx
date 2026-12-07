@@ -390,7 +390,7 @@ export default function EmployeeGroups() {
                       <div className="flex items-center justify-between">
                         <span className="text-[var(--text-muted)]">Active Members</span>
                         <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                          {group.member_count ?? group.members?.length ?? 0} employees
+                          {group.member_count ?? group.members_detail?.length ?? group.members?.length ?? 0} employees
                         </span>
                       </div>
                     </div>
