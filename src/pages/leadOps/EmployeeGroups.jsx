@@ -24,7 +24,7 @@ import EmployeeFormModal from '../hr/EmployeeFormModal';
 import ResetPasswordModal from '../../components/hr/ResetPasswordModal';
 import { CardGridSkeleton } from '../../components/common/Skeletons';
 import EmptyState from '../../components/common/EmptyState';
-import { DoubleBezelCard, EyebrowTag, PillCtaButton } from './LeadOpsShared';
+import { AppleModal, DoubleBezelCard, EyebrowTag, PillCtaButton } from './LeadOpsShared';
 import { LEAD_OPS_SPRING } from '../../utils/motion';
 
 const unwrapList = (data) => {
@@ -102,7 +102,10 @@ export default function EmployeeGroups() {
         role: currentUser.role || 'admin',
       });
     }
-    return list;
+    const rank = { admin: 0, manager: 1, hr: 2, employee: 3 };
+    return list
+      .filter((u) => !['salesman', 'accountant'].includes((u.role || '').toLowerCase()))
+      .sort((a, b) => (rank[(a.role || '').toLowerCase()] ?? 9) - (rank[(b.role || '').toLowerCase()] ?? 9));
   }, [teamRaw, profileData]);
 
   const activeEmployees = useMemo(
@@ -640,178 +643,178 @@ export default function EmployeeGroups() {
       )}
 
       {/* Create / Edit Group Modal */}
-      {showGroupModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="group-modal-title"
-        >
-          <div className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-[var(--border-default)] bg-[var(--bg-elevated)] p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-4 border-b border-[var(--border-subtle)]">
-              <h2 id="group-modal-title" className="text-lg font-bold font-['Outfit'] text-[var(--text-primary)]">
-                {editingGroup ? 'Edit Employee Group' : 'Create Employee Group'}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setShowGroupModal(false)}
-                aria-label="Close modal"
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] cursor-pointer"
-              >
-                <XMarkIcon className="w-5 h-5" />
-              </button>
+      <AppleModal
+        isOpen={showGroupModal}
+        onClose={() => setShowGroupModal(false)}
+        title={editingGroup ? 'Edit Employee Group' : 'Create Employee Group'}
+        subtitle="Organize department callers, assign a Group Manager, and pick an optional Coordinator."
+        eyebrow="Group Configuration"
+        icon={UserGroupIcon}
+        maxWidth="max-w-2xl"
+      >
+        <form onSubmit={handleSaveGroup} className="space-y-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
+                Group Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={groupForm.name}
+                onChange={(e) => setGroupForm((p) => ({ ...p, name: e.target.value }))}
+                placeholder="e.g., Outbound Pod A"
+                className="w-full min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3.5 text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] focus:border-[var(--accent-primary)] transition"
+              />
             </div>
 
-            <form onSubmit={handleSaveGroup} className="mt-4 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
-                    Group Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={groupForm.name}
-                    onChange={(e) => setGroupForm((p) => ({ ...p, name: e.target.value }))}
-                    placeholder="e.g., Outbound Pod A"
-                    className="w-full min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3.5 text-sm text-[var(--text-primary)]"
-                  />
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="text-xs font-semibold text-[var(--text-secondary)]">
-                      Department *
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setShowDeptForm(true)}
-                      className="text-[11px] font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer"
-                    >
-                      + New Dept
-                    </button>
-                  </div>
-                  <select
-                    required
-                    value={groupForm.department}
-                    onChange={(e) => setGroupForm((p) => ({ ...p, department: e.target.value }))}
-                    className="w-full min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3.5 text-sm text-[var(--text-primary)]"
-                  >
-                    <option value="">Select department...</option>
-                    {departments.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
-                    Group Manager (User) *
-                  </label>
-                  <select
-                    required
-                    value={groupForm.manager}
-                    onChange={(e) => setGroupForm((p) => ({ ...p, manager: e.target.value }))}
-                    className="w-full min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3.5 text-sm text-[var(--text-primary)]"
-                  >
-                    <option value="">Select manager...</option>
-                    {managerUsers.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {[u.first_name, u.last_name].filter(Boolean).join(' ') || u.email} ({u.role})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
-                    Coordinator (Optional)
-                  </label>
-                  <select
-                    value={groupForm.coordinator || ''}
-                    onChange={(e) => setGroupForm((p) => ({ ...p, coordinator: e.target.value }))}
-                    className="w-full min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3.5 text-sm text-[var(--text-primary)]"
-                  >
-                    <option value="">No coordinator yet</option>
-                    {eligibleEmployees
-                      .filter((emp) => groupForm.members.includes(emp.id))
-                      .map((emp) => (
-                        <option key={emp.id} value={emp.id}>
-                          {emp.full_name}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-              </div>
-
-              {/* Members Checklist */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-[var(--text-secondary)]">
-                    Active Employees ({groupForm.members.length} selected)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowEmployeeModal(true)}
-                    className="text-[11px] font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer"
-                  >
-                    + Add Employee
-                  </button>
-                </div>
-                <div className="max-h-48 overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)]">
-                  {eligibleEmployees.length === 0 ? (
-                    <p className="p-4 text-xs text-[var(--text-muted)] text-center">
-                      No active employees with portal logins found. Add an employee or provision a portal login first.
-                    </p>
-                  ) : (
-                    eligibleEmployees.map((emp) => {
-                      const checked = groupForm.members.includes(emp.id);
-                      return (
-                        <label
-                          key={emp.id}
-                          className="flex items-center justify-between px-3.5 py-2.5 min-h-[44px] hover:bg-[var(--bg-surface-hover)] cursor-pointer"
-                        >
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => toggleMemberSelection(emp.id)}
-                              className="rounded"
-                            />
-                            <span className="text-sm text-[var(--text-primary)] truncate">
-                              {emp.full_name}
-                            </span>
-                          </div>
-                          <span className="text-xs text-[var(--text-muted)] truncate">
-                            {emp.department_name || emp.employee_code || ''}
-                          </span>
-                        </label>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-end gap-3 pt-2">
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-semibold text-[var(--text-secondary)]">
+                  Department *
+                </label>
                 <button
                   type="button"
-                  onClick={() => setShowGroupModal(false)}
-                  className="min-h-[44px] px-4 rounded-xl border border-[var(--border-default)] text-sm font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface)] cursor-pointer"
+                  onClick={() => setShowDeptForm(true)}
+                  className="text-[11px] font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer"
                 >
-                  Cancel
+                  + New Dept
                 </button>
-                <PillCtaButton type="submit" disabled={saveGroupMutation.isPending}>
-                  {saveGroupMutation.isPending ? 'Saving...' : editingGroup ? 'Save Changes' : 'Create Group'}
-                </PillCtaButton>
               </div>
-            </form>
+              <select
+                required
+                value={groupForm.department}
+                onChange={(e) => setGroupForm((p) => ({ ...p, department: e.target.value }))}
+                className="w-full min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3.5 text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] focus:border-[var(--accent-primary)] transition"
+              >
+                <option value="">Select department...</option>
+                {departments.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-        </div>
-      )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
+                Group Manager *
+              </label>
+              <select
+                required
+                value={groupForm.manager}
+                onChange={(e) => setGroupForm((p) => ({ ...p, manager: e.target.value }))}
+                className="w-full min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3.5 text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] focus:border-[var(--accent-primary)] transition"
+              >
+                <option value="">Select manager...</option>
+                {managerUsers.map((u) => {
+                  const displayName = [u.first_name, u.last_name].filter(Boolean).join(' ') || u.email;
+                  const roleLabel = (u.role || '').toLowerCase() === 'hr'
+                    ? 'HR'
+                    : (u.role || '').replace(/^./, (c) => c.toUpperCase());
+                  return (
+                    <option key={u.id} value={u.id}>
+                      {displayName}{roleLabel ? ` · ${roleLabel}` : ''}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5">
+                Coordinator (Optional)
+              </label>
+              <select
+                value={groupForm.coordinator || ''}
+                onChange={(e) => setGroupForm((p) => ({ ...p, coordinator: e.target.value }))}
+                className="w-full min-h-[44px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3.5 text-sm text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-primary)] focus:border-[var(--accent-primary)] transition"
+              >
+                <option value="">No coordinator yet</option>
+                {eligibleEmployees
+                  .filter((emp) => groupForm.members.includes(emp.id))
+                  .map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.full_name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Members Checklist */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs font-semibold text-[var(--text-secondary)]">
+                Active Employees ({groupForm.members.length} selected)
+              </label>
+              <button
+                type="button"
+                onClick={() => setShowEmployeeModal(true)}
+                className="text-[11px] font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer"
+              >
+                + Add Employee
+              </button>
+            </div>
+            <div className="max-h-52 overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/40 p-1.5 space-y-1">
+              {eligibleEmployees.length === 0 ? (
+                <p className="p-4 text-xs text-[var(--text-muted)] text-center">
+                  No active employees with portal logins found. Add an employee or provision a portal login first.
+                </p>
+              ) : (
+                eligibleEmployees.map((emp) => {
+                  const checked = groupForm.members.includes(emp.id);
+                  return (
+                    <label
+                      key={emp.id}
+                      className={`flex items-center justify-between px-3 py-2 min-h-[44px] rounded-xl border transition-colors cursor-pointer ${
+                        checked
+                          ? 'bg-[var(--action-primary-bg)] border-[var(--action-primary-border)]'
+                          : 'border-transparent hover:bg-[var(--bg-elevated)]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleMemberSelection(emp.id)}
+                          className="w-4 h-4 rounded accent-[var(--action-primary)]"
+                        />
+                        <span className="text-sm font-medium text-[var(--text-primary)] truncate">
+                          {emp.full_name}
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-subtle)] shrink-0">
+                        {emp.department_name || emp.employee_code || 'Active'}
+                      </span>
+                    </label>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-[var(--border-subtle)]">
+            <button
+              type="button"
+              onClick={() => setShowGroupModal(false)}
+              className="min-h-[44px] px-4 rounded-xl border border-[var(--border-default)] text-sm font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saveGroupMutation.isPending}
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-xl bg-[var(--action-primary)] hover:bg-[var(--action-primary-hover)] text-[var(--action-primary-text)] text-sm font-semibold shadow-sm transition-[background-color,transform,opacity] duration-100 active:scale-[0.97] cursor-pointer disabled:opacity-50"
+            >
+              <CheckCircleIcon className="w-4 h-4" />
+              <span>{saveGroupMutation.isPending ? 'Saving...' : editingGroup ? 'Save Changes' : 'Create Group'}</span>
+            </button>
+          </div>
+        </form>
+      </AppleModal>
 
       {/* Reused HRMS EmployeeFormModal */}
       <EmployeeFormModal

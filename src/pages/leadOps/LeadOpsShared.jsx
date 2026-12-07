@@ -1,5 +1,5 @@
-import React from 'react';
-import { motion as Motion, useReducedMotion } from 'framer-motion';
+import React, { useEffect } from 'react';
+import { AnimatePresence, motion as Motion, useReducedMotion } from 'framer-motion';
 import {
   CheckCircleIcon,
   ClockIcon,
@@ -8,10 +8,16 @@ import {
   PhoneIcon,
   SparklesIcon,
   XCircleIcon,
+  XMarkIcon,
   ArrowUpRightIcon,
   MinusCircleIcon,
 } from '@heroicons/react/24/outline';
-import { LEAD_OPS_DURATION, LEAD_OPS_EASE } from '../../utils/motion';
+import {
+  LEAD_OPS_DURATION,
+  LEAD_OPS_EASE,
+  modalPanelVariants,
+  modalScrimVariants,
+} from '../../utils/motion';
 
 export function EyebrowTag({ children, className = '' }) {
   return (
@@ -34,6 +40,105 @@ export function DoubleBezelCard({ children, className = '', innerClassName = '' 
         {children}
       </div>
     </div>
+  );
+}
+
+/**
+ * Apple-level modal wrapper: independent scrim fade, critically-damped spring panel,
+ * GPU-only transform/opacity, Esc key support, and fixed header to prevent layout jumps.
+ */
+export function AppleModal({
+  isOpen,
+  onClose,
+  title,
+  subtitle,
+  eyebrow,
+  icon: Icon,
+  maxWidth = 'max-w-2xl',
+  children,
+}) {
+  const prefersReduced = useReducedMotion();
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKey = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', handleKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', handleKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen, onClose]);
+
+  const noMotion = { duration: 0 };
+
+  return (
+    <AnimatePresence>
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+        >
+          <Motion.div
+            variants={modalScrimVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            transition={prefersReduced ? noMotion : undefined}
+            onClick={() => onClose?.()}
+            className="fixed inset-0 bg-black/65 backdrop-blur-md"
+            aria-hidden="true"
+          />
+
+          <Motion.div
+            variants={modalPanelVariants}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            transition={prefersReduced ? noMotion : undefined}
+            className={`relative z-10 w-full ${maxWidth} max-h-[92dvh] sm:max-h-[88dvh] flex flex-col rounded-t-3xl sm:rounded-3xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-[0_24px_60px_rgba(0,0,0,0.45)] overflow-hidden`}
+          >
+            <div className="shrink-0 flex items-start justify-between gap-4 px-6 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+              <div className="flex items-center gap-3 min-w-0">
+                {Icon && (
+                  <span className="w-10 h-10 rounded-2xl bg-[var(--action-primary-bg)] text-[var(--accent-primary)] border border-[var(--action-primary-border)] flex items-center justify-center shrink-0">
+                    <Icon className="w-5 h-5" />
+                  </span>
+                )}
+                <div className="min-w-0">
+                  {eyebrow && (
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[var(--accent-primary)]">
+                      {eyebrow}
+                    </p>
+                  )}
+                  <h2 className="text-lg font-bold font-['Outfit'] text-[var(--text-primary)] truncate">
+                    {title}
+                  </h2>
+                  {subtitle && (
+                    <p className="text-xs text-[var(--text-secondary)] truncate">{subtitle}</p>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onClose?.()}
+                aria-label="Close modal"
+                className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-xl text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] transition-colors duration-150 active:scale-[0.95] cursor-pointer shrink-0"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+          </Motion.div>
+        </div>
+      )}
+    </AnimatePresence>
   );
 }
 
