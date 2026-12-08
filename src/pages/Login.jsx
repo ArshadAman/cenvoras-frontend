@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Formik, Form, Field, ErrorMessage } from 'formik';
 import * as Yup from 'yup';
 import api from '../api/api.js';
 import Loader from '../components/Loader';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeftIcon, ArrowRightIcon, BuildingOffice2Icon, ShieldCheckIcon } from '@heroicons/react/24/outline';
 import Seo from '../components/Seo';
 import AuthPrismCanvas from '../components/3d/AuthPrismCanvas';
@@ -16,9 +16,20 @@ const LoginSchema = Yup.object().shape({
 });
 
 export default function Login({ onLogin }) {
+  const [searchParams] = useSearchParams();
+  const initialSurface =
+    searchParams.get('surface') === 'crm' ||
+    (typeof window !== 'undefined' && window.location.hostname.startsWith('crm.'))
+      ? 'crm'
+      : 'erp';
+  const [targetSurface, setTargetSurface] = useState(initialSurface);
+  const targetSurfaceRef = useRef(initialSurface);
+  targetSurfaceRef.current = targetSurface;
+
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [googleError, setGoogleError] = useState('');
+  const [entitlementError, setEntitlementError] = useState('');
   const [workspaceSelection, setWorkspaceSelection] = useState(null);
   const [workspaceError, setWorkspaceError] = useState('');
 
@@ -27,11 +38,22 @@ export default function Login({ onLogin }) {
     if (!token) return false;
     localStorage.setItem('token', token);
     localStorage.setItem('refresh', data.refresh);
+    localStorage.setItem('active_surface', targetSurfaceRef.current);
     try {
       const payload = JSON.parse(atob(token.split('.')[1]));
       localStorage.setItem('role', payload.role || 'admin');
     } catch (e) {
       console.error('Failed to parse token', e);
+    }
+    if (
+      targetSurfaceRef.current === 'crm' &&
+      data?.handoff_code &&
+      typeof window !== 'undefined' &&
+      !window.location.hostname.startsWith('crm.') &&
+      !window.location.hostname.includes('localhost')
+    ) {
+      window.location.href = `https://crm.cenvora.co.in/auth/handoff?code=${encodeURIComponent(data.handoff_code)}`;
+      return true;
     }
     if (onLogin) onLogin(rememberMe);
     return true;
@@ -47,6 +69,7 @@ export default function Login({ onLogin }) {
         email: workspaceSelection.email,
         password: workspaceSelection.password,
         tenant_id: tenantId,
+        target_surface: targetSurfaceRef.current,
       });
       if (!completeLogin(response.data, workspaceSelection.rememberMe)) {
         setWorkspaceError('No login token received for this workspace.');
@@ -86,30 +109,24 @@ export default function Login({ onLogin }) {
   const handleGoogleCredentialResponse = async (response) => {
     setLoading(true);
     setGoogleError('');
+    setEntitlementError('');
     try {
       const payload = {
         credential: response.credential,
+        target_surface: targetSurfaceRef.current,
       };
       const res = await api.post('/users/google-login/', payload);
-      const token = res.data.token || res.data.access;
-      if (token) {
-        localStorage.setItem('token', token);
-        localStorage.setItem('refresh', res.data.refresh);
-        
-        try {
-          const payload = JSON.parse(atob(token.split('.')[1]));
-          localStorage.setItem('role', payload.role || 'admin');
-        } catch (e) {
-          console.error("Failed to parse token", e);
-        }
-
-        if (onLogin) onLogin(false);
-      } else {
+      if (!completeLogin(res.data, false)) {
         setGoogleError('Could not log in with Google. Please try again.');
       }
     } catch (err) {
       console.error(err);
-      setGoogleError(err?.response?.data?.error || 'Google sign-in failed. Please try again.');
+      const code = err?.response?.data?.code;
+      if (code === 'CRM_UPGRADE_REQUIRED' || code === 'ERP_UPGRADE_REQUIRED') {
+        setEntitlementError(err?.response?.data?.error || 'Your account does not include access to this workspace.');
+      } else {
+        setGoogleError(err?.response?.data?.error || 'Google sign-in failed. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
@@ -185,13 +202,60 @@ export default function Login({ onLogin }) {
 
             {/* Auth Glass Card */}
             <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-6 sm:p-8 shadow-2xl backdrop-blur-xl">
-              <div className="mb-6 flex items-center justify-between gap-4">
+              <div className="mb-5 flex items-center justify-between gap-4">
                 <div>
                   <h1 className="text-2xl font-extrabold text-[var(--text-primary)] tracking-tight font-display">Welcome back</h1>
-                  <p className="text-xs text-[var(--text-muted)] mt-1.5">Sign in to your account to access your workspace</p>
+                  <p className="text-xs text-[var(--text-muted)] mt-1.5">
+                    Sign in to <span className="font-semibold text-[var(--text-primary)]">{targetSurface === 'crm' ? 'Cenvora CRM' : 'Cenvora ERP'}</span>
+                  </p>
                 </div>
-                <CenvyMascot state={loading ? 'thinking' : googleError ? 'alert' : 'idle'} size="sm" />
+                <CenvyMascot state={loading ? 'thinking' : (googleError || entitlementError) ? 'alert' : 'idle'} size="sm" />
               </div>
+
+              {!workspaceSelection && (
+                <div className="mb-5 p-1 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] grid grid-cols-2 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => { setTargetSurface('erp'); setEntitlementError(''); }}
+                    className={`min-h-[44px] rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                      targetSurface === 'erp'
+                        ? 'bg-[var(--text-primary)] text-[var(--bg-primary)] shadow-sm'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    Cenvora ERP
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setTargetSurface('crm'); setEntitlementError(''); }}
+                    className={`min-h-[44px] rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                      targetSurface === 'crm'
+                        ? 'bg-[var(--text-primary)] text-[var(--bg-primary)] shadow-sm'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    Cenvora CRM
+                  </button>
+                </div>
+              )}
+
+              {entitlementError && (
+                <div className="mb-4 rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] px-3.5 py-3 text-xs text-[var(--status-danger-text)] space-y-2">
+                  <p>{entitlementError}</p>
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTargetSurface(targetSurface === 'crm' ? 'erp' : 'crm');
+                        setEntitlementError('');
+                      }}
+                      className="font-semibold underline cursor-pointer"
+                    >
+                      Switch to {targetSurface === 'crm' ? 'Cenvora ERP' : 'Cenvora CRM'}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {workspaceSelection ? (
                 <div className="space-y-4">
@@ -255,10 +319,12 @@ export default function Login({ onLogin }) {
                 validationSchema={LoginSchema}
                 onSubmit={async (values, { setSubmitting, setFieldError }) => {
                   setLoading(true);
+                  setEntitlementError('');
                   try {
                     const payload = {
                       username: values.username,
                       password: values.password,
+                      target_surface: targetSurfaceRef.current,
                     };
                     const response = await api.post('/users/login/', payload);
                     if (
@@ -275,8 +341,13 @@ export default function Login({ onLogin }) {
                     } else if (!completeLogin(response.data, values.rememberMe)) {
                       setFieldError('username', 'No login token received.');
                     }
-                  } catch {
-                    setFieldError('username', 'Invalid email or password. Please try again.');
+                  } catch (err) {
+                    const code = err?.response?.data?.code;
+                    if (code === 'CRM_UPGRADE_REQUIRED' || code === 'ERP_UPGRADE_REQUIRED') {
+                      setEntitlementError(err?.response?.data?.error || 'Your account does not include access to this workspace.');
+                    } else {
+                      setFieldError('username', 'Invalid email or password. Please try again.');
+                    }
                   }
                   setLoading(false);
                   setSubmitting(false);
@@ -377,7 +448,10 @@ export default function Login({ onLogin }) {
 
               <div className="mt-8 pt-6 border-t border-[var(--border-subtle)] text-center text-xs text-[var(--text-muted)]">
                 Don't have an account?{' '}
-                <Link to="/signup" className="text-[var(--text-primary)] font-semibold hover:text-[var(--accent-primary)] transition-colors">
+                <Link
+                  to={targetSurface === 'crm' ? '/signup?product=crm' : '/signup?product=erp'}
+                  className="text-[var(--text-primary)] font-semibold hover:text-[var(--accent-primary)] transition-colors"
+                >
                   Start 14-day free trial
                 </Link>
               </div>
