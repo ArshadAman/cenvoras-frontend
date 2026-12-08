@@ -74,6 +74,21 @@ import LeadOpsDashboard from './pages/leadOps/LeadOpsDashboard'
 import EmployeeGroups from './pages/leadOps/EmployeeGroups'
 import CampaignBoard from './pages/leadOps/CampaignBoard'
 
+// CRM Platform Pages
+import CrmLayout from './layouts/CrmLayout'
+import AuthHandoff from './pages/crm/AuthHandoff'
+import CrmDashboard from './pages/crm/CrmDashboard'
+import CrmDealsKanban from './pages/crm/CrmDealsKanban'
+import CrmContacts from './pages/crm/CrmContacts'
+import CrmAccounts from './pages/crm/CrmAccounts'
+import CrmTasks from './pages/crm/CrmTasks'
+import CrmBilling from './pages/crm/CrmBilling'
+import CrmWebForms from './pages/crm/CrmWebForms'
+import CrmTemplatesAndScripts from './pages/crm/CrmTemplatesAndScripts'
+import CrmSettingsPage from './pages/crm/CrmSettingsPage'
+import PublicWebFormPage from './pages/crm/PublicWebFormPage'
+import PublicQuotePage from './pages/crm/PublicQuotePage'
+
 // Critical Gap Pages
 import GSTDashboard from './pages/reports/GSTDashboard'
 import GSTShieldPage from './pages/reports/GSTShieldPage'
@@ -154,6 +169,15 @@ function App() {
         <Route path="/terms" element={<TermsOfService />} />
         <Route path="/sitemap" element={<Sitemap />} />
         <Route path="/ca-portal" element={<CAPortal />} />
+        <Route
+          path="/auth/handoff"
+          element={<AuthHandoff onLogin={(rememberMe) => {
+            void rememberMe;
+            setIsAuthenticated(true);
+          }} />}
+        />
+        <Route path="/f/:slug" element={<PublicWebFormPage />} />
+        <Route path="/q/:token" element={<PublicQuotePage />} />
 
         {/* --- PROTECTED ROUTES WITH LAYOUT --- */}
         <Route element={isAuthenticated ? <AppLayout onLogout={handleLogout} /> : <Navigate to="/" replace />}>
@@ -475,11 +499,26 @@ function App() {
             ) : <Navigate to="/" replace />
           }
         />
+      </Route>
+
+        {/* --- CRM PLATFORM ROUTES --- */}
+        <Route element={isAuthenticated ? <CrmLayout onLogout={handleLogout} /> : <Navigate to="/" replace />}>
+          <Route path="/crm" element={<Navigate to="/crm/dashboard" replace />} />
+          <Route path="/crm/dashboard" element={<CrmDashboard />} />
+          <Route path="/crm/deals" element={<CrmDealsKanban />} />
+          <Route path="/crm/contacts" element={<CrmContacts />} />
+          <Route path="/crm/accounts" element={<CrmAccounts />} />
+          <Route path="/crm/tasks" element={<CrmTasks />} />
+          <Route path="/crm/billing" element={<CrmBilling />} />
+          <Route path="/crm/webforms" element={<CrmWebForms />} />
+          <Route path="/crm/templates" element={<CrmTemplatesAndScripts />} />
+          <Route path="/crm/settings" element={<CrmSettingsPage />} />
+        </Route>
+
         <Route
           path="*"
           element={isAuthenticated ? <RoleBasedRedirect /> : <Navigate to="/" replace />}
         />
-      </Route>
       </Routes>
       {isAuthenticated && <AIChatWidget />}
     </Router>
