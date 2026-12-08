@@ -88,5 +88,11 @@ export const crmApi = {
     api.get('/crm/analytics/leaderboard/', { params: { range } }).then((r) => r.data),
 
   // Cross-subdomain auth handoff
-  exchangeHandoff: (code) => api.post('/users/exchange-handoff/', { code }).then((r) => r.data),
+  exchangeHandoff: (code, targetSurface) =>
+    api
+      .post('/users/exchange-handoff/', {
+        code,
+        ...(targetSurface ? { target_surface: targetSurface } : {}),
+      })
+      .then((r) => r.data),
 }

@@ -1,7 +1,7 @@
 import { canAccessModule } from '../utils/modulePermissions';
 import React, { useState, useEffect, useRef } from "react";
 import ErrorBoundary from './ErrorBoundary'
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion as Motion } from 'framer-motion';
 import { EASE_SMOOTH } from './motion/motionTokens';
 import { useQuery, useIsFetching, useIsMutating } from '@tanstack/react-query';
@@ -49,8 +49,10 @@ import {
   CommandLineIcon,
   PhoneArrowUpRightIcon,
   UserGroupIcon,
+  ArrowsRightLeftIcon,
 } from '@heroicons/react/24/outline';
 import { getUserRole } from "../utils/auth";
+import { performFullLogout, switchPortalSurface } from "../utils/appSurface";
 import OnboardingWizard from './OnboardingWizard';
 import CommandPalette from './common/CommandPalette';
 import KeyboardShortcutsModal from './common/KeyboardShortcutsModal';
@@ -62,6 +64,7 @@ export default function Layout({ children, onLogout }) {
   const isMutating = useIsMutating();
   const isSyncing = isFetching + isMutating > 0;
   const location = useLocation();
+  const navigate = useNavigate();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
     try {
       return localStorage.getItem("sidebar_collapsed") === "true";
@@ -169,11 +172,7 @@ export default function Layout({ children, onLogout }) {
     if (onLogout) {
       onLogout();
     } else {
-      localStorage.removeItem('token');
-      localStorage.removeItem('refresh');
-      localStorage.removeItem('role');
-      localStorage.removeItem('activeSession');
-      window.location.replace('/');
+      performFullLogout();
     }
   };
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -306,14 +305,6 @@ export default function Layout({ children, onLogout }) {
       ]
     },
     {
-      title: "Lead Operations",
-      badge: "Beta",
-      items: [
-        { path: "/lead-ops/dashboard", label: "Lead Ops Dashboard", icon: PhoneArrowUpRightIcon, roles: ['admin', 'hr', 'manager'] },
-        { path: "/lead-ops/groups", label: "Employee Groups", icon: UserGroupIcon, roles: ['admin', 'hr', 'manager'] }
-      ]
-    },
-    {
       title: "Employee Portal",
       items: [
         { path: "/employee/portal", label: "My Portal", icon: UserIcon, roles: ['employee'] }
@@ -358,6 +349,28 @@ export default function Layout({ children, onLogout }) {
   
   const permissions = profileData?.profile?.permissions || {};
   const entitlements = subscriptionData?.data || {};
+  const hasCrmAccess = Boolean(entitlements.has_crm);
+  const handleSwitchToCrm = async () => {
+    if (!hasCrmAccess) {
+      setUpgradeModal({
+        open: true,
+        title: 'Cenvora CRM Required',
+        featureName: 'Cenvora CRM Portal',
+        description: 'Your current subscription only includes Cenvora ERP. Upgrade to the ERP + CRM Bundle to unlock Cenvora CRM.',
+      });
+      return;
+    }
+    try {
+      await switchPortalSurface('crm', navigate);
+    } catch (err) {
+      setUpgradeModal({
+        open: true,
+        title: 'Cenvora CRM Required',
+        featureName: 'Cenvora CRM Portal',
+        description: err?.response?.data?.error || 'Could not switch to Cenvora CRM.',
+      });
+    }
+  };
   const can = entitlements.can || {};
   const currentPlanName = entitlements.plan?.name || profileData?.profile?.plan_name || 'Starter';
   // Prefer profile plan while entitlements load — never flash "locked on Free" for paid tenants
@@ -420,7 +433,6 @@ export default function Layout({ children, onLogout }) {
     'Inventory & Logistics': 'inventory',
     'Financials': 'financials',
     'HRMS': 'hr',
-    'Lead Operations': 'lead_ops',
   };
   const profileLoaded = role === 'admin' || Boolean(profileData?.profile);
   const groupHiddenByPermission = (groupTitle) => {
@@ -454,7 +466,7 @@ export default function Layout({ children, onLogout }) {
   // Filter groups by role and by the same module permission the route guard uses.
   const filteredGroups = navigationGroups.map(group => {
     // Strict role-based isolation
-    if (role === 'hr' && group.title !== 'HR & Payroll' && group.title !== 'HRMS' && group.title !== 'Lead Operations' && group.title !== 'System') return null;
+    if (role === 'hr' && group.title !== 'HR & Payroll' && group.title !== 'HRMS' && group.title !== 'System') return null;
     if (role === 'employee' && group.title !== 'Employee Portal' && group.title !== 'System') return null;
     if (role !== 'employee' && group.title === 'Employee Portal') return null;
     // Hide modules the route guard would block for this role.
@@ -831,6 +843,16 @@ export default function Layout({ children, onLogout }) {
 
                 <button
                   type="button"
+                  onClick={handleSwitchToCrm}
+                  className="btn-secondary !w-auto !px-2.5 !py-2 !text-xs flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
+                  title={hasCrmAccess ? 'Switch to Cenvora CRM' : 'Cenvora CRM (Upgrade Required)'}
+                >
+                  <ArrowsRightLeftIcon className="w-4 h-4 shrink-0" />
+                  <span>CRM</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={handleSignOut}
                   className="btn-secondary !w-auto !px-3 !py-2 !text-xs flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
                   title="Sign Out"
@@ -875,6 +897,18 @@ export default function Layout({ children, onLogout }) {
                   <span className="px-1 py-0.5 rounded text-xs font-bold bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-default)]">NEW</span>
                 </div>
               </Link>
+
+              <button
+                type="button"
+                onClick={handleSwitchToCrm}
+                className="relative group/nav flex items-center justify-center w-full p-2.5 btn-secondary !py-2.5 rounded-xl cursor-pointer"
+                title={hasCrmAccess ? 'Switch to Cenvora CRM' : 'Cenvora CRM (Upgrade Required)'}
+              >
+                <ArrowsRightLeftIcon className="w-4 h-4 shrink-0" />
+                <div className="fixed left-[76px] px-3 py-1.5 bg-[var(--bg-surface)] text-[var(--text-primary)] text-xs font-medium rounded-lg shadow-2xl border border-[var(--border-default)] opacity-0 group-hover/nav:opacity-100 translate-x-1 group-hover/nav:translate-x-0 pointer-events-none transition-all duration-150 z-[100] whitespace-nowrap">
+                  {hasCrmAccess ? 'Switch to Cenvora CRM' : 'Cenvora CRM (Upgrade)'}
+                </div>
+              </button>
 
               <button
                 type="button"
@@ -1089,6 +1123,17 @@ export default function Layout({ children, onLogout }) {
                 <span className="text-sm flex-1">Coming Soon</span>
                 <span className="px-1.5 py-0.5 rounded text-xs font-bold tracking-wider bg-[var(--bg-primary)] text-[var(--text-primary)] border border-[var(--border-default)] uppercase">New</span>
               </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  handleSwitchToCrm();
+                }}
+                className="w-full btn-secondary !py-2.5 !text-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <ArrowsRightLeftIcon className="w-4 h-4 shrink-0" />
+                <span>{hasCrmAccess ? 'Switch to Cenvora CRM' : 'Cenvora CRM (Upgrade)'}</span>
+              </button>
               <button
                 type="button"
                 onClick={handleSignOut}

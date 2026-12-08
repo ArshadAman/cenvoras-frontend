@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom'
 import { MotionConfig } from 'framer-motion'
 import LandingPage from './pages/LandingPage'
@@ -76,6 +76,8 @@ import CampaignBoard from './pages/leadOps/CampaignBoard'
 
 // CRM Platform Pages
 import CrmLayout from './layouts/CrmLayout'
+import CrmEntitlementGate from './components/crm/CrmEntitlementGate'
+import { isCrmSurface, clearAuthStorage, performFullLogout } from './utils/appSurface'
 import AuthHandoff from './pages/crm/AuthHandoff'
 import CrmDashboard from './pages/crm/CrmDashboard'
 import CrmDealsKanban from './pages/crm/CrmDealsKanban'
@@ -112,6 +114,10 @@ const getToken = () => !!localStorage.getItem('token')
 
 const RoleBasedRedirect = () => {
   const role = localStorage.getItem('role');
+  if (isCrmSurface()) {
+    if (role === 'employee') return <Navigate to="/employee/portal" replace />;
+    return <Navigate to="/crm/dashboard" replace />;
+  }
   if (role === 'employee') return <Navigate to="/employee/portal" replace />;
   if (role === 'hr') return <Navigate to="/hr/dashboard" replace />;
   return <Navigate to="/dashboard" replace />;
@@ -125,16 +131,34 @@ const AppLayout = ({ onLogout }) => {
   )
 }
 
+const SurfaceLayout = ({ onLogout }) => {
+  if (isCrmSurface()) {
+    return (
+      <CrmEntitlementGate>
+        <CrmLayout onLogout={onLogout} />
+      </CrmEntitlementGate>
+    );
+  }
+  return <AppLayout onLogout={onLogout} />;
+};
+
 function App() {
   // Persist login across refresh as long as a token exists.
   const [isAuthenticated, setIsAuthenticated] = useState(getToken())
 
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search || '');
+      if (params.get('logged_out') === '1') {
+        clearAuthStorage();
+        setIsAuthenticated(false);
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+    }
+  }, []);
+
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('refresh');
-    localStorage.removeItem('role');
-    localStorage.removeItem('activeSession');
-    window.location.replace('/');
+    performFullLogout();
   };
 
   return (
@@ -184,15 +208,13 @@ function App() {
         <Route
           path="/dashboard"
           element={isAuthenticated ? (
-            <ProtectedRoute allowedRoles={['admin', 'manager', 'accountant', 'salesman', 'hr']}>
-              <Dashboard onLogout={() => {
-                localStorage.removeItem('token');
-                localStorage.removeItem('refresh');
-                localStorage.removeItem('role');
-                localStorage.removeItem('activeSession');
-                window.location.href = '/';
-              }} />
-            </ProtectedRoute>
+            isCrmSurface() ? (
+              <Navigate to="/crm/dashboard" replace />
+            ) : (
+              <ProtectedRoute allowedRoles={['admin', 'manager', 'accountant', 'salesman', 'hr']}>
+                <Dashboard onLogout={handleLogout} />
+              </ProtectedRoute>
+            )
           ) : <Navigate to="/" replace />}
         />
         <Route
@@ -360,92 +382,6 @@ function App() {
           path="/warranty"
           element={isAuthenticated ? <ModuleProtectedRoute moduleKey="sales"><Warranty /></ModuleProtectedRoute> : <Navigate to="/" replace />}
         />
-        {/* HR Routes */}
-        <Route
-          path="/hr/departments"
-          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="hr"><Departments /></ModuleProtectedRoute> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/hr/designations"
-          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="hr"><Designations /></ModuleProtectedRoute> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/hr/employees"
-          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="hr"><Employees /></ModuleProtectedRoute> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/hr/attendance"
-          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="hr"><Attendance /></ModuleProtectedRoute> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/hr/leave-types"
-          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="hr"><LeaveTypes /></ModuleProtectedRoute> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/hr/leave-balances"
-          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="hr"><LeaveBalances /></ModuleProtectedRoute> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/hr/leave-applications"
-          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="hr"><LeaveApplications /></ModuleProtectedRoute> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/hr/salary-structures"
-          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="hr"><SalaryStructures /></ModuleProtectedRoute> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/hr/salary-assignments"
-          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="hr"><SalaryAssignments /></ModuleProtectedRoute> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/hr/payroll-runs"
-          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="hr"><PayrollRuns /></ModuleProtectedRoute> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/hr/payroll"
-          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="hr"><PayrollRuns /></ModuleProtectedRoute> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/hr/allowances-bonuses"
-          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="hr"><AllowancesBonuses /></ModuleProtectedRoute> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/hr/advances-loans"
-          element={<Navigate to="/hr/allowances-bonuses" replace />}
-        />
-        <Route
-          path="/hr/documents"
-          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="hr"><HRDocuments /></ModuleProtectedRoute> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/hr/settings"
-          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="hr"><HRMSSettings /></ModuleProtectedRoute> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/hr/reports"
-          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="hr"><HRReports /></ModuleProtectedRoute> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/hr/payslips"
-          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="hr"><Payslips /></ModuleProtectedRoute> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/hr/dashboard"
-          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="hr"><HRDashboard /></ModuleProtectedRoute> : <Navigate to="/" replace />}
-        />
-        {/* Lead Operations Routes */}
-        <Route
-          path="/lead-ops/dashboard"
-          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="lead_ops"><LeadOpsDashboard /></ModuleProtectedRoute> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/lead-ops/groups"
-          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="lead_ops"><EmployeeGroups /></ModuleProtectedRoute> : <Navigate to="/" replace />}
-        />
-        <Route
-          path="/lead-ops/campaigns/:id"
-          element={isAuthenticated ? <ModuleProtectedRoute moduleKey="lead_ops" allowEmployeeCoordinator><CampaignBoard /></ModuleProtectedRoute> : <Navigate to="/" replace />}
-        />
         <Route
           path="/employee/portal"
           element={
@@ -501,8 +437,40 @@ function App() {
         />
       </Route>
 
-        {/* --- CRM PLATFORM ROUTES --- */}
-        <Route element={isAuthenticated ? <CrmLayout onLogout={handleLogout} /> : <Navigate to="/" replace />}>
+        {/* --- SHARED HRMS ROUTES (ERP & CRM PORTALS) --- */}
+        <Route element={isAuthenticated ? <SurfaceLayout onLogout={handleLogout} /> : <Navigate to="/" replace />}>
+          <Route path="/hr/departments" element={<ModuleProtectedRoute moduleKey="hr"><Departments /></ModuleProtectedRoute>} />
+          <Route path="/hr/designations" element={<ModuleProtectedRoute moduleKey="hr"><Designations /></ModuleProtectedRoute>} />
+          <Route path="/hr/employees" element={<ModuleProtectedRoute moduleKey="hr"><Employees /></ModuleProtectedRoute>} />
+          <Route path="/hr/attendance" element={<ModuleProtectedRoute moduleKey="hr"><Attendance /></ModuleProtectedRoute>} />
+          <Route path="/hr/leave-types" element={<ModuleProtectedRoute moduleKey="hr"><LeaveTypes /></ModuleProtectedRoute>} />
+          <Route path="/hr/leave-balances" element={<ModuleProtectedRoute moduleKey="hr"><LeaveBalances /></ModuleProtectedRoute>} />
+          <Route path="/hr/leave-applications" element={<ModuleProtectedRoute moduleKey="hr"><LeaveApplications /></ModuleProtectedRoute>} />
+          <Route path="/hr/salary-structures" element={<ModuleProtectedRoute moduleKey="hr"><SalaryStructures /></ModuleProtectedRoute>} />
+          <Route path="/hr/salary-assignments" element={<ModuleProtectedRoute moduleKey="hr"><SalaryAssignments /></ModuleProtectedRoute>} />
+          <Route path="/hr/payroll-runs" element={<ModuleProtectedRoute moduleKey="hr"><PayrollRuns /></ModuleProtectedRoute>} />
+          <Route path="/hr/payroll" element={<ModuleProtectedRoute moduleKey="hr"><PayrollRuns /></ModuleProtectedRoute>} />
+          <Route path="/hr/allowances-bonuses" element={<ModuleProtectedRoute moduleKey="hr"><AllowancesBonuses /></ModuleProtectedRoute>} />
+          <Route path="/hr/advances-loans" element={<Navigate to="/hr/allowances-bonuses" replace />} />
+          <Route path="/hr/documents" element={<ModuleProtectedRoute moduleKey="hr"><HRDocuments /></ModuleProtectedRoute>} />
+          <Route path="/hr/settings" element={<ModuleProtectedRoute moduleKey="hr"><HRMSSettings /></ModuleProtectedRoute>} />
+          <Route path="/hr/reports" element={<ModuleProtectedRoute moduleKey="hr"><HRReports /></ModuleProtectedRoute>} />
+          <Route path="/hr/payslips" element={<ModuleProtectedRoute moduleKey="hr"><Payslips /></ModuleProtectedRoute>} />
+          <Route path="/hr/dashboard" element={<ModuleProtectedRoute moduleKey="hr"><HRDashboard /></ModuleProtectedRoute>} />
+        </Route>
+
+        {/* --- CRM & LEAD OPS PLATFORM ROUTES (ENTITLEMENT GATED) --- */}
+        <Route
+          element={
+            isAuthenticated ? (
+              <CrmEntitlementGate>
+                <CrmLayout onLogout={handleLogout} />
+              </CrmEntitlementGate>
+            ) : (
+              <Navigate to="/" replace />
+            )
+          }
+        >
           <Route path="/crm" element={<Navigate to="/crm/dashboard" replace />} />
           <Route path="/crm/dashboard" element={<CrmDashboard />} />
           <Route path="/crm/deals" element={<CrmDealsKanban />} />
@@ -513,6 +481,9 @@ function App() {
           <Route path="/crm/webforms" element={<CrmWebForms />} />
           <Route path="/crm/templates" element={<CrmTemplatesAndScripts />} />
           <Route path="/crm/settings" element={<CrmSettingsPage />} />
+          <Route path="/lead-ops/dashboard" element={<ModuleProtectedRoute moduleKey="lead_ops"><LeadOpsDashboard /></ModuleProtectedRoute>} />
+          <Route path="/lead-ops/groups" element={<ModuleProtectedRoute moduleKey="lead_ops"><EmployeeGroups /></ModuleProtectedRoute>} />
+          <Route path="/lead-ops/campaigns/:id" element={<ModuleProtectedRoute moduleKey="lead_ops" allowEmployeeCoordinator><CampaignBoard /></ModuleProtectedRoute>} />
         </Route>
 
         <Route
