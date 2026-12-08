@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -14,11 +15,47 @@ import {
   TAP_FEEDBACK,
 } from '../../styles/crmMotionTokens';
 
-export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveStage }) {
+export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveStage, onDealUpdated }) {
   const [noteText, setNoteText] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [editForm, setEditForm] = useState({});
   const [lostReasonModal, setLostReasonModal] = useState(null);
   const [lostReason, setLostReason] = useState('');
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (deal) {
+      setEditForm({
+        title: deal.title || '',
+        value: deal.value ?? 0,
+        account: deal.account || '',
+        primary_contact: deal.primary_contact || '',
+        expected_close_date: deal.expected_close_date || '',
+        source: deal.source || 'direct',
+        next_step: deal.next_step || '',
+        notes: deal.notes || '',
+      });
+      setEditing(false);
+    }
+  }, [deal]);
+
+  const accountsQuery = useQuery({
+    queryKey: ['crm', 'accounts', 'drawer-picker'],
+    queryFn: () => crmApi.listAccounts({}),
+    enabled: Boolean(editing),
+  });
+  const contactsQuery = useQuery({
+    queryKey: ['crm', 'contacts', 'drawer-picker'],
+    queryFn: () => crmApi.listContacts({}),
+    enabled: Boolean(editing),
+  });
+  const updateDealMutation = useMutation({
+    mutationFn: (payload) => crmApi.updateDeal(deal.id, payload),
+    onSuccess: (updated) => {
+      setEditing(false);
+      if (onDealUpdated) onDealUpdated(updated);
+    },
+  });
 
   const activitiesQuery = useQuery({
     queryKey: ['crm', 'activities', 'deal', deal?.id],
@@ -114,8 +151,17 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
           <div className="flex-1 overflow-y-auto p-5 space-y-6">
             {/* Stage Switcher */}
             <div>
-              <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                Move Stage
+              <div className="flex items-center justify-between mb-2">
+                <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                  Move Stage
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditing((v) => !v)}
+                  className="text-xs font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer"
+                >
+                  {editing ? 'Close Edit' : 'Edit Details & Links'}
+                </button>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {stages.map((s) => {
@@ -137,6 +183,82 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
                   );
                 })}
               </div>
+            </div>
+
+            {editing && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  updateDealMutation.mutate({
+                    title: editForm.title,
+                    value: Number(editForm.value || 0),
+                    account: editForm.account || null,
+                    primary_contact: editForm.primary_contact || null,
+                    expected_close_date: editForm.expected_close_date || null,
+                    source: editForm.source || 'direct',
+                    next_step: editForm.next_step || '',
+                    notes: editForm.notes || '',
+                  });
+                }}
+                className="p-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] space-y-3"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="sm:col-span-2">
+                    <label className="form-label">Deal Title</label>
+                    <input className="form-input text-xs min-h-[40px]" value={editForm.title || ''} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="form-label">Value (INR)</label>
+                    <input type="number" min="0" className="form-input text-xs min-h-[40px]" value={editForm.value ?? ''} onChange={(e) => setEditForm({ ...editForm, value: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="form-label">Expected Close Date</label>
+                    <input type="date" className="form-input text-xs min-h-[40px]" value={editForm.expected_close_date || ''} onChange={(e) => setEditForm({ ...editForm, expected_close_date: e.target.value })} />
+                  </div>
+                  <div>
+                    <label className="form-label">Account</label>
+                    <select className="form-input text-xs min-h-[40px]" value={editForm.account || ''} onChange={(e) => setEditForm({ ...editForm, account: e.target.value })}>
+                      <option value="">-- Unlinked --</option>
+                      {(accountsQuery.data?.results || accountsQuery.data || []).map((a) => (
+                        <option key={a.id} value={a.id}>{a.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="form-label">Primary Contact</label>
+                    <select className="form-input text-xs min-h-[40px]" value={editForm.primary_contact || ''} onChange={(e) => setEditForm({ ...editForm, primary_contact: e.target.value })}>
+                      <option value="">-- Unlinked --</option>
+                      {(contactsQuery.data?.results || contactsQuery.data || []).map((c) => (
+                        <option key={c.id} value={c.id}>{c.first_name} {c.last_name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="form-label">Next Step</label>
+                    <input className="form-input text-xs min-h-[40px]" value={editForm.next_step || ''} onChange={(e) => setEditForm({ ...editForm, next_step: e.target.value })} />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button type="submit" disabled={updateDealMutation.isPending} className="btn-primary !text-xs !py-2 px-4 min-h-[38px]">
+                    {updateDealMutation.isPending ? 'Saving...' : 'Save Deal'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              <Link to="/crm/contacts" className="px-2.5 py-1 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[11px] font-semibold hover:border-[var(--accent-primary)]">
+                Contacts
+              </Link>
+              <Link to="/crm/accounts" className="px-2.5 py-1 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[11px] font-semibold hover:border-[var(--accent-primary)]">
+                Accounts
+              </Link>
+              <Link to="/crm/tasks" className="px-2.5 py-1 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[11px] font-semibold hover:border-[var(--accent-primary)]">
+                Tasks
+              </Link>
+              <Link to="/crm/billing" className="px-2.5 py-1 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[11px] font-semibold hover:border-[var(--accent-primary)]">
+                Create Quote / Invoice
+              </Link>
             </div>
 
             {lostReasonModal && (

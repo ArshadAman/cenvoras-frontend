@@ -9,6 +9,7 @@ import {
 import { crmApi } from '../../api/crm';
 import { CRM_MOTION, TAP_FEEDBACK } from '../../styles/crmMotionTokens';
 import DealDetailDrawer from '../../components/crm/DealDetailDrawer';
+import DynamicCustomFields from '../../components/crm/DynamicCustomFields';
 
 function formatInr(val) {
   return new Intl.NumberFormat('en-IN', {
@@ -26,9 +27,32 @@ export default function CrmDealsKanban() {
   const [draggedDeal, setDraggedDeal] = useState(null);
   const [dragOverStageId, setDragOverStageId] = useState(null);
   const [showNewModal, setShowNewModal] = useState(false);
-  const [newTitle, setNewTitle] = useState('');
-  const [newValue, setNewValue] = useState('');
+  const [newDealForm, setNewDealForm] = useState({
+    title: '',
+    value: '',
+    stage: '',
+    account: '',
+    primary_contact: '',
+    expected_close_date: '',
+    source: 'direct',
+    next_step: '',
+    notes: '',
+    custom_data: {},
+  });
   const [errorBanner, setErrorBanner] = useState('');
+
+  const accountsQuery = useQuery({
+    queryKey: ['crm', 'accounts', 'picker'],
+    queryFn: () => crmApi.listAccounts({}),
+    enabled: showNewModal,
+  });
+  const contactsQuery = useQuery({
+    queryKey: ['crm', 'contacts', 'picker'],
+    queryFn: () => crmApi.listContacts({}),
+    enabled: showNewModal,
+  });
+  const accountsList = accountsQuery.data?.results || accountsQuery.data || [];
+  const contactsList = contactsQuery.data?.results || contactsQuery.data || [];
 
   const pipelinesQuery = useQuery({
     queryKey: ['crm', 'pipelines'],
@@ -93,8 +117,18 @@ export default function CrmDealsKanban() {
     mutationFn: (payload) => crmApi.createDeal(payload),
     onSuccess: () => {
       setShowNewModal(false);
-      setNewTitle('');
-      setNewValue('');
+      setNewDealForm({
+        title: '',
+        value: '',
+        stage: '',
+        account: '',
+        primary_contact: '',
+        expected_close_date: '',
+        source: 'direct',
+        next_step: '',
+        notes: '',
+        custom_data: {},
+      });
       queryClient.invalidateQueries({ queryKey: ['crm', 'deals', currentPipeline?.id] });
     },
   });
@@ -317,39 +351,137 @@ export default function CrmDealsKanban() {
             transition={CRM_MOTION.springSoft}
             onSubmit={(e) => {
               e.preventDefault();
-              if (!newTitle.trim() || !stages[0]) return;
+              if (!newDealForm.title.trim() || !stages[0]) return;
               createDealMutation.mutate({
                 pipeline: currentPipeline.id,
-                stage: stages[0].id,
-                title: newTitle.trim(),
-                value: Number(newValue || 0),
+                stage: newDealForm.stage || stages[0].id,
+                title: newDealForm.title.trim(),
+                value: Number(newDealForm.value || 0),
+                account: newDealForm.account || null,
+                primary_contact: newDealForm.primary_contact || null,
+                expected_close_date: newDealForm.expected_close_date || null,
+                source: newDealForm.source || 'direct',
+                next_step: newDealForm.next_step.trim(),
+                notes: newDealForm.notes.trim(),
+                custom_data: newDealForm.custom_data,
               });
             }}
-            className="w-full max-w-md p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4"
+            className="w-full max-w-xl max-h-[90dvh] overflow-y-auto p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4"
           >
             <h2 className="font-display text-lg font-bold">New Deal</h2>
-            <div>
-              <label className="form-label">Deal Title *</label>
-              <input
-                type="text"
-                required
-                value={newTitle}
-                onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="e.g. Prestige Tower 3BHK / Annual Retainer"
-                className="form-input"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="sm:col-span-2">
+                <label className="form-label">Deal Title *</label>
+                <input
+                  type="text"
+                  required
+                  value={newDealForm.title}
+                  onChange={(e) => setNewDealForm({ ...newDealForm, title: e.target.value })}
+                  placeholder="e.g. Prestige Tower 3BHK / Annual Retainer"
+                  className="form-input min-h-[44px]"
+                />
+              </div>
+              <div>
+                <label className="form-label">Estimated Value (INR)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={newDealForm.value}
+                  onChange={(e) => setNewDealForm({ ...newDealForm, value: e.target.value })}
+                  placeholder="150000"
+                  className="form-input min-h-[44px]"
+                />
+              </div>
+              <div>
+                <label className="form-label">Initial Stage</label>
+                <select
+                  value={newDealForm.stage || stages[0]?.id || ''}
+                  onChange={(e) => setNewDealForm({ ...newDealForm, stage: e.target.value })}
+                  className="form-input min-h-[44px] text-xs"
+                >
+                  {stages.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.win_probability ?? 0}%)
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="form-label">Account / Company</label>
+                <select
+                  value={newDealForm.account}
+                  onChange={(e) => setNewDealForm({ ...newDealForm, account: e.target.value })}
+                  className="form-input min-h-[44px] text-xs"
+                >
+                  <option value="">-- Optional Account --</option>
+                  {accountsList.map((a) => (
+                    <option key={a.id} value={a.id}>{a.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="form-label">Primary Contact</label>
+                <select
+                  value={newDealForm.primary_contact}
+                  onChange={(e) => setNewDealForm({ ...newDealForm, primary_contact: e.target.value })}
+                  className="form-input min-h-[44px] text-xs"
+                >
+                  <option value="">-- Optional Contact --</option>
+                  {contactsList.map((c) => (
+                    <option key={c.id} value={c.id}>{c.first_name} {c.last_name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="form-label">Expected Close Date</label>
+                <input
+                  type="date"
+                  value={newDealForm.expected_close_date}
+                  onChange={(e) => setNewDealForm({ ...newDealForm, expected_close_date: e.target.value })}
+                  className="form-input min-h-[44px] text-xs"
+                />
+              </div>
+              <div>
+                <label className="form-label">Lead Source</label>
+                <select
+                  value={newDealForm.source}
+                  onChange={(e) => setNewDealForm({ ...newDealForm, source: e.target.value })}
+                  className="form-input min-h-[44px] text-xs"
+                >
+                  <option value="direct">Direct</option>
+                  <option value="webform">Web Form</option>
+                  <option value="cold_call">Cold Call</option>
+                  <option value="referral">Referral</option>
+                  <option value="whatsapp">WhatsApp</option>
+                  <option value="ads">Paid Ads</option>
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="form-label">Next Step</label>
+                <input
+                  type="text"
+                  value={newDealForm.next_step}
+                  onChange={(e) => setNewDealForm({ ...newDealForm, next_step: e.target.value })}
+                  placeholder="e.g. Send proposal & schedule discovery call"
+                  className="form-input min-h-[44px] text-xs"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="form-label">Description / Notes</label>
+                <textarea
+                  rows={2}
+                  value={newDealForm.notes}
+                  onChange={(e) => setNewDealForm({ ...newDealForm, notes: e.target.value })}
+                  placeholder="Key requirements, budget notes, decision makers..."
+                  className="form-input text-xs w-full"
+                />
+              </div>
             </div>
-            <div>
-              <label className="form-label">Estimated Value (INR)</label>
-              <input
-                type="number"
-                min="0"
-                value={newValue}
-                onChange={(e) => setNewValue(e.target.value)}
-                placeholder="150000"
-                className="form-input"
-              />
-            </div>
+            <DynamicCustomFields
+              entityType="deal"
+              values={newDealForm.custom_data}
+              onChange={(cd) => setNewDealForm({ ...newDealForm, custom_data: cd })}
+            />
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
@@ -376,6 +508,10 @@ export default function CrmDealsKanban() {
         stages={stages}
         onClose={() => setActiveDeal(null)}
         onMoveStage={handleMoveStage}
+        onDealUpdated={(updated) => {
+          setActiveDeal(updated);
+          queryClient.invalidateQueries({ queryKey: ['crm', 'deals', currentPipeline?.id] });
+        }}
       />
     </div>
   );
