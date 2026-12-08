@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ExclamationTriangleIcon,
   LockClosedIcon,
+  TrashIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline';
 import { crmApi } from '../../api/crm';
@@ -54,6 +55,16 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
     onSuccess: (updated) => {
       setEditing(false);
       if (onDealUpdated) onDealUpdated(updated);
+    },
+  });
+
+  const deleteDealMutation = useMutation({
+    mutationFn: () => crmApi.deleteDeal(deal.id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['crm', 'deals'] });
+      queryClient.invalidateQueries({ queryKey: ['crm', 'analytics'] });
+      if (onDealUpdated) onDealUpdated(null);
+      onClose();
     },
   });
 
@@ -138,13 +149,29 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
                 </span>
               </p>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--border-subtle)] text-[var(--text-muted)] cursor-pointer"
-            >
-              <XMarkIcon className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                aria-label="Delete deal"
+                disabled={deleteDealMutation.isPending}
+                onClick={() => {
+                  if (window.confirm(`Delete deal "${deal.title}"?`)) {
+                    deleteDealMutation.mutate();
+                  }
+                }}
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--border-subtle)] text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
+              >
+                <TrashIcon className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                aria-label="Close deal drawer"
+                onClick={onClose}
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--border-subtle)] text-[var(--text-muted)] cursor-pointer"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
           {/* Body */}

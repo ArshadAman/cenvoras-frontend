@@ -240,14 +240,15 @@ export default function LeadOpsDashboard() {
               {/* Milestone Strip */}
               <div className="pt-4 border-t border-[var(--border-subtle)] grid grid-cols-2 sm:grid-cols-4 gap-3">
                 {[
-                  { id: 'total', label: 'Total Leads', val: aggregate.totalLeads },
-                  { id: 'called', label: 'Unique Called', val: aggregate.callsDone },
-                  { id: 'approved', label: 'Approved', val: aggregate.approvalsDone },
-                  { id: 'closed', label: 'Closed / Done', val: aggregate.stagesCompleted },
+                  { id: 'total', label: 'Total Leads', val: aggregate.totalLeads, tip: 'Unique leads queued across active campaigns.' },
+                  { id: 'called', label: 'Unique Called', val: aggregate.callsDone, tip: 'Unique leads with at least one logged call attempt (excludes repeat dial counts).' },
+                  { id: 'approved', label: 'Approved', val: aggregate.approvalsDone, tip: 'Unique leads approved by Manager/Coordinator for closing/CRM.' },
+                  { id: 'closed', label: 'Closed / Done', val: aggregate.stagesCompleted, tip: 'Unique leads marked Completed after finishing stages.' },
                 ].map((stat) => (
                   <button
                     key={stat.id}
                     type="button"
+                    title={stat.tip}
                     disabled={aggregate.campaignIds.length === 0}
                     onClick={() => setSelectedMetric(stat.id)}
                     aria-label={`View ${stat.label} leads`}
