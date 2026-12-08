@@ -11,6 +11,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { crmApi } from '../../api/crm';
 import { CRM_MOTION, TAP_FEEDBACK } from '../../styles/crmMotionTokens';
+import CrmPageHeader from '../../components/crm/CrmPageHeader';
 
 const TASK_TYPES = [
   { id: 'follow_up', label: 'Follow-up' },
@@ -130,28 +131,24 @@ export default function CrmTasks() {
   );
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display font-extrabold text-[var(--text-primary)] text-[clamp(1.25rem,2.2vw,1.875rem)]">
-            Tasks &amp; Agenda
-          </h1>
-          <p className="text-xs text-[var(--text-muted)]">
-            Callbacks, site visits &amp; follow-ups with automated 15-minute reminders
-          </p>
-        </div>
-        <motion.button
-          type="button"
-          {...TAP_FEEDBACK}
-          onClick={() => setShowNew(true)}
-          className="btn-primary !text-xs !py-2.5 px-4 min-h-[44px] inline-flex items-center gap-1.5 cursor-pointer"
-        >
-          <PlusIcon className="w-4 h-4" />
-          <span>New Task</span>
-        </motion.button>
-      </div>
+    <div className="space-y-6">
+      <CrmPageHeader
+        title="Tasks & Agenda"
+        subtitle="Callbacks, site visits & follow-ups with automated 15-minute reminders"
+        actions={
+          <motion.button
+            type="button"
+            {...TAP_FEEDBACK}
+            onClick={() => setShowNew(true)}
+            className="btn-primary !text-xs !py-2.5 px-4 min-h-[44px] inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <PlusIcon className="w-4 h-4" />
+            <span>New Task</span>
+          </motion.button>
+        }
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
         {renderBucket('Overdue', overdue, 'bg-[var(--status-danger-bg)] text-[var(--status-danger-text)]', ExclamationCircleIcon)}
         {renderBucket('Today', today, 'bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]', ClockIcon)}
         {renderBucket('Upcoming', upcoming, 'bg-[var(--bg-primary)] text-[var(--text-muted)]', CalendarDaysIcon)}

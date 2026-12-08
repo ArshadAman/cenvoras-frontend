@@ -7,11 +7,14 @@ import {
   MagnifyingGlassIcon,
   PhoneIcon,
   PlusIcon,
+  UsersIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline';
 import { crmApi } from '../../api/crm';
 import { CRM_MOTION, DRAWER_RIGHT_VARIANTS, TAP_FEEDBACK } from '../../styles/crmMotionTokens';
 import DynamicCustomFields from '../../components/crm/DynamicCustomFields';
+import CrmPageHeader from '../../components/crm/CrmPageHeader';
+import CrmEmptyState from '../../components/crm/CrmEmptyState';
 
 export default function CrmContacts() {
   const queryClient = useQueryClient();
@@ -88,35 +91,45 @@ export default function CrmContacts() {
   });
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display font-extrabold text-[var(--text-primary)] text-[clamp(1.25rem,2.2vw,1.875rem)]">
-            Contacts
-          </h1>
-          <p className="text-xs text-[var(--text-muted)]">360° contact directory, 1-tap calling &amp; deduplication</p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <motion.button
-            type="button"
-            {...TAP_FEEDBACK}
-            onClick={() => setShowMerge(true)}
-            className="btn-secondary !text-xs !py-2.5 px-4 min-h-[44px] inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <ArrowsRightLeftIcon className="w-4 h-4" />
-            <span>Merge</span>
-          </motion.button>
-          <motion.button
-            type="button"
-            {...TAP_FEEDBACK}
-            onClick={() => setShowNew(true)}
-            className="btn-primary !text-xs !py-2.5 px-4 min-h-[44px] inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <PlusIcon className="w-4 h-4" />
-            <span>New Contact</span>
-          </motion.button>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <CrmPageHeader
+        title="Contacts"
+        subtitle="360° contact directory, 1-tap calling & deduplication"
+        actions={
+          <>
+            <motion.button
+              type="button"
+              {...TAP_FEEDBACK}
+              onClick={() => setShowMerge(true)}
+              className="btn-secondary !text-xs !py-2.5 px-4 min-h-[44px] inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <ArrowsRightLeftIcon className="w-4 h-4" />
+              <span>Merge</span>
+            </motion.button>
+            <motion.button
+              type="button"
+              {...TAP_FEEDBACK}
+              onClick={() => setShowNew(true)}
+              className="btn-primary !text-xs !py-2.5 px-4 min-h-[44px] inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <PlusIcon className="w-4 h-4" />
+              <span>New Contact</span>
+            </motion.button>
+          </>
+        }
+      />
+
+      {contacts.length === 0 && !contactsQuery.isLoading && !search ? (
+        <CrmEmptyState
+          icon={UsersIcon}
+          title="Your contact directory is empty"
+          description="Add decision makers with phone, email, and company links — or capture them automatically via Web Forms and Lead Ops."
+          primaryLabel="Add First Contact"
+          onPrimaryAction={() => setShowNew(true)}
+          secondaryLabel="Set Up Web Forms"
+          secondaryTo="/crm/webforms"
+        />
+      ) : null}
 
       {/* Search */}
       <div className="relative max-w-md">

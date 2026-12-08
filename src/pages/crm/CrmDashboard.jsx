@@ -14,6 +14,7 @@ import {
 import { crmApi } from '../../api/crm';
 import { CRM_MOTION, TAP_FEEDBACK } from '../../styles/crmMotionTokens';
 import CrmOnboardingWizard from './CrmOnboardingWizard';
+import CrmPageHeader from '../../components/crm/CrmPageHeader';
 
 const RANGES = [
   { id: '7d', label: '7D' },
@@ -75,50 +76,61 @@ export default function CrmDashboard() {
   const forecast = forecastQuery.data || {};
   const leaderboard = leaderboardQuery.data?.leaderboard || [];
 
-  return (
-    <div className="space-y-6">
-      {/* Header & Range Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display font-extrabold text-[var(--text-primary)] tracking-tight text-[clamp(1.25rem,2.2vw,1.875rem)]">
-            CRM Smart Dashboard
-          </h1>
-          <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            Live pipeline health, ML revenue forecast, cold-call outcomes &amp; agency billing
-          </p>
+  if (overviewQuery.isLoading) {
+    return (
+      <div className="space-y-6 animate-pulse">
+        <div className="h-12 w-72 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
+          {[1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-32 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]" />
+          ))}
         </div>
-
-        <div className="flex items-center gap-2">
-          <div className="inline-flex p-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
-            {RANGES.map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                onClick={() => setRange(r.id)}
-                className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  range === r.id
-                    ? 'bg-[var(--text-primary)] text-[var(--bg-primary)]'
-                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-                }`}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-          <motion.button
-            type="button"
-            {...TAP_FEEDBACK}
-            onClick={() => queryClient.invalidateQueries({ queryKey: ['crm', 'analytics'] })}
-            aria-label="Refresh dashboard"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] cursor-pointer"
-          >
-            <ArrowPathIcon className={`w-4 h-4 ${overviewQuery.isFetching ? 'animate-spin' : ''}`} />
-          </motion.button>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-7 h-64 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]" />
+          <div className="lg:col-span-5 h-64 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]" />
         </div>
       </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <CrmPageHeader
+        title="CRM Smart Dashboard"
+        subtitle="Live pipeline health, ML revenue forecast, cold-call outcomes & agency billing"
+        actions={
+          <div className="flex items-center gap-2">
+            <div className="inline-flex p-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)]">
+              {RANGES.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => setRange(r.id)}
+                  className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    range === r.id
+                      ? 'bg-[var(--text-primary)] text-[var(--bg-primary)]'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+            <motion.button
+              type="button"
+              {...TAP_FEEDBACK}
+              onClick={() => queryClient.invalidateQueries({ queryKey: ['crm', 'analytics'] })}
+              aria-label="Refresh dashboard"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] cursor-pointer"
+            >
+              <ArrowPathIcon className={`w-4 h-4 ${overviewQuery.isFetching ? 'animate-spin' : ''}`} />
+            </motion.button>
+          </div>
+        }
+      />
 
       {/* KPI Bento Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}

@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
-import { MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/24/outline';
+import { BuildingOffice2Icon, MagnifyingGlassIcon, PlusIcon } from '@heroicons/react/24/outline';
 import { crmApi } from '../../api/crm';
 import { TAP_FEEDBACK } from '../../styles/crmMotionTokens';
 import DynamicCustomFields from '../../components/crm/DynamicCustomFields';
+import CrmPageHeader from '../../components/crm/CrmPageHeader';
+import CrmEmptyState from '../../components/crm/CrmEmptyState';
 
 export default function CrmAccounts() {
   const queryClient = useQueryClient();
@@ -29,24 +31,34 @@ export default function CrmAccounts() {
   });
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display font-extrabold text-[var(--text-primary)] text-[clamp(1.25rem,2.2vw,1.875rem)]">
-            Accounts &amp; Companies
-          </h1>
-          <p className="text-xs text-[var(--text-muted)]">Manage client organizations, GSTINs &amp; linked deals</p>
-        </div>
-        <motion.button
-          type="button"
-          {...TAP_FEEDBACK}
-          onClick={() => setShowNew(true)}
-          className="btn-primary !text-xs !py-2.5 px-4 min-h-[44px] inline-flex items-center gap-1.5 cursor-pointer"
-        >
-          <PlusIcon className="w-4 h-4" />
-          <span>New Account</span>
-        </motion.button>
-      </div>
+    <div className="space-y-6">
+      <CrmPageHeader
+        title="Accounts & Companies"
+        subtitle="Manage client organizations, GSTINs & linked deals"
+        actions={
+          <motion.button
+            type="button"
+            {...TAP_FEEDBACK}
+            onClick={() => setShowNew(true)}
+            className="btn-primary !text-xs !py-2.5 px-4 min-h-[44px] inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <PlusIcon className="w-4 h-4" />
+            <span>New Account</span>
+          </motion.button>
+        }
+      />
+
+      {accounts.length === 0 && !accountsQuery.isLoading && !search ? (
+        <CrmEmptyState
+          icon={BuildingOffice2Icon}
+          title="No client accounts added yet"
+          description="Group contacts, deals, and GST-compliant quotes under each client organization for a unified 360° view."
+          primaryLabel="Create First Account"
+          onPrimaryAction={() => setShowNew(true)}
+          secondaryLabel="Configure Custom Fields"
+          secondaryTo="/crm/settings"
+        />
+      ) : null}
 
       <div className="relative max-w-md">
         <MagnifyingGlassIcon className="w-4 h-4 text-[var(--text-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />

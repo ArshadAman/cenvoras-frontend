@@ -4,6 +4,8 @@ import { motion } from 'framer-motion';
 import { ArrowDownTrayIcon, DocumentTextIcon, PlusIcon } from '@heroicons/react/24/outline';
 import { crmApi } from '../../api/crm';
 import { CRM_MOTION, TAP_FEEDBACK } from '../../styles/crmMotionTokens';
+import CrmPageHeader from '../../components/crm/CrmPageHeader';
+import CrmEmptyState from '../../components/crm/CrmEmptyState';
 
 function formatInr(val) {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 }).format(Number(val || 0));
@@ -122,26 +124,34 @@ export default function CrmBilling() {
   const invoices = invoicesQuery.data?.results || invoicesQuery.data || [];
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display font-extrabold text-[var(--text-primary)] text-[clamp(1.25rem,2.2vw,1.875rem)]">
-            Agency Quotes &amp; Service Billing
-          </h1>
-          <p className="text-xs text-[var(--text-muted)]">
-            Non-inventory service proposals (PDF + online client approval) &amp; milestone/retainer invoices
-          </p>
-        </div>
-        <motion.button
-          type="button"
-          {...TAP_FEEDBACK}
-          onClick={() => setShowNewQuote(true)}
-          className="btn-primary !text-xs !py-2.5 px-4 min-h-[44px] inline-flex items-center gap-1.5 cursor-pointer"
-        >
-          <PlusIcon className="w-4 h-4" />
-          <span>New Quotation</span>
-        </motion.button>
-      </div>
+    <div className="space-y-6">
+      <CrmPageHeader
+        title="Agency Quotes & Service Billing"
+        subtitle="Non-inventory service proposals (PDF + online client approval) & milestone/retainer invoices"
+        actions={
+          <motion.button
+            type="button"
+            {...TAP_FEEDBACK}
+            onClick={() => setShowNewQuote(true)}
+            className="btn-primary !text-xs !py-2.5 px-4 min-h-[44px] inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <PlusIcon className="w-4 h-4" />
+            <span>New Quotation</span>
+          </motion.button>
+        }
+      />
+
+      {quotes.length === 0 && invoices.length === 0 && !quotesQuery.isLoading && (
+        <CrmEmptyState
+          icon={DocumentTextIcon}
+          title="No agency quotations or invoices yet"
+          description="Create GST-compliant service proposals with shareable client approval links, PDF export, and milestone or retainer invoicing."
+          primaryLabel="Create First Quotation"
+          onPrimaryAction={() => setShowNewQuote(true)}
+          secondaryLabel="Link to Deals Pipeline"
+          secondaryTo="/crm/deals"
+        />
+      )}
 
       {/* Tabs */}
       <div className="inline-flex p-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
