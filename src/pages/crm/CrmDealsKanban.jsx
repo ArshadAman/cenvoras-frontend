@@ -1,0 +1,382 @@
+import React, { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
+import {
+  ExclamationTriangleIcon,
+  LockClosedIcon,
+  PlusIcon,
+} from '@heroicons/react/24/outline';
+import { crmApi } from '../../api/crm';
+import { CRM_MOTION, TAP_FEEDBACK } from '../../styles/crmMotionTokens';
+import DealDetailDrawer from '../../components/crm/DealDetailDrawer';
+
+function formatInr(val) {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0,
+  }).format(Number(val || 0));
+}
+
+export default function CrmDealsKanban() {
+  const queryClient = useQueryClient();
+  const [selectedPipelineId, setSelectedPipelineId] = useState(null);
+  const [mobileStageId, setMobileStageId] = useState(null);
+  const [activeDeal, setActiveDeal] = useState(null);
+  const [draggedDeal, setDraggedDeal] = useState(null);
+  const [dragOverStageId, setDragOverStageId] = useState(null);
+  const [showNewModal, setShowNewModal] = useState(false);
+  const [newTitle, setNewTitle] = useState('');
+  const [newValue, setNewValue] = useState('');
+  const [errorBanner, setErrorBanner] = useState('');
+
+  const pipelinesQuery = useQuery({
+    queryKey: ['crm', 'pipelines'],
+    queryFn: crmApi.listPipelines,
+  });
+
+  const pipelines = pipelinesQuery.data || [];
+  const currentPipeline = useMemo(() => {
+    if (!pipelines.length) return null;
+    if (selectedPipelineId) {
+      return pipelines.find((p) => p.id === selectedPipelineId) || pipelines[0];
+    }
+    return pipelines.find((p) => p.is_default) || pipelines[0];
+  }, [pipelines, selectedPipelineId]);
+
+  const stages = currentPipeline?.stages || [];
+
+  const dealsQuery = useQuery({
+    queryKey: ['crm', 'deals', currentPipeline?.id],
+    queryFn: () => crmApi.listDeals({ pipeline: currentPipeline.id }),
+    enabled: Boolean(currentPipeline?.id),
+  });
+
+  const deals = dealsQuery.data?.results || dealsQuery.data || [];
+
+  const moveStageMutation = useMutation({
+    mutationFn: ({ dealId, stageId, lostReason }) =>
+      crmApi.moveDealStage(dealId, stageId, lostReason),
+    onMutate: async ({ dealId, stageId }) => {
+      setErrorBanner('');
+      await queryClient.cancelQueries({ queryKey: ['crm', 'deals', currentPipeline?.id] });
+      const prev = queryClient.getQueryData(['crm', 'deals', currentPipeline?.id]);
+      const targetStage = stages.find((s) => s.id === stageId);
+      queryClient.setQueryData(['crm', 'deals', currentPipeline?.id], (old) => {
+        const list = Array.isArray(old) ? old : old?.results || [];
+        const updated = list.map((d) =>
+          d.id === dealId
+            ? {
+                ...d,
+                stage: stageId,
+                stage_name: targetStage?.name || d.stage_name,
+                is_rotten: false,
+              }
+            : d
+        );
+        return Array.isArray(old) ? updated : { ...old, results: updated };
+      });
+      return { prev };
+    },
+    onError: (err, _vars, ctx) => {
+      if (ctx?.prev) {
+        queryClient.setQueryData(['crm', 'deals', currentPipeline?.id], ctx.prev);
+      }
+      setErrorBanner(err?.response?.data?.detail || err?.response?.data?.lost_reason || 'Could not move deal stage.');
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ['crm', 'deals', currentPipeline?.id] });
+    },
+  });
+
+  const createDealMutation = useMutation({
+    mutationFn: (payload) => crmApi.createDeal(payload),
+    onSuccess: () => {
+      setShowNewModal(false);
+      setNewTitle('');
+      setNewValue('');
+      queryClient.invalidateQueries({ queryKey: ['crm', 'deals', currentPipeline?.id] });
+    },
+  });
+
+  const dealsByStage = useMemo(() => {
+    const grouped = {};
+    stages.forEach((s) => {
+      grouped[s.id] = [];
+    });
+    deals.forEach((d) => {
+      if (!grouped[d.stage]) grouped[d.stage] = [];
+      grouped[d.stage].push(d);
+    });
+    return grouped;
+  }, [stages, deals]);
+
+  const activeMobileStage = mobileStageId || stages[0]?.id || null;
+
+  const handleMoveStage = (deal, stageId, lostReason = '') => {
+    moveStageMutation.mutate({ dealId: deal.id, stageId, lostReason });
+    if (activeDeal?.id === deal.id) {
+      const targetStage = stages.find((s) => s.id === stageId);
+      setActiveDeal({ ...deal, stage: stageId, stage_name: targetStage?.name || deal.stage_name });
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display font-extrabold text-[var(--text-primary)] text-[clamp(1.25rem,2.2vw,1.875rem)]">
+            Deals Pipeline
+          </h1>
+          <p className="text-xs text-[var(--text-muted)]">
+            Drag &amp; drop opportunities across stages or tap any deal to inspect its 360° timeline
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {pipelines.length > 1 && (
+            <select
+              value={currentPipeline?.id || ''}
+              onChange={(e) => setSelectedPipelineId(e.target.value)}
+              className="form-input !w-auto min-h-[44px] text-xs font-semibold"
+            >
+              {pipelines.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+          )}
+          <motion.button
+            type="button"
+            {...TAP_FEEDBACK}
+            onClick={() => setShowNewModal(true)}
+            className="btn-primary !text-xs !py-2.5 px-4 min-h-[44px] inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <PlusIcon className="w-4 h-4" />
+            <span>New Deal</span>
+          </motion.button>
+        </div>
+      </div>
+
+      {errorBanner && (
+        <div className="p-3 rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-xs text-[var(--status-danger-text)]">
+          {errorBanner}
+        </div>
+      )}
+
+      {/* Mobile Stage Filter Pills (< 768px) */}
+      <div className="md:hidden flex gap-2 overflow-x-auto pb-1">
+        {stages.map((s) => {
+          const active = activeMobileStage === s.id;
+          const count = (dealsByStage[s.id] || []).length;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setMobileStageId(s.id)}
+              className={`relative min-h-[44px] px-3.5 rounded-xl text-xs font-semibold whitespace-nowrap border transition-colors shrink-0 ${
+                active
+                  ? 'bg-[var(--text-primary)] text-[var(--bg-primary)] border-[var(--text-primary)]'
+                  : 'bg-[var(--bg-surface)] text-[var(--text-muted)] border-[var(--border-subtle)]'
+              }`}
+            >
+              {s.name} ({count})
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Mobile Single-Column Card List (< 768px) */}
+      <div className="md:hidden space-y-3">
+        {(dealsByStage[activeMobileStage] || []).map((deal) => (
+          <motion.div
+            key={deal.id}
+            layout
+            transition={CRM_MOTION.springResponsive}
+            onClick={() => setActiveDeal(deal)}
+            className="p-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] space-y-2 cursor-pointer"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="font-semibold text-sm text-[var(--text-primary)]">{deal.title}</div>
+              {deal.is_rotten && <ExclamationTriangleIcon className="w-4 h-4 text-[var(--status-warning)] shrink-0" />}
+            </div>
+            <div className="text-xs text-[var(--text-muted)]">
+              {deal.account_name || deal.contact_name || 'Direct Deal'}
+            </div>
+            <div className="flex items-center justify-between pt-1">
+              <span className="font-mono font-bold text-sm text-[var(--text-primary)]">
+                {formatInr(deal.value)}
+              </span>
+              <span className="text-[11px] font-mono text-[var(--text-muted)]">Tap to move / view</span>
+            </div>
+          </motion.div>
+        ))}
+        {(dealsByStage[activeMobileStage] || []).length === 0 && (
+          <div className="p-8 rounded-2xl border border-dashed border-[var(--border-subtle)] text-center text-xs text-[var(--text-muted)]">
+            No deals in this stage.
+          </div>
+        )}
+      </div>
+
+      {/* Desktop / Tablet Multi-Column Kanban (>= 768px) */}
+      <div className="hidden md:flex gap-4 overflow-x-auto pb-4 snap-x">
+        {stages.map((stage) => {
+          const colDeals = dealsByStage[stage.id] || [];
+          const totalVal = colDeals.reduce((acc, d) => acc + Number(d.value || 0), 0);
+          const isOver = dragOverStageId === stage.id;
+          return (
+            <div
+              key={stage.id}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOverStageId(stage.id);
+              }}
+              onDragLeave={() => setDragOverStageId(null)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOverStageId(null);
+                if (draggedDeal && draggedDeal.stage !== stage.id) {
+                  if (stage.is_lost) {
+                    setActiveDeal(draggedDeal);
+                  } else {
+                    handleMoveStage(draggedDeal, stage.id);
+                  }
+                }
+                setDraggedDeal(null);
+              }}
+              className={`min-w-[290px] w-[300px] shrink-0 rounded-2xl border p-3 flex flex-col gap-3 transition-colors snap-start ${
+                isOver
+                  ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/5'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
+              }`}
+            >
+              <div className="flex items-center justify-between px-1">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stage.color || '#3B82F6' }} />
+                  <span className="font-display text-xs font-bold truncate">{stage.name}</span>
+                  <span className="text-[11px] font-mono text-[var(--text-muted)]">({colDeals.length})</span>
+                </div>
+                <span className="text-[11px] font-mono font-bold text-[var(--text-muted)]">
+                  {formatInr(totalVal)}
+                </span>
+              </div>
+
+              <div className="space-y-2.5 min-h-[120px]">
+                {colDeals.map((deal) => (
+                  <motion.div
+                    key={deal.id}
+                    layout
+                    transition={CRM_MOTION.springResponsive}
+                    draggable
+                    onDragStart={() => setDraggedDeal(deal)}
+                    onDragEnd={() => {
+                      setDraggedDeal(null);
+                      setDragOverStageId(null);
+                    }}
+                    onClick={() => setActiveDeal(deal)}
+                    whileHover={{ y: -2 }}
+                    whileTap={{ scale: 0.98 }}
+                    className="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] hover:border-[var(--accent-primary)]/60 cursor-pointer space-y-2 shadow-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-xs font-bold text-[var(--text-primary)] leading-snug">{deal.title}</span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {deal.is_rotten && (
+                          <ExclamationTriangleIcon title="Rotting deal" className="w-3.5 h-3.5 text-[var(--status-warning)]" />
+                        )}
+                        {deal.is_locked && (
+                          <LockClosedIcon title="Locked by manager" className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                        )}
+                      </div>
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)] truncate">
+                      {deal.account_name || deal.contact_name || 'Direct Deal'}
+                    </div>
+                    <div className="flex items-center justify-between pt-1 border-t border-[var(--border-subtle)]/60">
+                      <span className="font-mono font-bold text-xs text-[var(--text-primary)]">
+                        {formatInr(deal.value)}
+                      </span>
+                      <span className="text-[10px] font-mono text-[var(--text-muted)]">
+                        {deal.owner_name || 'Unassigned'}
+                      </span>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* New Deal Modal */}
+      {showNewModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+          <motion.form
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={CRM_MOTION.springSoft}
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!newTitle.trim() || !stages[0]) return;
+              createDealMutation.mutate({
+                pipeline: currentPipeline.id,
+                stage: stages[0].id,
+                title: newTitle.trim(),
+                value: Number(newValue || 0),
+              });
+            }}
+            className="w-full max-w-md p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4"
+          >
+            <h2 className="font-display text-lg font-bold">New Deal</h2>
+            <div>
+              <label className="form-label">Deal Title *</label>
+              <input
+                type="text"
+                required
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="e.g. Prestige Tower 3BHK / Annual Retainer"
+                className="form-input"
+              />
+            </div>
+            <div>
+              <label className="form-label">Estimated Value (INR)</label>
+              <input
+                type="number"
+                min="0"
+                value={newValue}
+                onChange={(e) => setNewValue(e.target.value)}
+                placeholder="150000"
+                className="form-input"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowNewModal(false)}
+                className="btn-secondary !text-xs !py-2.5 px-4 min-h-[44px]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={createDealMutation.isPending}
+                className="btn-primary !text-xs !py-2.5 px-5 min-h-[44px]"
+              >
+                {createDealMutation.isPending ? 'Creating...' : 'Create Deal'}
+              </button>
+            </div>
+          </motion.form>
+        </div>
+      )}
+
+      {/* Deal 360 Detail Drawer */}
+      <DealDetailDrawer
+        deal={activeDeal}
+        stages={stages}
+        onClose={() => setActiveDeal(null)}
+        onMoveStage={handleMoveStage}
+      />
+    </div>
+  );
+}
