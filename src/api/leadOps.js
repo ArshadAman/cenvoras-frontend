@@ -42,6 +42,14 @@ export const leadOpsApi = {
     api.post(`/lead-ops/campaigns/${campaignId}/import-preview/`, formData),
   commitLeadImport: (campaignId, payload) =>
     api.post(`/lead-ops/campaigns/${campaignId}/import-commit/`, payload),
+  getImportBatches: (campaignId) =>
+    api.get(`/lead-ops/campaigns/${campaignId}/import-batches/`),
+  downloadImportBatchErrorsCsv: (campaignId, batchId) =>
+    api.get(`/lead-ops/campaigns/${campaignId}/import-batches/${batchId}/errors-csv/`, {
+      responseType: 'blob',
+    }),
+  rollbackImportBatch: (campaignId, batchId) =>
+    api.post(`/lead-ops/campaigns/${campaignId}/import-batches/${batchId}/rollback/`),
 
   // Leads & Pipeline
   getLeads: (params) => api.get('/lead-ops/leads/', { params }),
