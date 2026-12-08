@@ -1,0 +1,294 @@
+import React, { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
+import {
+  ArrowPathIcon,
+  ArrowTrendingUpIcon,
+  BanknotesIcon,
+  BriefcaseIcon,
+  ExclamationTriangleIcon,
+  TrophyIcon,
+} from '@heroicons/react/24/outline';
+import { crmApi } from '../../api/crm';
+import { CRM_MOTION, TAP_FEEDBACK } from '../../styles/crmMotionTokens';
+import CrmOnboardingWizard from './CrmOnboardingWizard';
+
+const RANGES = [
+  { id: '7d', label: '7D' },
+  { id: '30d', label: '30D' },
+  { id: '90d', label: '90D' },
+  { id: 'all', label: 'All' },
+];
+
+function formatInr(val) {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0,
+  }).format(Number(val || 0));
+}
+
+export default function CrmDashboard() {
+  const [range, setRange] = useState('30d');
+  const queryClient = useQueryClient();
+
+  const settingsQuery = useQuery({
+    queryKey: ['crm', 'settings'],
+    queryFn: crmApi.getSettings,
+  });
+
+  const overviewQuery = useQuery({
+    queryKey: ['crm', 'analytics', 'overview', range],
+    queryFn: () => crmApi.getAnalyticsOverview(range, false),
+  });
+
+  const forecastQuery = useQuery({
+    queryKey: ['crm', 'analytics', 'forecast'],
+    queryFn: crmApi.getRevenueForecast,
+  });
+
+  const leaderboardQuery = useQuery({
+    queryKey: ['crm', 'analytics', 'leaderboard', range],
+    queryFn: () => crmApi.getRepLeaderboard(range),
+  });
+
+  if (settingsQuery.data && settingsQuery.data.onboarding_completed === false) {
+    return (
+      <CrmOnboardingWizard
+        onCompleted={() => {
+          queryClient.invalidateQueries({ queryKey: ['crm'] });
+        }}
+      />
+    );
+  }
+
+  const pipeline = overviewQuery.data?.pipeline || {};
+  const billing = overviewQuery.data?.agency_billing || {};
+  const funnel = overviewQuery.data?.stage_funnel || [];
+  const dispositions = overviewQuery.data?.call_dispositions || [];
+  const forecast = forecastQuery.data || {};
+  const leaderboard = leaderboardQuery.data?.leaderboard || [];
+
+  return (
+    <div className="space-y-6">
+      {/* Header & Range Controls */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="font-display font-extrabold text-[var(--text-primary)] tracking-tight text-[clamp(1.25rem,2.2vw,1.875rem)]">
+            CRM Smart Dashboard
+          </h1>
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
+            Live pipeline health, ML revenue forecast, cold-call outcomes &amp; agency billing
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="inline-flex p-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+            {RANGES.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                onClick={() => setRange(r.id)}
+                className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  range === r.id
+                    ? 'bg-[var(--text-primary)] text-[var(--bg-primary)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+          <motion.button
+            type="button"
+            {...TAP_FEEDBACK}
+            onClick={() => queryClient.invalidateQueries({ queryKey: ['crm', 'analytics'] })}
+            aria-label="Refresh dashboard"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] cursor-pointer"
+          >
+            <ArrowPathIcon className={`w-4 h-4 ${overviewQuery.isFetching ? 'animate-spin' : ''}`} />
+          </motion.button>
+        </div>
+      </div>
+
+      {/* KPI Bento Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={CRM_MOTION.standard}
+          className="p-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+        >
+          <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+            <span>Open Pipeline</span>
+            <BriefcaseIcon className="w-4 h-4 text-[var(--accent-primary)]" />
+          </div>
+          <div className="mt-2 font-mono font-tabular font-extrabold text-[clamp(1.4rem,2.4vw,2rem)] text-[var(--text-primary)]">
+            {formatInr(pipeline.open_value)}
+          </div>
+          <div className="mt-1 text-xs text-[var(--text-muted)]">
+            Weighted: <span className="font-semibold text-[var(--text-primary)]">{formatInr(pipeline.weighted_value)}</span> · {pipeline.open_count || 0} deals
+          </div>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...CRM_MOTION.standard, delay: 0.04 }}
+          className="p-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+        >
+          <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+            <span>Closed Won</span>
+            <ArrowTrendingUpIcon className="w-4 h-4 text-[var(--status-success)]" />
+          </div>
+          <div className="mt-2 font-mono font-tabular font-extrabold text-[clamp(1.4rem,2.4vw,2rem)] text-[var(--text-primary)]">
+            {formatInr(pipeline.won_value)}
+          </div>
+          <div className="mt-1 text-xs text-[var(--text-muted)]">
+            Win Rate: <span className="font-semibold text-[var(--status-success)]">{pipeline.win_rate_pct || 0}%</span> · {pipeline.won_count || 0} won
+          </div>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...CRM_MOTION.standard, delay: 0.08 }}
+          className="p-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+        >
+          <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+            <span>Agency Collections</span>
+            <BanknotesIcon className="w-4 h-4 text-[var(--accent-primary)]" />
+          </div>
+          <div className="mt-2 font-mono font-tabular font-extrabold text-[clamp(1.4rem,2.4vw,2rem)] text-[var(--text-primary)]">
+            {formatInr(billing.paid_total)}
+          </div>
+          <div className="mt-1 text-xs text-[var(--text-muted)]">
+            Outstanding: <span className="font-semibold text-[var(--text-primary)]">{formatInr(billing.outstanding_total)}</span> · {billing.accepted_quotes || 0}/{billing.total_quotes || 0} quotes
+          </div>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...CRM_MOTION.standard, delay: 0.12 }}
+          className="p-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+        >
+          <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
+            <span>Rotting Deals</span>
+            <ExclamationTriangleIcon className="w-4 h-4 text-[var(--status-warning)]" />
+          </div>
+          <div className="mt-2 font-mono font-tabular font-extrabold text-[clamp(1.4rem,2.4vw,2rem)] text-[var(--text-primary)]">
+            {pipeline.rotten_count || 0}
+          </div>
+          <div className="mt-1 text-xs text-[var(--text-muted)]">
+            Open deals inactive beyond stage threshold
+          </div>
+        </motion.div>
+      </div>
+
+      {/* ML Forecast & Stage Funnel */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-7 p-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-display text-base font-bold">ML 3-Month Revenue Forecast</h2>
+              <p className="text-xs text-[var(--text-muted)]">
+                Ridge trend + calibrated pipeline blend (no external AI keys)
+              </p>
+            </div>
+            {forecast.backtest_accuracy_pct != null && (
+              <span className="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-[var(--status-success-bg)] text-[var(--status-success)]">
+                {forecast.backtest_accuracy_pct}% Backtest Accuracy
+              </span>
+            )}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {(forecast.forecasts || []).map((f) => (
+              <div key={f.month_offset} className="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]">
+                <div className="text-[11px] font-mono text-[var(--text-muted)]">Month +{f.month_offset}</div>
+                <div className="mt-1 font-mono font-tabular text-lg font-bold text-[var(--text-primary)]">
+                  {formatInr(f.forecast_revenue)}
+                </div>
+                <div className="text-[11px] text-[var(--text-muted)] mt-1">
+                  Pipeline: {formatInr(f.weighted_pipeline)}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="lg:col-span-5 p-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] space-y-3">
+          <h2 className="font-display text-base font-bold">Open Stage Funnel</h2>
+          {funnel.length === 0 ? (
+            <p className="text-xs text-[var(--text-muted)] py-6 text-center">No open deals in pipeline yet.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {funnel.map((s) => (
+                <div key={s.stage_id} className="flex items-center justify-between text-xs p-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: s.color || '#3B82F6' }} />
+                    <span className="font-semibold truncate">{s.stage_name}</span>
+                  </div>
+                  <div className="font-mono font-tabular text-right shrink-0">
+                    <span className="font-bold">{s.count}</span> · {formatInr(s.total_value)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Rep Leaderboard & Call Dispositions */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-7 p-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] space-y-3">
+          <div className="flex items-center gap-2">
+            <TrophyIcon className="w-4 h-4 text-[var(--accent-primary)]" />
+            <h2 className="font-display text-base font-bold">Rep Leaderboard</h2>
+          </div>
+          {leaderboard.length === 0 ? (
+            <p className="text-xs text-[var(--text-muted)] py-4">No rep activity recorded in this window.</p>
+          ) : (
+            <div className="space-y-2">
+              {leaderboard.slice(0, 8).map((rep, idx) => (
+                <div key={rep.user_id} className="flex items-center justify-between p-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-6 h-6 rounded-full bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] font-mono font-bold flex items-center justify-center shrink-0">
+                      {idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="font-semibold truncate">{rep.name}</div>
+                      <div className="text-[11px] text-[var(--text-muted)]">
+                        {rep.calls_made} calls ({rep.interested_rate_pct}% interested)
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right font-mono font-tabular shrink-0">
+                    <div className="font-bold">{formatInr(rep.revenue_closed)}</div>
+                    <div className="text-[11px] text-[var(--text-muted)]">{rep.deals_won} won</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="lg:col-span-5 p-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] space-y-3">
+          <h2 className="font-display text-base font-bold">Cold Call Dispositions</h2>
+          {dispositions.length === 0 ? (
+            <p className="text-xs text-[var(--text-muted)] py-4">No cold calls logged in this window.</p>
+          ) : (
+            <div className="space-y-2">
+              {dispositions.map((d) => (
+                <div key={d.outcome} className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs">
+                  <span className="capitalize font-medium">{(d.outcome || 'unknown').replace('_', ' ')}</span>
+                  <span className="font-mono font-bold">{d.count}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
