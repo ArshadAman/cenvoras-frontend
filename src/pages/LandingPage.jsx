@@ -172,8 +172,16 @@ const FAQ_ITEMS = [
     a: 'Yes, 100%. Cenvora comes with a built-in 1-Click Tally XML Export engine. At month-end, your accountant clicks one button to download sales, purchases, bank receipts, and journals, and imports the file directly into TallyPrime cleanly. Your CA does not have to learn or touch anything new.',
   },
   {
-    q: 'Can we customize Cenvora or choose only specific modules?',
-    a: 'Yes. With our Custom ERP plan, you don\'t have to pay for modules you don\'t use. You can pick only the workflows your business needs, request custom features or reports, and even add your own branding and domain. Contact our sales team on WhatsApp for a tailored quote.',
+    q: 'If I buy only CRM (or only ERP), can my team access the other one?',
+    a: 'No. Your subscription unlocks the exact product you choose — Cenvora ERP, Cenvora CRM, or the ERP + CRM Bundle. You can upgrade to the Bundle anytime from your billing settings in one click.',
+  },
+  {
+    q: 'How is Cenvora CRM different from Cenvora ERP billing?',
+    a: 'Cenvora ERP handles product SKUs, multi-warehouse stock, and double-entry accounting. Cenvora CRM is built for agencies and sales teams with cold-calling queues, Kanban deal pipelines, and service/milestone proposals — no inventory setup required.',
+  },
+  {
+    q: 'Can we customize Cenvora ERP or CRM, or choose only specific modules?',
+    a: 'Yes. With our Custom ERP and Custom CRM plans, you only pay for the modules you use. You can pick specific workflows, request custom fields or reports, and even add your own branding and domain. Contact our sales team on WhatsApp for a tailored quote.',
   },
   {
     q: 'How many devices and team members can use Cenvora?',
@@ -227,6 +235,7 @@ const FaqAccordion = () => {
 // ======= Main Landing Page =======
 export default function LandingPage() {
   const [isCalendlyOpen, setIsCalendlyOpen] = useState(false);
+  const [billingCycle, setBillingCycle] = useState('annual'); // 'semiannual' | 'annual'
   const [copiedField, setCopiedField] = useState(null);
 
   const handleCopyDemo = (field, value) => {
@@ -245,10 +254,10 @@ export default function LandingPage() {
       applicationCategory: 'BusinessApplication',
       operatingSystem: 'Web, Android, iOS, Windows, Mac',
       url: siteUrl,
-      description: 'GST billing and stock management software for Indian businesses. Available in 6-month Growth, Pro Annual cloud plans, or modular Custom ERP.',
+      description: 'Unified cloud ERP and CRM for Indian businesses and agencies. GST billing, inventory, Tally export, cold-calling CRM, Kanban deals, and agency billing.',
       offers: {
         '@type': 'Offer',
-        price: '17999',
+        price: '23988',
         priceCurrency: 'INR',
       },
     },
@@ -266,8 +275,8 @@ export default function LandingPage() {
   return (
     <div className="font-body text-[var(--text-primary)] bg-[var(--bg-primary)] min-h-[100dvh]">
       <Seo
-        title="Cenvora — Run Your Business & GST Billing From The Cloud"
-        description="Run your business and billing from the cloud without changing your CA. GST invoices, live stock, and customer ledgers with 1-click Tally export."
+        title="Cenvora — Cloud ERP, GST Billing & Agency CRM"
+        description="Run your sales pipeline or your entire business without switching tools. Choose Cenvora ERP, Cenvora CRM, or bundle both and save up to ₹1,498/month."
         canonicalPath="/"
         structuredData={structuredData}
       />
@@ -301,7 +310,7 @@ export default function LandingPage() {
             >
               <span className="eyebrow-pill font-mono">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)]" />
-                Built for Indian SMEs &amp; Distributors
+                One Platform · ERP, CRM, or Both
               </span>
             </motion.div>
 
@@ -311,8 +320,8 @@ export default function LandingPage() {
               transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
               className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[var(--text-primary)] leading-[1.08]"
             >
-              Run your business and billing from the cloud.{' '}
-              <span className="text-[var(--accent-primary)]">Without changing your CA.</span>
+              Run your sales pipeline or your entire business.{' '}
+              <span className="text-[var(--accent-primary)]">Without switching tools.</span>
             </motion.h1>
 
             <motion.p
@@ -321,7 +330,7 @@ export default function LandingPage() {
               transition={{ duration: 0.7, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
               className="mt-5 text-base sm:text-lg text-[var(--text-muted)] max-w-lg leading-relaxed"
             >
-              GST invoices, live stock, and customer ledgers with 1-click Tally export for your accountant. Zero remote-desktop lag. No per-user traps.
+              Choose <strong>Cenvora ERP</strong> for GST billing, live stock &amp; 1-click Tally export, <strong>Cenvora CRM</strong> for cold calling, deals &amp; agency proposals, or <strong>bundle both</strong> and save up to ₹1,498/month.
             </motion.p>
 
             {/* CTAs */}
@@ -331,23 +340,23 @@ export default function LandingPage() {
               transition={{ duration: 0.7, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
               className="mt-8 flex flex-col sm:flex-row items-start gap-3.5"
             >
-              <button
-                onClick={() => setIsCalendlyOpen(true)}
+              <Link
+                to="/signup"
                 className="btn-pill-cta group"
               >
-                <span>Book a Free Demo</span>
+                <span>Start 14-Day Free Trial</span>
                 <span className="btn-pill-icon bg-black/15 dark:bg-black/20 group-hover:translate-x-0.5 group-hover:-translate-y-[1px]">
                   <ArrowRightIcon className="w-4 h-4" />
                 </span>
-              </button>
+              </Link>
 
               <a
-                href="https://wa.me/918456966867?text=Hi%20Cenvora%2C%20I%20would%20like%20to%20see%20a%20quick%20demo%20of%20the%20billing%20software."
+                href="https://wa.me/918456966867?text=Hi%20Cenvora%2C%20I%20would%20like%20to%20discuss%20Cenvora%20ERP%2C%20CRM%2C%20or%20a%20Custom%20plan."
                 target="_blank"
                 rel="noreferrer"
                 className="btn-pill-cta-secondary group"
               >
-                <span>Chat on WhatsApp</span>
+                <span>Talk on WhatsApp</span>
                 <span className="btn-pill-icon bg-[var(--bg-primary)] border border-[var(--border-subtle)] group-hover:translate-x-0.5 group-hover:-translate-y-[1px]">
                   <ArrowRightIcon className="w-4 h-4 text-[var(--accent-primary)]" />
                 </span>
@@ -363,11 +372,11 @@ export default function LandingPage() {
             >
               <span className="flex items-center gap-1.5 font-mono">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)]" />
-                1-Click Tally Export
+                No credit card required
               </span>
               <span className="flex items-center gap-1.5 font-mono">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)]" />
-                No monthly per-user fees
+                1-Click Tally XML Export
               </span>
               <span className="flex items-center gap-1.5 font-mono">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent-primary)]" />
@@ -670,157 +679,208 @@ export default function LandingPage() {
       <section id="pricing" className="relative z-10 py-24 border-t border-[var(--border-subtle)] px-6 bg-[var(--bg-primary)]">
         <div className="max-w-5xl mx-auto">
           <Reveal>
-            <div className="max-w-2xl mx-auto text-center mb-16">
+            <div className="max-w-2xl mx-auto text-center mb-10">
               <span className="eyebrow-pill font-mono mb-4">Transparent Pricing</span>
               <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-[var(--text-primary)] tracking-tight">
-                Simple plans that scale with your business
+                Pay only for the workspace you need
               </h2>
               <p className="mt-3 text-[var(--text-muted)] text-sm sm:text-base font-body">
-                Start with a 14-day free trial. Lock in full cloud ERP access on a 6-month or annual plan, or customize Cenvora around your exact workflow.
+                Start with a 14-day free trial. Choose <strong>Cenvora ERP</strong>, <strong>Cenvora CRM</strong>, or bundle both together and save up to ₹1,498/month.
               </p>
+
+              {/* Billing Cycle Toggle */}
+              <div className="mt-7 inline-flex items-center p-1.5 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+                <button
+                  type="button"
+                  onClick={() => setBillingCycle('semiannual')}
+                  className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all min-h-[40px] cursor-pointer ${
+                    billingCycle === 'semiannual'
+                      ? 'bg-[var(--text-primary)] text-[var(--bg-primary)] shadow-sm'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  6-Month Plan
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBillingCycle('annual')}
+                  className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all min-h-[40px] flex items-center gap-2 cursor-pointer ${
+                    billingCycle === 'annual'
+                      ? 'bg-[var(--text-primary)] text-[var(--bg-primary)] shadow-sm'
+                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <span>1-Year Plan</span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[var(--accent-primary)] text-[var(--text-on-accent)]">
+                    Save 20%
+                  </span>
+                </button>
+              </div>
             </div>
           </Reveal>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
-            {/* Tier 1: Growth (6-Month Cloud Plan) */}
+            {/* Card 1: Cenvora ERP */}
             <Reveal delay={0}>
               <div className="h-full p-7 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] backdrop-blur-md flex flex-col justify-between hover:border-[var(--accent-primary)] transition-all">
                 <div>
-                  <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] font-mono">6-Month Cloud Plan</div>
-                  <h3 className="font-display text-xl font-bold text-[var(--text-primary)] mt-1">Growth</h3>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] font-mono">cenvora.co.in</div>
+                  <h3 className="font-display text-xl font-bold text-[var(--text-primary)] mt-1">Cenvora ERP</h3>
                   <p className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed font-body">
-                    Full Cenvora Cloud ERP access with semi-annual flexibility — ideal for growing shops and distributors.
+                    Full GST billing, multi-warehouse stock, double-entry ledger &amp; Tally export for distributors and businesses.
                   </p>
 
                   <div className="mt-6 pb-6 border-b border-[var(--border-subtle)]">
                     <div className="flex items-baseline gap-1.5">
-                      <span className="text-3xl font-extrabold text-[var(--text-primary)] font-mono font-tabular">₹2,500</span>
+                      <span className="text-3xl font-extrabold text-[var(--text-primary)] font-mono font-tabular">
+                        {billingCycle === 'annual' ? '₹1,999' : '₹2,499'}
+                      </span>
                       <span className="text-xs text-[var(--text-muted)] font-medium">/month</span>
                     </div>
-                    <div className="text-xs text-[var(--text-muted)] mt-0.5 font-medium">Billed ₹15,000 every 6 months</div>
-                    <div className="mt-4 p-3.5 bg-[var(--bg-primary)] rounded-xl text-xs space-y-1.5 text-[var(--text-muted)] border border-[var(--border-subtle)] font-mono font-tabular">
-                      <div className="flex justify-between"><span>All Core Modules:</span><span className="text-[var(--text-primary)] font-medium">Included</span></div>
-                      <div className="flex justify-between"><span>Cloud Hosting &amp; Backups:</span><span className="text-[var(--text-primary)] font-medium">Included</span></div>
+                    <div className="text-xs text-[var(--text-muted)] mt-0.5 font-medium">
+                      {billingCycle === 'annual' ? 'Billed ₹23,988/year (Save ₹6,000 vs 6-mo)' : 'Billed ₹14,994 every 6 months'}
                     </div>
                   </div>
 
                   <ul className="mt-6 space-y-2.5 text-xs text-[var(--text-muted)]">
-                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Full GST billing, e-invoicing &amp; stock management</li>
-                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Unlimited invoices &amp; generous team logins</li>
-                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> 1-Click Tally XML Export for your CA</li>
-                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Automated daily cloud backups &amp; GST updates</li>
-                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> WhatsApp &amp; email support</li>
+                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Full GST billing, e-invoicing &amp; batch/FEFO stock</li>
+                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Multi-warehouse transfers &amp; double-entry ledger</li>
+                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> 1-Click Tally XML Export &amp; GSTR-1/3B reports</li>
+                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> HRMS &amp; Employee Portal included</li>
+                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Automated daily cloud backups</li>
                   </ul>
                 </div>
 
                 <div className="mt-8 pt-4">
                   <Link
-                    to="/signup"
+                    to="/signup?product=erp"
                     className="btn-secondary !text-xs !py-3 w-full text-center block cursor-pointer"
                   >
-                    Start 14-Day Free Trial
+                    Start ERP Trial
                   </Link>
                 </div>
               </div>
             </Reveal>
 
-            {/* Tier 2: Pro Annual (Best Value / Highlighted) */}
-            <Reveal delay={0.1}>
-              <div className="bezel-shell h-full relative">
-                {/* Centered Badge */}
-                <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-xs font-black uppercase rounded-full shadow-[0_8px_20px_-6px_rgba(0,0,0,0.28)] flex items-center gap-1.5 whitespace-nowrap z-20">
-                  <SparklesIcon className="w-3.5 h-3.5" />
-                  Save 20% · Best Value
-                </div>
-                <div className="bezel-core h-full p-7 border-2 border-[var(--accent-primary)] flex flex-col justify-between">
-
-                <div>
-                  <div className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)] font-mono">Annual Cloud Plan</div>
-                  <h3 className="font-display text-xl font-bold text-[var(--text-primary)] mt-1">Pro Annual</h3>
-                  <p className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed font-body">
-                    Everything in Growth with our annual commitment discount — built for established businesses.
-                  </p>
-
-                  <div className="mt-6 pb-6 border-b border-[var(--border-subtle)]">
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-3xl font-extrabold text-[var(--text-primary)] font-mono font-tabular">₹1,999</span>
-                      <span className="text-xs text-[var(--text-muted)] font-medium">/month</span>
-                    </div>
-                    <div className="text-xs text-[var(--accent-primary)] mt-0.5 font-bold">Billed ₹23,988/year (Save ₹6,012 vs Growth)</div>
-                    <div className="mt-4 p-3.5 bg-[var(--bg-primary)] rounded-xl text-xs space-y-1.5 text-[var(--text-muted)] border border-[var(--border-subtle)] font-mono font-tabular">
-                      <div className="flex justify-between"><span>Annual Discount:</span><span className="text-[var(--accent-primary)] font-medium">20% Off (₹6,012 saved)</span></div>
-                      <div className="flex justify-between"><span>All Core Modules:</span><span className="text-[var(--text-primary)] font-medium">Included</span></div>
-                    </div>
-                  </div>
-
-                  <ul className="mt-6 space-y-2.5 text-xs text-[var(--text-primary)] font-medium">
-                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Everything in Growth — all ERP &amp; inventory modules</li>
-                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Priority onboarding &amp; data import assistance</li>
-                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> 1-Click Tally XML Export for your CA</li>
-                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Automated daily cloud backups &amp; GST updates</li>
-                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Priority WhatsApp support</li>
-                  </ul>
-                </div>
-
-                <div className="mt-8 pt-4">
-                  <Link
-                    to="/signup"
-                    className="btn-primary !text-xs !py-3 w-full text-center block shadow-md cursor-pointer"
-                  >
-                    Start 14-Day Free Trial
-                  </Link>
-                </div>
-              </div>
-              </div>
-            </Reveal>
-
-            {/* Tier 3: Custom ERP (Contact Sales) */}
-            <Reveal delay={0.2}>
+            {/* Card 2: Cenvora CRM */}
+            <Reveal delay={0.05}>
               <div className="h-full p-7 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] backdrop-blur-md flex flex-col justify-between hover:border-[var(--accent-primary)] transition-all">
                 <div>
-                  <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] font-mono">Modular &amp; Tailored</div>
-                  <h3 className="font-display text-xl font-bold text-[var(--text-primary)] mt-1">Custom ERP</h3>
+                  <div className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)] font-mono">crm.cenvora.co.in</div>
+                  <h3 className="font-display text-xl font-bold text-[var(--text-primary)] mt-1">Cenvora CRM</h3>
                   <p className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed font-body">
-                    Don&apos;t need all modules, or need extra features built specifically for your trade? Customize Cenvora to your exact needs.
+                    Cold-calling queues, Kanban deals, 360° timelines, web lead forms &amp; milestone proposals for any agency.
                   </p>
 
                   <div className="mt-6 pb-6 border-b border-[var(--border-subtle)]">
-                    <div className="text-3xl font-extrabold text-[var(--text-primary)] font-mono font-tabular">Custom Quote</div>
-                    <div className="text-xs text-[var(--text-muted)] mt-0.5 font-medium">Pay only for the modules &amp; features you need</div>
-                    <div className="mt-4 p-3.5 bg-[var(--bg-primary)] rounded-xl text-xs space-y-1.5 text-[var(--text-muted)] border border-[var(--border-subtle)] font-mono font-tabular">
-                      <div className="flex justify-between"><span>Module Selection:</span><span className="text-[var(--text-primary)] font-medium">Pick What You Need</span></div>
-                      <div className="flex justify-between"><span>Custom Workflows:</span><span className="text-[var(--accent-primary)] font-medium">Built to Order</span></div>
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-3xl font-extrabold text-[var(--text-primary)] font-mono font-tabular">
+                        {billingCycle === 'annual' ? '₹1,999' : '₹2,499'}
+                      </span>
+                      <span className="text-xs text-[var(--text-muted)] font-medium">/month</span>
+                    </div>
+                    <div className="text-xs text-[var(--text-muted)] mt-0.5 font-medium">
+                      {billingCycle === 'annual' ? 'Billed ₹23,988/year (Save ₹6,000 vs 6-mo)' : 'Billed ₹14,994 every 6 months'}
                     </div>
                   </div>
 
                   <ul className="mt-6 space-y-2.5 text-xs text-[var(--text-muted)]">
-                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Remove modules you don&apos;t use for leaner pricing</li>
-                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Add custom features, reports, or trade-specific workflows</li>
-                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Custom domain (erp.yourbrand.com) &amp; white-label PDFs</li>
-                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Custom API integrations &amp; Tally/Excel migration help</li>
-                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Dedicated founder &amp; engineering support</li>
+                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Cold-calling queues, scripts &amp; manager approvals</li>
+                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Multi-pipeline Kanban deals &amp; custom fields</li>
+                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Agency service quotes (PDF + online approval)</li>
+                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Milestone/retainer billing &amp; web lead forms</li>
+                    <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> CRM Smart Dashboard &amp; revenue forecasting</li>
                   </ul>
                 </div>
 
                 <div className="mt-8 pt-4">
-                  <a
-                    href="https://wa.me/918456966867?text=Hi%20Cenvora%20Team%2C%20I%20am%20interested%20in%20a%20Custom%20ERP%20plan%20and%20would%20like%20to%20discuss%20modules%20and%20pricing%20for%20my%20business."
-                    target="_blank"
-                    rel="noreferrer"
+                  <Link
+                    to="/signup?product=crm"
                     className="btn-secondary !text-xs !py-3 w-full text-center block cursor-pointer"
                   >
-                    Contact Sales on WhatsApp
-                  </a>
-                  <Link
-                    to="/contact"
-                    className="mt-2.5 block text-center text-[11px] font-medium text-[var(--text-muted)] hover:text-[var(--accent-primary)] transition-colors"
-                  >
-                    Or send us a message via contact form →
+                    Start CRM Trial
                   </Link>
+                </div>
+              </div>
+            </Reveal>
+
+            {/* Card 3: ERP + CRM Bundle (Best Value / Highlighted) */}
+            <Reveal delay={0.1}>
+              <div className="bezel-shell h-full relative">
+                <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-xs font-black uppercase rounded-full shadow-[0_8px_20px_-6px_rgba(0,0,0,0.28)] flex items-center gap-1.5 whitespace-nowrap z-20">
+                  <SparklesIcon className="w-3.5 h-3.5" />
+                  {billingCycle === 'annual' ? 'Best Value · Save ₹998/mo' : 'Best Value · Save ₹1,498/mo'}
+                </div>
+                <div className="bezel-core h-full p-7 border-2 border-[var(--accent-primary)] flex flex-col justify-between">
+                  <div>
+                    <div className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)] font-mono">ERP + CRM Suite</div>
+                    <h3 className="font-display text-xl font-bold text-[var(--text-primary)] mt-1">ERP + CRM Bundle</h3>
+                    <p className="text-xs text-[var(--text-muted)] mt-1 leading-relaxed font-body">
+                      Unlock both Cenvora ERP and Cenvora CRM under one unified login and shared HRMS team setup.
+                    </p>
+
+                    <div className="mt-6 pb-6 border-b border-[var(--border-subtle)]">
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-3xl font-extrabold text-[var(--text-primary)] font-mono font-tabular">
+                          {billingCycle === 'annual' ? '₹3,000' : '₹3,500'}
+                        </span>
+                        <span className="text-xs text-[var(--text-muted)] font-medium">/month</span>
+                      </div>
+                      <div className="text-xs text-[var(--accent-primary)] mt-0.5 font-bold">
+                        {billingCycle === 'annual'
+                          ? 'Billed ₹36,000/year (vs ₹47,976 separately)'
+                          : 'Billed ₹21,000 every 6 months (vs ₹29,988 separately)'}
+                      </div>
+                    </div>
+
+                    <ul className="mt-6 space-y-2.5 text-xs text-[var(--text-primary)] font-medium">
+                      <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Full Cenvora ERP (cenvora.co.in) access</li>
+                      <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Full Cenvora CRM (crm.cenvora.co.in) access</li>
+                      <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Shared HRMS, Employee Portal &amp; team logins</li>
+                      <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Optional CRM-to-ERP ledger &amp; billing sync</li>
+                      <li className="flex items-center gap-2"><CheckIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" /> Priority WhatsApp &amp; onboarding support</li>
+                    </ul>
+                  </div>
+
+                  <div className="mt-8 pt-4">
+                    <Link
+                      to="/signup?product=bundle"
+                      className="btn-primary !text-xs !py-3 w-full text-center block shadow-md cursor-pointer"
+                    >
+                      Start Bundle Trial
+                    </Link>
+                  </div>
                 </div>
               </div>
             </Reveal>
           </div>
+
+          {/* Custom ERP / Custom CRM Banner */}
+          <Reveal delay={0.12}>
+            <div className="mt-8 p-6 sm:p-8 rounded-3xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] backdrop-blur-md flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+              <div className="space-y-1.5 max-w-2xl">
+                <div className="text-xs font-semibold uppercase tracking-wider text-[var(--accent-primary)] font-mono">
+                  Modular &amp; Tailored · Custom ERP / Custom CRM
+                </div>
+                <h3 className="font-display text-lg sm:text-xl font-bold text-[var(--text-primary)]">
+                  Need Custom ERP, Custom CRM, or White-Label Workflows?
+                </h3>
+                <p className="text-xs sm:text-sm text-[var(--text-muted)] font-body leading-relaxed">
+                  Remove modules you don&apos;t use for leaner pricing, request custom fields or integrations, or set up your own domain (<span className="font-mono">crm.yourbrand.com</span>).
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0 w-full md:w-auto">
+                <a
+                  href="https://wa.me/918456966867?text=Hi%20Cenvora%20Team%2C%20I%20am%20interested%20in%20a%20Custom%20ERP%20or%20Custom%20CRM%20plan%20for%20my%20business."
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-secondary !text-xs !py-3 px-5 text-center whitespace-nowrap cursor-pointer"
+                >
+                  Request Custom Quote on WhatsApp
+                </a>
+              </div>
+            </div>
+          </Reveal>
 
           {/* Try Before Spending a Single Rupee */}
           <Reveal delay={0.15}>
