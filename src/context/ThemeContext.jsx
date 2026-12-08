@@ -7,9 +7,32 @@ const ThemeContext = createContext({
   setTheme: () => {},
 });
 
+function readSharedThemeCookie() {
+  try {
+    const match = document.cookie.match(/(?:^|;\s*)cenvora_theme=(dark|light)(?:;|$)/);
+    return match ? match[1] : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSharedThemeCookie(newTheme) {
+  try {
+    const host = (window.location.hostname || '').toLowerCase();
+    const domainAttr = host.endsWith('.cenvora.co.in') || host === 'cenvora.co.in'
+      ? '; domain=.cenvora.co.in'
+      : '';
+    document.cookie = `cenvora_theme=${newTheme}; path=/; max-age=31536000; SameSite=Lax${domainAttr}`;
+  } catch {}
+}
+
 export function ThemeProvider({ children }) {
   const [theme, setThemeState] = useState(() => {
     try {
+      const cookieTheme = readSharedThemeCookie();
+      if (cookieTheme === 'dark' || cookieTheme === 'light') {
+        return cookieTheme;
+      }
       const saved = localStorage.getItem('cenvora_theme');
       if (saved === 'dark' || saved === 'light') {
         return saved;
@@ -73,6 +96,7 @@ export function ThemeProvider({ children }) {
     try {
       localStorage.setItem('cenvora_theme', newTheme);
     } catch {}
+    writeSharedThemeCookie(newTheme);
     applyThemeToDOM(newTheme, true);
   }, [applyThemeToDOM]);
 
