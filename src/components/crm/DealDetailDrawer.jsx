@@ -199,9 +199,9 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
           </div>
 
           {/* Body */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-            {/* Stage Switcher Card */}
-            <div className="p-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/60 space-y-2.5">
+          <div className="flex-1 overflow-y-auto p-5 space-y-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+            {/* Stage Switcher */}
+            <div className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--text-muted)]">
                   Pipeline Stage
@@ -398,11 +398,11 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
                   No activity recorded yet. Add a note or move stages above.
                 </p>
               ) : (
-                <div className="space-y-2">
+                <div className="divide-y divide-[var(--border-subtle)]">
                   {(activitiesQuery.data?.results || activitiesQuery.data || []).map((act) => (
                     <div
                       key={act.id}
-                      className="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-xs space-y-1"
+                      className="py-3 first:pt-1 last:pb-1 text-xs space-y-1"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-[var(--text-primary)]">{act.subject}</span>

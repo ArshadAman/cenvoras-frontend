@@ -74,13 +74,13 @@ export default function CrmTasks() {
       {items.length === 0 ? (
         <p className="text-xs text-[var(--text-muted)] py-4 text-center">All clear here.</p>
       ) : (
-        <div className="space-y-2.5">
+        <div className="divide-y divide-[var(--border-subtle)]">
           {items.map((t) => (
             <motion.div
               key={t.id}
               layout
               transition={CRM_MOTION.springResponsive}
-              className="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] flex items-start justify-between gap-3"
+              className="py-3 first:pt-1 last:pb-1 flex items-start justify-between gap-3"
             >
               <div className="min-w-0 space-y-1">
                 <div className="text-xs font-bold text-[var(--text-primary)]">{t.title}</div>

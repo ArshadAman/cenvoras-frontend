@@ -250,9 +250,9 @@ export default function CrmDashboard() {
           {funnel.length === 0 ? (
             <p className="text-xs text-[var(--text-muted)] py-6 text-center">No open deals in pipeline yet.</p>
           ) : (
-            <div className="space-y-2.5">
+            <div className="divide-y divide-[var(--border-subtle)]">
               {funnel.map((s) => (
-                <div key={s.stage_id} className="flex items-center justify-between text-xs p-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)]">
+                <div key={s.stage_id} className="flex items-center justify-between text-xs py-2.5 first:pt-1 last:pb-1">
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: s.color || '#3B82F6' }} />
                     <span className="font-semibold truncate">{s.stage_name}</span>
@@ -277,9 +277,9 @@ export default function CrmDashboard() {
           {leaderboard.length === 0 ? (
             <p className="text-xs text-[var(--text-muted)] py-4">No rep activity recorded in this window.</p>
           ) : (
-            <div className="space-y-2">
+            <div className="divide-y divide-[var(--border-subtle)]">
               {leaderboard.slice(0, 8).map((rep, idx) => (
-                <div key={rep.user_id} className="flex items-center justify-between p-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs">
+                <div key={rep.user_id} className="flex items-center justify-between py-2.5 first:pt-1 last:pb-1 text-xs">
                   <div className="flex items-center gap-3 min-w-0">
                     <span className="w-6 h-6 rounded-full bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] font-mono font-bold flex items-center justify-center shrink-0">
                       {idx + 1}
@@ -337,12 +337,12 @@ export default function CrmDashboard() {
           {dispositions.length === 0 ? (
             <p className="text-xs text-[var(--text-muted)] py-4">No cold calls logged in this window.</p>
           ) : (
-            <div className="space-y-2">
+            <div className="divide-y divide-[var(--border-subtle)]">
               {dispositions.map((d) => (
                 <Link
                   key={d.outcome}
                   to={d.outcome === 'callback' ? '/crm/tasks' : '/lead-ops/dashboard'}
-                  className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/40 text-xs transition-colors"
+                  className="flex items-center justify-between py-2.5 first:pt-1 last:pb-1 hover:text-[var(--accent-primary)] text-xs transition-colors"
                 >
                   <span className="capitalize font-medium">{(d.outcome || 'unknown').replace('_', ' ')}</span>
                   <span className="font-mono font-bold">{d.count}</span>
