@@ -483,6 +483,7 @@ function App() {
           <Route path="/crm/settings" element={<CrmSettingsPage />} />
           <Route path="/lead-ops/dashboard" element={<ModuleProtectedRoute moduleKey="lead_ops"><LeadOpsDashboard /></ModuleProtectedRoute>} />
           <Route path="/lead-ops/groups" element={<ModuleProtectedRoute moduleKey="lead_ops"><EmployeeGroups /></ModuleProtectedRoute>} />
+          <Route path="/crm/lead-groups" element={<Navigate to="/lead-ops/groups" replace />} />
           <Route path="/lead-ops/campaigns/:id" element={<ModuleProtectedRoute moduleKey="lead_ops" allowEmployeeCoordinator><CampaignBoard /></ModuleProtectedRoute>} />
         </Route>
 

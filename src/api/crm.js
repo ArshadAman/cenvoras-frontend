@@ -35,6 +35,7 @@ export const crmApi = {
   listDeals: (params) => api.get('/crm/deals/', { params }).then((r) => r.data),
   createDeal: (data) => api.post('/crm/deals/', data).then((r) => r.data),
   updateDeal: (id, data) => api.patch(`/crm/deals/${id}/`, data).then((r) => r.data),
+  deleteDeal: (id) => api.delete(`/crm/deals/${id}/`).then((r) => r.data),
   moveDealStage: (id, stageId, lostReason = '') =>
     api.post(`/crm/deals/${id}/move-stage/`, { stage_id: stageId, lost_reason: lostReason }).then((r) => r.data),
   convertLead: (leadId, payload) =>
