@@ -37,56 +37,63 @@ function StatCard({ icon: Icon, iconBg, iconColor, label, value, sub }) {
   );
 }
 
+function formatShortTime(val) {
+  if (!val) return '';
+  const match = String(val).match(/^(\d{2}):(\d{2})/);
+  if (!match) return String(val).split('.')[0];
+  const h = Number(match[1]);
+  const m = match[2];
+  const period = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 || 12;
+  return `${h12}:${m} ${period}`;
+}
+
 // ─── Task Details Modal ─────────────────────────────────────────────────────
 function TaskDetailsModal({ isOpen, onClose, task, onStatusChange = null }) {
-  if (!isOpen || !task) return null;
-  const isOverdue = task.status !== "completed" && task.deadline && new Date(task.deadline) < new Date(new Date().setHours(0,0,0,0));
-  
+  const isOverdue = Boolean(
+    task && task.status !== "completed" && task.deadline && new Date(task.deadline) < new Date(new Date().setHours(0,0,0,0))
+  );
+
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
-      <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-2xl w-full max-w-lg shadow-2xl my-8 animate-fade-up">
-        <div className="flex justify-between items-center p-5 border-b border-[var(--border-default)]">
-          <span className="text-xs uppercase tracking-widest text-[var(--accent-primary)] font-bold">Task Details</span>
-          <button type="button" onClick={onClose} className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition cursor-pointer"><XMarkIcon className="w-5 h-5" /></button>
-        </div>
-        
-        <div className="p-6 space-y-6">
-          <div>
-            <h3 className="text-xl font-bold text-[var(--text-primary)] leading-snug">{task.title}</h3>
-            <div className="flex flex-wrap items-center gap-2 mt-3">
-              <span className={`px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider ${
-                task.status === "completed" 
-                  ? "bg-green-500/10 text-green-400 border border-green-500/20" 
-                  : task.status === "in_progress"
-                  ? "bg-[var(--status-warning-bg)] text-[var(--status-warning)] border border-[var(--status-warning-border)]"
-                  : "bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-subtle)]"
-              }`}>
-                {task.status.replace("_", " ")}
+    <AppleModal
+      isOpen={Boolean(isOpen && task)}
+      onClose={onClose}
+      title={task?.title || 'Task Details'}
+      subtitle={task?.assigned_by_name ? `Assigned by ${task.assigned_by_name}` : 'Assigned by HR System'}
+      eyebrow="Task Details"
+      icon={BriefcaseIcon}
+      maxWidth="max-w-lg"
+    >
+      {task && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider ${
+              task.status === "completed" 
+                ? "bg-[var(--status-success-bg)] text-[var(--status-success)] border border-[var(--status-success-border)]" 
+                : task.status === "in_progress"
+                ? "bg-[var(--status-warning-bg)] text-[var(--status-warning)] border border-[var(--status-warning-border)]"
+                : "bg-[var(--bg-elevated)] text-[var(--text-muted)] border border-[var(--border-subtle)]"
+            }`}>
+              {task.status.replace("_", " ")}
+            </span>
+            {isOverdue && (
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--status-danger-bg)] text-[var(--status-danger)] border border-[var(--status-danger-border)] uppercase tracking-wider">
+                Overdue
               </span>
-              
-              {isOverdue && (
-                <span className="px-2.5 py-0.5 rounded text-xs font-bold bg-rose-500/10 text-rose-400 border border-rose-500/20 animate-pulse uppercase tracking-wider">
-                  Overdue
-                </span>
-              )}
-            </div>
+            )}
           </div>
-          
+
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/40 p-4 space-y-4">
             {task.description ? (
               <div>
                 <span className="text-xs uppercase font-semibold tracking-wider text-[var(--text-muted)] block mb-1">Description</span>
-                <p className="text-sm text-[var(--text-secondary)] whitespace-pre-wrap">{task.description}</p>
+                <p className="text-sm text-[var(--text-secondary)] whitespace-pre-wrap leading-relaxed">{task.description}</p>
               </div>
             ) : (
               <p className="text-sm text-[var(--text-muted)] italic">No description provided for this task.</p>
             )}
-            
+
             <div className="grid grid-cols-2 gap-4 pt-4 border-t border-[var(--border-subtle)] text-sm">
-              <div>
-                <span className="text-xs uppercase font-semibold tracking-wider text-[var(--text-muted)] block mb-0.5">Assigned By</span>
-                <span className="font-semibold text-[var(--text-primary)]">{task.assigned_by_name || "HR System"}</span>
-              </div>
               <div>
                 <span className="text-xs uppercase font-semibold tracking-wider text-[var(--text-muted)] block mb-0.5">Deadline</span>
                 <span className={`font-mono font-semibold ${isOverdue ? "text-[var(--status-danger)] font-bold" : "text-[var(--accent-primary)]"}`}>
@@ -99,26 +106,27 @@ function TaskDetailsModal({ isOpen, onClose, task, onStatusChange = null }) {
               </div>
             </div>
           </div>
-          
-          {/* Action buttons */}
+
           <div className="pt-4 border-t border-[var(--border-subtle)] flex justify-end gap-3">
             {onStatusChange && task.status !== "completed" && (
               <>
                 {task.status === "pending" && (
-                  <button onClick={() => onStatusChange(task.id, "in_progress")} className="btn-warning text-xs px-4 py-2 rounded-xl">
+                  <button onClick={() => onStatusChange(task.id, "in_progress")} className="btn-warning min-h-[44px] text-xs px-4 py-2 rounded-xl cursor-pointer">
                     Start Task
                   </button>
                 )}
-                <button onClick={() => onStatusChange(task.id, "completed")} className="px-4 py-2 text-xs font-semibold text-slate-950 bg-green-400 hover:bg-green-300 rounded-xl transition">
+                <button onClick={() => onStatusChange(task.id, "completed")} className="min-h-[44px] px-4 py-2 text-xs font-semibold bg-[var(--action-primary)] hover:bg-[var(--action-primary-hover)] text-[var(--action-primary-text)] rounded-xl transition cursor-pointer">
                   Complete Task
                 </button>
               </>
             )}
-            <button type="button" onClick={onClose} className="btn-secondary !text-xs !py-2">Close</button>
+            <button type="button" onClick={onClose} className="min-h-[44px] px-4 py-2 text-xs font-semibold rounded-xl border border-[var(--border-default)] text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] cursor-pointer">
+              Close
+            </button>
           </div>
         </div>
-      </div>
-    </div>
+      )}
+    </AppleModal>
   );
 }
 
@@ -543,6 +551,8 @@ export default function EmployeePortal() {
               <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-sm overflow-hidden">
                 {leaves.length === 0 ? (
                   <EmptyState
+                    useMascot={false}
+                    icon={CalendarDaysIcon}
                     title="No leave applications yet"
                     description="When you apply for time off, your requests and approval status will appear here."
                     className="!my-0 !border-0 !rounded-none"
@@ -586,7 +596,40 @@ export default function EmployeePortal() {
                 {tasks.length === 0 ? (
                   <div className="p-8 text-center text-[var(--text-muted)] text-sm">No tasks assigned to you.</div>
                 ) : (
-                  <table className="min-w-full divide-y divide-[var(--border-subtle)] text-sm text-left text-[var(--text-secondary)]">
+                  <>
+                    <div className="md:hidden divide-y divide-[var(--border-subtle)]">
+                      {tasks.map((t) => {
+                        const isOverdue = t.status !== 'completed' && t.deadline && new Date(t.deadline) < new Date(new Date().setHours(0,0,0,0));
+                        return (
+                          <div
+                            key={t.id}
+                            onClick={() => setSelectedTask(t)}
+                            className="p-4 space-y-2 hover:bg-[var(--bg-primary)] cursor-pointer transition-colors"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <p className="font-semibold text-[var(--text-primary)] text-sm">{t.title}</p>
+                              <span className={`px-2 py-0.5 rounded text-[11px] font-semibold capitalize shrink-0 ${
+                                t.status === 'completed' ? 'bg-[var(--status-success-bg)] text-[var(--status-success)]' :
+                                t.status === 'in_progress' ? 'bg-[var(--status-warning-bg)] text-[var(--status-warning)]' :
+                                'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
+                              }`}>
+                                {t.status.replace('_', ' ')}
+                              </span>
+                            </div>
+                            {t.description && (
+                              <p className="text-xs text-[var(--text-muted)] line-clamp-2">{t.description}</p>
+                            )}
+                            <div className="flex items-center justify-between text-xs pt-1">
+                              <span className={`font-mono ${isOverdue ? 'text-[var(--status-danger)] font-bold' : 'text-[var(--text-muted)]'}`}>
+                                {t.deadline || 'No deadline'}
+                              </span>
+                              <span className="font-semibold text-[var(--accent-primary)]">View details →</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <table className="hidden md:table min-w-full divide-y divide-[var(--border-subtle)] text-sm text-left text-[var(--text-secondary)]">
                     <thead className="text-xs uppercase bg-[var(--bg-primary)] text-[var(--text-muted)] font-semibold border-b border-[var(--border-subtle)]">
                       <tr><th className="px-5 py-3">Title</th><th className="px-5 py-3">Description</th><th className="px-5 py-3">Deadline</th><th className="px-5 py-3">Status</th><th className="px-5 py-3 text-right">Actions</th></tr>
                     </thead>
@@ -632,6 +675,7 @@ export default function EmployeePortal() {
                       })}
                     </tbody>
                   </table>
+                  </>
                 )}
               </div>
             </div>
@@ -683,6 +727,8 @@ export default function EmployeePortal() {
               <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-sm overflow-hidden">
                 {attendance.length === 0 ? (
                   <EmptyState
+                    useMascot={false}
+                    icon={ClockIcon}
                     title="No attendance history yet"
                     description="Your daily check-in and check-out logs will appear here once recorded."
                     className="!my-0 !border-0 !rounded-none"
@@ -697,7 +743,9 @@ export default function EmployeePortal() {
                         <tr key={a.id} className="hover:bg-[var(--bg-primary)] transition-colors">
                           <td className="px-5 py-3 text-[var(--text-primary)] font-medium">{a.date}</td>
                           <td className="px-5 py-3 text-xs text-[var(--text-muted)] font-mono">
-                            {a.check_in_time ? `${a.check_in_time} - ${a.check_out_time || 'In Progress'}` : '—'}
+                            {a.check_in_time
+                              ? `${formatShortTime(a.check_in_time)} – ${a.check_out_time ? formatShortTime(a.check_out_time) : 'In Progress'}`
+                              : '—'}
                           </td>
                           <td className="px-5 py-3 capitalize">
                             <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
@@ -1143,87 +1191,93 @@ export default function EmployeePortal() {
       )}
 
       {/* LEAVE MODAL */}
-      {showLeaveModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-2xl w-full max-w-md shadow-2xl p-6 animate-fade-up">
-            <h2 className="text-lg font-semibold text-[var(--text-primary)] mb-4">Apply for Leave</h2>
-            <form onSubmit={handleApplyLeave} className="space-y-4">
-              <div>
-                <label className="block text-sm text-[var(--text-secondary)] mb-1">Leave Type *</label>
-                <select required value={leaveForm.leave_type} onChange={(e) => setLeaveForm({...leaveForm, leave_type: e.target.value})} className={ic}>
-                  <option value="">Select Leave Type</option>
-                  {leaveTypes.map(lt => <option key={lt.id} value={lt.id}>{lt.name}</option>)}
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm text-[var(--text-secondary)] mb-1">Start Date *</label>
-                  <DateInputField
-                    required
-                    name="start_date"
-                    min={profile?.date_of_joining || ''}
-                    value={leaveForm.start_date}
-                    onChange={(e) => setLeaveForm({...leaveForm, start_date: e.target.value})}
-                  />
-                  {profile?.date_of_joining && (
-                    <p className="text-xs text-[var(--accent-primary)] mt-1 font-medium">
-                      Joined: {profile.date_of_joining}
-                    </p>
-                  )}
-                </div>
-                <div>
-                  <label className="block text-sm text-[var(--text-secondary)] mb-1">End Date *</label>
-                  <DateInputField
-                    required
-                    name="end_date"
-                    min={leaveForm.start_date || profile?.date_of_joining || ''}
-                    value={leaveForm.end_date}
-                    onChange={(e) => setLeaveForm({...leaveForm, end_date: e.target.value})}
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm text-[var(--text-secondary)] mb-1">Reason *</label>
-                <textarea
-                  required
-                  placeholder="Reason for leave is required"
-                  value={leaveForm.reason}
-                  onChange={(e) => setLeaveForm({...leaveForm, reason: e.target.value})}
-                  rows={2}
-                  className={ic + " resize-none"}
-                />
-              </div>
-              <div className="pt-4 flex justify-end gap-3 border-t border-[var(--border-default)]">
-                <button type="button" onClick={() => setShowLeaveModal(false)} className="btn-secondary !text-sm cursor-pointer">Cancel</button>
-                <button type="submit" disabled={saving} className="btn-primary !text-sm cursor-pointer">{saving ? "Submitting..." : "Apply"}</button>
-              </div>
-            </form>
+      <AppleModal
+        isOpen={showLeaveModal}
+        onClose={() => setShowLeaveModal(false)}
+        title="Apply for Leave"
+        subtitle="Submit a leave request for manager approval."
+        eyebrow="Time Off"
+        icon={CalendarDaysIcon}
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleApplyLeave} className="space-y-4">
+          <div>
+            <label className="block text-sm text-[var(--text-secondary)] mb-1">Leave Type *</label>
+            <select required value={leaveForm.leave_type} onChange={(e) => setLeaveForm({...leaveForm, leave_type: e.target.value})} className={ic}>
+              <option value="">Select Leave Type</option>
+              {leaveTypes.map(lt => <option key={lt.id} value={lt.id}>{lt.name}</option>)}
+            </select>
           </div>
-        </div>
-      )}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm text-[var(--text-secondary)] mb-1">Start Date *</label>
+              <DateInputField
+                required
+                name="start_date"
+                min={profile?.date_of_joining || ''}
+                value={leaveForm.start_date}
+                onChange={(e) => setLeaveForm({...leaveForm, start_date: e.target.value})}
+              />
+              {profile?.date_of_joining && (
+                <p className="text-xs text-[var(--accent-primary)] mt-1 font-medium">
+                  Joined: {profile.date_of_joining}
+                </p>
+              )}
+            </div>
+            <div>
+              <label className="block text-sm text-[var(--text-secondary)] mb-1">End Date *</label>
+              <DateInputField
+                required
+                name="end_date"
+                min={leaveForm.start_date || profile?.date_of_joining || ''}
+                value={leaveForm.end_date}
+                onChange={(e) => setLeaveForm({...leaveForm, end_date: e.target.value})}
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block text-sm text-[var(--text-secondary)] mb-1">Reason *</label>
+            <textarea
+              required
+              placeholder="Reason for leave is required"
+              value={leaveForm.reason}
+              onChange={(e) => setLeaveForm({...leaveForm, reason: e.target.value})}
+              rows={2}
+              className={ic + " resize-none"}
+            />
+          </div>
+          <div className="pt-4 flex justify-end gap-3 border-t border-[var(--border-default)]">
+            <button type="button" onClick={() => setShowLeaveModal(false)} className="btn-secondary min-h-[44px] !text-sm cursor-pointer">Cancel</button>
+            <button type="submit" disabled={saving} className="btn-primary min-h-[44px] !text-sm cursor-pointer">{saving ? "Submitting..." : "Apply"}</button>
+          </div>
+        </form>
+      </AppleModal>
 
       {/* QUERY MODAL */}
-      {showQueryModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-          <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-2xl w-full max-w-md shadow-2xl p-6 animate-fade-up">
-            <h2 className="text-lg font-semibold text-[var(--text-primary)] mb-4">Raise HR Query</h2>
-            <form onSubmit={handleRaiseQuerySubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm text-[var(--text-secondary)] mb-1">Subject *</label>
-                <input required type="text" value={queryForm.subject} onChange={(e) => setQueryForm({...queryForm, subject: e.target.value})} className={ic} placeholder="e.g. Salary Discrepancy" />
-              </div>
-              <div>
-                <label className="block text-sm text-[var(--text-secondary)] mb-1">Message *</label>
-                <textarea required value={queryForm.message} onChange={(e) => setQueryForm({...queryForm, message: e.target.value})} rows={4} className={ic + " resize-none"} placeholder="Describe your query..." />
-              </div>
-              <div className="pt-4 flex justify-end gap-3 border-t border-[var(--border-default)]">
-                <button type="button" onClick={() => setShowQueryModal(false)} className="btn-secondary !text-sm cursor-pointer">Cancel</button>
-                <button type="submit" disabled={saving} className="btn-primary !text-sm cursor-pointer">{saving ? "Submitting..." : "Submit"}</button>
-              </div>
-            </form>
+      <AppleModal
+        isOpen={showQueryModal}
+        onClose={() => setShowQueryModal(false)}
+        title="Raise HR Query"
+        subtitle="Send a confidential question to your HR team."
+        eyebrow="HR Support"
+        icon={ChatBubbleLeftRightIcon}
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleRaiseQuerySubmit} className="space-y-4">
+          <div>
+            <label className="block text-sm text-[var(--text-secondary)] mb-1">Subject *</label>
+            <input required type="text" value={queryForm.subject} onChange={(e) => setQueryForm({...queryForm, subject: e.target.value})} className={ic} placeholder="e.g. Salary Discrepancy" />
           </div>
-        </div>
-      )}
+          <div>
+            <label className="block text-sm text-[var(--text-secondary)] mb-1">Message *</label>
+            <textarea required value={queryForm.message} onChange={(e) => setQueryForm({...queryForm, message: e.target.value})} rows={4} className={ic + " resize-none"} placeholder="Describe your query..." />
+          </div>
+          <div className="pt-4 flex justify-end gap-3 border-t border-[var(--border-default)]">
+            <button type="button" onClick={() => setShowQueryModal(false)} className="btn-secondary min-h-[44px] !text-sm cursor-pointer">Cancel</button>
+            <button type="submit" disabled={saving} className="btn-primary min-h-[44px] !text-sm cursor-pointer">{saving ? "Submitting..." : "Submit"}</button>
+          </div>
+        </form>
+      </AppleModal>
       <AppleModal
         isOpen={Boolean(selectedAnnouncement)}
         onClose={() => setSelectedAnnouncement(null)}
