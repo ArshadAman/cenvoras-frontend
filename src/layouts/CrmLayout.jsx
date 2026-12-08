@@ -18,10 +18,16 @@ import {
   XMarkIcon,
   ArrowRightOnRectangleIcon,
   ArrowsRightLeftIcon,
+  ChevronDownIcon,
+  ClockIcon,
+  CalendarDaysIcon,
+  BanknotesIcon,
+  AdjustmentsHorizontalIcon,
+  BuildingOfficeIcon,
 } from '@heroicons/react/24/outline';
 import BrandLogo from '../components/common/BrandLogo';
 import { CRM_MOTION, SHEET_BOTTOM_VARIANTS, TAP_FEEDBACK } from '../styles/crmMotionTokens';
-import { getSurfaceBaseUrl } from '../utils/appSurface';
+import { performFullLogout, switchPortalSurface } from '../utils/appSurface';
 
 const CRM_NAV_ITEMS = [
   { to: '/crm/dashboard', label: 'Smart Dashboard', shortLabel: 'Home', icon: ChartBarIcon },
@@ -33,8 +39,18 @@ const CRM_NAV_ITEMS = [
   { to: '/crm/billing', label: 'Quotes & Billing', shortLabel: 'Billing', icon: DocumentTextIcon },
   { to: '/crm/webforms', label: 'Web Forms', shortLabel: 'Forms', icon: GlobeAltIcon },
   { to: '/crm/templates', label: 'Templates & Scripts', shortLabel: 'Templates', icon: FolderOpenIcon },
-  { to: '/lead-ops/groups', label: 'Team & HRMS', shortLabel: 'Team', icon: UserGroupIcon },
+  { to: '/lead-ops/groups', label: 'Lead Groups', shortLabel: 'Groups', icon: UserGroupIcon },
   { to: '/crm/settings', label: 'CRM Settings', shortLabel: 'Settings', icon: Cog6ToothIcon },
+];
+
+const CRM_HRMS_ITEMS = [
+  { to: '/hr/dashboard', label: 'HR Dashboard', icon: ChartBarIcon },
+  { to: '/hr/employees', label: 'Employees', icon: UsersIcon },
+  { to: '/hr/departments', label: 'Departments', icon: BuildingOfficeIcon },
+  { to: '/hr/attendance', label: 'Attendance', icon: ClockIcon },
+  { to: '/hr/leave-applications', label: 'Leave', icon: CalendarDaysIcon },
+  { to: '/hr/payroll-runs', label: 'Payroll', icon: BanknotesIcon },
+  { to: '/hr/settings', label: 'HR Settings', icon: AdjustmentsHorizontalIcon },
 ];
 
 const MOBILE_PRIMARY_TABS = [
@@ -46,23 +62,22 @@ const MOBILE_PRIMARY_TABS = [
 
 export default function CrmLayout({ onLogout }) {
   const [moreOpen, setMoreOpen] = useState(false);
+  const [hrmsOpen, setHrmsOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.location.pathname.startsWith('/hr') : false
+  );
   const location = useLocation();
   const navigate = useNavigate();
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('refresh');
-    if (onLogout) onLogout();
-    navigate('/login?surface=crm');
+    void onLogout;
+    performFullLogout();
   };
 
-  const handleSwitchToErp = () => {
-    localStorage.setItem('active_surface', 'erp');
-    const erpBase = getSurfaceBaseUrl('erp');
-    if (erpBase) {
-      window.location.href = `${erpBase}/dashboard`;
-    } else {
-      navigate('/dashboard');
+  const handleSwitchToErp = async () => {
+    try {
+      await switchPortalSurface('erp', navigate);
+    } catch {
+      window.location.href = 'https://cenvora.co.in/dashboard';
     }
   };
 
@@ -106,6 +121,41 @@ export default function CrmLayout({ onLogout }) {
                 </NavLink>
               );
             })}
+
+            <div className="pt-3 mt-2 border-t border-[var(--border-subtle)]">
+              <button
+                type="button"
+                onClick={() => setHrmsOpen((prev) => !prev)}
+                className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <span>HRMS</span>
+                <ChevronDownIcon
+                  className={`w-3.5 h-3.5 transition-transform ${hrmsOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+              {hrmsOpen && (
+                <div className="mt-1 space-y-1">
+                  {CRM_HRMS_ITEMS.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = location.pathname.startsWith(item.to);
+                    return (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        className={`flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-colors min-h-[38px] ${
+                          isActive
+                            ? 'bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]'
+                            : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-primary)]/60'
+                        }`}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" />
+                        <span className="truncate">{item.label}</span>
+                      </NavLink>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </nav>
 
           <div className="p-3 border-t border-[var(--border-subtle)] space-y-1.5">
@@ -276,6 +326,27 @@ export default function CrmLayout({ onLogout }) {
                       </NavLink>
                     );
                   })}
+                </div>
+                <div className="mt-4 pt-3 border-t border-[var(--border-subtle)]">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-2">
+                    HRMS
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {CRM_HRMS_ITEMS.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <NavLink
+                          key={item.to}
+                          to={item.to}
+                          onClick={() => setMoreOpen(false)}
+                          className="min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-xs font-semibold text-[var(--text-primary)]"
+                        >
+                          <Icon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+                          <span className="truncate">{item.label}</span>
+                        </NavLink>
+                      );
+                    })}
+                  </div>
                 </div>
                 <div className="mt-4 pt-4 border-t border-[var(--border-subtle)] flex gap-2">
                   <button

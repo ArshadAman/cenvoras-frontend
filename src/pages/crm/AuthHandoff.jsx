@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { crmApi } from '../../api/crm';
 import Loader from '../../components/Loader';
+import { isCrmSurface } from '../../utils/appSurface';
 
 export default function AuthHandoff({ onLogin }) {
   const [searchParams] = useSearchParams();
@@ -10,6 +11,7 @@ export default function AuthHandoff({ onLogin }) {
 
   useEffect(() => {
     const code = searchParams.get('code');
+    const requestedSurface = (searchParams.get('surface') || (isCrmSurface() ? 'crm' : 'erp')).toLowerCase();
     if (!code) {
       setError('Missing handoff code.');
       return;
@@ -17,12 +19,13 @@ export default function AuthHandoff({ onLogin }) {
 
     let cancelled = false;
     crmApi
-      .exchangeHandoff(code)
+      .exchangeHandoff(code, requestedSurface)
       .then((data) => {
         if (cancelled) return;
+        const resolvedSurface = data.target_surface || requestedSurface;
         localStorage.setItem('token', data.token);
         localStorage.setItem('refresh', data.refresh);
-        localStorage.setItem('active_surface', 'crm');
+        localStorage.setItem('active_surface', resolvedSurface);
         try {
           const payload = JSON.parse(atob(data.token.split('.')[1]));
           localStorage.setItem('role', payload.role || 'admin');
@@ -30,11 +33,14 @@ export default function AuthHandoff({ onLogin }) {
           localStorage.setItem('role', 'admin');
         }
         if (onLogin) onLogin(false);
-        navigate('/crm/dashboard', { replace: true });
+        navigate(resolvedSurface === 'crm' ? '/crm/dashboard' : '/dashboard', { replace: true });
       })
-      .catch(() => {
+      .catch((err) => {
         if (!cancelled) {
-          setError('Session handoff expired or invalid. Please sign in again.');
+          setError(
+            err?.response?.data?.error ||
+              'Session handoff expired or invalid. Please sign in again.'
+          );
         }
       });
 
@@ -49,9 +55,12 @@ export default function AuthHandoff({ onLogin }) {
         <div className="max-w-sm w-full p-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-center space-y-4">
           <h1 className="font-display text-lg font-bold">Sign-In Required</h1>
           <p className="text-xs text-[var(--text-muted)]">{error}</p>
-          <Link to="/login?surface=crm" className="btn-primary !text-xs !py-3 w-full block">
-            Go to Login
-          </Link>
+          <a
+            href="https://cenvora.co.in/login"
+            className="btn-primary !text-xs !py-3 w-full block"
+          >
+            Go to Cenvora Login
+          </a>
         </div>
       </div>
     );
