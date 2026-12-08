@@ -279,13 +279,11 @@ export default function CrmDealsKanban() {
                 }
                 setDraggedDeal(null);
               }}
-              className={`min-w-[290px] w-[300px] shrink-0 rounded-2xl border p-3 flex flex-col gap-3 transition-colors snap-start ${
-                isOver
-                  ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/5'
-                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
+              className={`min-w-[285px] w-[295px] shrink-0 flex flex-col gap-3 transition-colors snap-start rounded-2xl p-1 ${
+                isOver ? 'bg-[var(--accent-primary)]/5 ring-1 ring-[var(--accent-primary)]/40' : ''
               }`}
             >
-              <div className="flex items-center justify-between px-1">
+              <div className="flex items-center justify-between px-1 pb-2.5 border-b border-[var(--border-default)]">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: stage.color || '#3B82F6' }} />
                   <span className="font-display text-xs font-bold truncate">{stage.name}</span>
@@ -311,7 +309,7 @@ export default function CrmDealsKanban() {
                     onClick={() => setActiveDeal(deal)}
                     whileHover={{ y: -2 }}
                     whileTap={{ scale: 0.98 }}
-                    className="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] hover:border-[var(--accent-primary)]/60 cursor-pointer space-y-2 shadow-xs"
+                    className="p-4 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] hover:border-[var(--accent-primary)]/60 cursor-pointer space-y-2 shadow-xs hover:shadow-md transition-shadow"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <span className="text-xs font-bold text-[var(--text-primary)] leading-snug">{deal.title}</span>
