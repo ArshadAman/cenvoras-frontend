@@ -61,6 +61,9 @@ export const crmApi = {
   // WebForms & Bulk Imports
   listWebForms: () => api.get('/crm/webforms/').then((r) => r.data),
   createWebForm: (data) => api.post('/crm/webforms/', data).then((r) => r.data),
+  updateWebForm: (id, data) => api.patch(`/crm/webforms/${id}/`, data).then((r) => r.data),
+  listWebFormSubmissions: (id) => api.get(`/crm/webforms/${id}/submissions/`).then((r) => r.data),
+  testWebForm: (id, data) => api.post(`/crm/webforms/${id}/test-submit/`, data || {}).then((r) => r.data),
   getPublicFormSchema: (slug) => api.get(`/crm/public/forms/${slug}/`).then((r) => r.data),
   submitPublicForm: (slug, payload) => api.post(`/crm/public/forms/${slug}/submit/`, payload).then((r) => r.data),
   createImportJob: (data) => api.post('/crm/imports/', data).then((r) => r.data),

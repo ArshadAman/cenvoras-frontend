@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import {
@@ -13,6 +14,7 @@ import { CRM_MOTION, TAP_FEEDBACK } from '../../styles/crmMotionTokens';
 
 const TASK_TYPES = [
   { id: 'follow_up', label: 'Follow-up' },
+  { id: 'callback', label: 'Callback' },
   { id: 'call', label: 'Call' },
   { id: 'site_visit', label: 'Site Visit' },
   { id: 'meeting', label: 'Meeting' },
@@ -79,10 +81,36 @@ export default function CrmTasks() {
               transition={CRM_MOTION.springResponsive}
               className="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] flex items-start justify-between gap-3"
             >
-              <div className="min-w-0">
+              <div className="min-w-0 space-y-1">
                 <div className="text-xs font-bold text-[var(--text-primary)]">{t.title}</div>
-                <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                <div className="text-[11px] text-[var(--text-muted)]">
                   {t.task_type.replace('_', ' ')} · {new Date(t.due_at).toLocaleString()}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  {t.lead_name && (
+                    <Link
+                      to={t.campaign_id ? `/lead-ops/campaigns/${t.campaign_id}` : '/lead-ops/dashboard'}
+                      className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-300 hover:underline"
+                    >
+                      Lead: {t.lead_name}
+                    </Link>
+                  )}
+                  {t.deal_title && (
+                    <Link
+                      to="/crm/deals"
+                      className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] hover:underline"
+                    >
+                      Deal: {t.deal_title}
+                    </Link>
+                  )}
+                  {t.assigned_employee_name && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
+                      Owner: {t.assigned_employee_name}
+                    </span>
+                  )}
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
+                    {t.reminder_15m_sent ? 'Reminder Sent' : '15m Reminder Armed'}
+                  </span>
                 </div>
               </div>
               <motion.button

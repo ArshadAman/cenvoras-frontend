@@ -14,7 +14,15 @@ export default function CrmTemplatesAndScripts() {
   const [tab, setTab] = useState('templates');
   const [showNew, setShowNew] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
+  const [selectedContactId, setSelectedContactId] = useState('');
+  const [previewOut, setPreviewOut] = useState(null);
   const [form, setForm] = useState({ channel: 'whatsapp', name: '', subject: '', body: '' });
+
+  const contactsQuery = useQuery({
+    queryKey: ['crm', 'contacts', 'tmpl-picker'],
+    queryFn: () => crmApi.listContacts({}),
+  });
+  const contactsList = contactsQuery.data?.results || contactsQuery.data || [];
 
   const templatesQuery = useQuery({
     queryKey: ['crm', 'templates'],
@@ -38,10 +46,26 @@ export default function CrmTemplatesAndScripts() {
   const templates = templatesQuery.data?.results || templatesQuery.data || [];
   const scripts = scriptsQuery.data?.results || scriptsQuery.data || [];
 
-  const handleCopy = (id, text) => {
+  const handleCopy = (id, text, tmpl = null) => {
     navigator.clipboard?.writeText(text);
     setCopiedId(id);
+    if (tmpl && selectedContactId) {
+      crmApi.logOutreach({
+        template_id: tmpl.id,
+        contact_id: selectedContactId,
+        channel: tmpl.channel,
+      }).catch(() => {});
+    }
     setTimeout(() => setCopiedId(null), 1500);
+  };
+
+  const handlePreviewWithRecord = async (tmpl) => {
+    const res = await crmApi.renderTemplatePreview(tmpl.id, {
+      contact_id: selectedContactId || undefined,
+    });
+    const bodyText = res?.body || tmpl.body || '';
+    const unresolved = bodyText.match(/\{\{[^}]+\}\}/g) || [];
+    setPreviewOut({ id: tmpl.id, subject: res?.subject || tmpl.subject, body: bodyText, unresolved });
   };
 
   return (
@@ -68,8 +92,9 @@ export default function CrmTemplatesAndScripts() {
         )}
       </div>
 
-      {/* Tabs */}
-      <div className="inline-flex p-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+      {/* Tabs + Live Record Preview Picker */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="inline-flex p-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
         {[
           { id: 'templates', label: 'Message Templates' },
           { id: 'scripts', label: 'Cold Call Scripts' },
@@ -95,6 +120,25 @@ export default function CrmTemplatesAndScripts() {
             </button>
           );
         })}
+        </div>
+        {tab === 'templates' && (
+          <select
+            value={selectedContactId}
+            onChange={(e) => {
+              setSelectedContactId(e.target.value);
+              setPreviewOut(null);
+            }}
+            aria-label="Select contact for live template preview"
+            className="form-input min-h-[40px] text-xs sm:max-w-xs"
+          >
+            <option value="">Preview with sample / contact...</option>
+            {contactsList.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.first_name} {c.last_name} ({c.phone || c.email || 'No contact info'})
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       {tab === 'templates' ? (
@@ -105,20 +149,34 @@ export default function CrmTemplatesAndScripts() {
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]">
                   {t.channel}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => handleCopy(t.id, t.body)}
-                  className="min-h-[36px] px-3 rounded-lg border border-[var(--border-subtle)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <ClipboardDocumentIcon className="w-4 h-4" />
-                  <span>{copiedId === t.id ? 'Copied!' : 'Copy'}</span>
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handlePreviewWithRecord(t)}
+                    className="min-h-[36px] px-3 rounded-lg border border-[var(--border-subtle)] text-xs font-semibold cursor-pointer"
+                  >
+                    Preview
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleCopy(t.id, previewOut?.id === t.id ? previewOut.body : t.body, t)}
+                    className="min-h-[36px] px-3 rounded-lg border border-[var(--border-subtle)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <ClipboardDocumentIcon className="w-4 h-4" />
+                    <span>{copiedId === t.id ? 'Copied!' : 'Copy'}</span>
+                  </button>
+                </div>
               </div>
               <div className="font-display text-sm font-bold">{t.name}</div>
               {t.subject && <div className="text-xs font-semibold text-[var(--text-muted)]">Subject: {t.subject}</div>}
               <p className="text-xs text-[var(--text-muted)] whitespace-pre-wrap bg-[var(--bg-primary)] p-3 rounded-xl border border-[var(--border-subtle)]">
-                {t.body}
+                {previewOut?.id === t.id ? previewOut.body : t.body}
               </p>
+              {previewOut?.id === t.id && previewOut.unresolved.length > 0 && (
+                <div className="p-2.5 rounded-xl bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] text-[11px] font-semibold">
+                  Unresolved placeholders: {previewOut.unresolved.join(', ')}
+                </div>
+              )}
             </div>
           ))}
         </div>

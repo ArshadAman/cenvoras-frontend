@@ -27,9 +27,18 @@ export default function CrmContacts() {
     last_name: '',
     phone: '',
     email: '',
+    account: '',
     designation: '',
+    source: 'direct',
     custom_data: {},
   });
+
+  const accountsQuery = useQuery({
+    queryKey: ['crm', 'accounts', 'contact-picker'],
+    queryFn: () => crmApi.listAccounts({}),
+    enabled: showNew,
+  });
+  const accountsList = accountsQuery.data?.results || accountsQuery.data || [];
 
   const contactsQuery = useQuery({
     queryKey: ['crm', 'contacts', search],
@@ -48,7 +57,7 @@ export default function CrmContacts() {
     mutationFn: (payload) => crmApi.createContact(payload),
     onSuccess: () => {
       setShowNew(false);
-      setForm({ first_name: '', last_name: '', phone: '', email: '', designation: '', custom_data: {} });
+      setForm({ first_name: '', last_name: '', phone: '', email: '', account: '', designation: '', source: 'direct', custom_data: {} });
       queryClient.invalidateQueries({ queryKey: ['crm', 'contacts'] });
     },
   });
@@ -224,6 +233,19 @@ export default function CrmContacts() {
               <div>
                 <label className="form-label">Email</label>
                 <input type="email" className="form-input min-h-[44px]" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+              </div>
+              <div>
+                <label className="form-label">Account / Company</label>
+                <select className="form-input min-h-[44px] text-xs" value={form.account} onChange={(e) => setForm({ ...form, account: e.target.value })}>
+                  <option value="">-- Optional Account --</option>
+                  {accountsList.map((a) => (
+                    <option key={a.id} value={a.id}>{a.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="form-label">Designation / Role</label>
+                <input className="form-input min-h-[44px]" placeholder="e.g. Founder, Marketing Head" value={form.designation} onChange={(e) => setForm({ ...form, designation: e.target.value })} />
               </div>
             </div>
             <DynamicCustomFields

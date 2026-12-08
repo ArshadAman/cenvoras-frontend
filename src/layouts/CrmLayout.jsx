@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
   Bars3Icon,
@@ -76,8 +77,12 @@ export default function CrmLayout({ onLogout }) {
   const handleSwitchToErp = async () => {
     try {
       await switchPortalSurface('erp', navigate);
-    } catch {
-      window.location.href = 'https://cenvora.co.in/dashboard';
+    } catch (err) {
+      const msg =
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        'Could not switch to Cenvora ERP. Please check your ERP subscription.';
+      toast.error(msg);
     }
   };
 

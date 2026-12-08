@@ -28,10 +28,19 @@ export default function CrmBilling() {
   const [paymentModal, setPaymentModal] = useState(null);
   const [payAmount, setPayAmount] = useState('');
   const [payMethod, setPayMethod] = useState('upi');
+  const [payDate, setPayDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [convertDueDate, setConvertDueDate] = useState(() =>
+    new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10)
+  );
+  const [billingError, setBillingError] = useState('');
   const [quoteForm, setQuoteForm] = useState({
     title: '',
+    account: '',
+    contact: '',
+    deal: '',
+    place_of_supply: 'Maharashtra',
     itemName: '',
-    sac_code: '9983',
+    sac_code: '998314',
     billing_unit: 'fixed',
     quantity: 1,
     unit_price: '',
@@ -40,11 +49,22 @@ export default function CrmBilling() {
 
   const quotesQuery = useQuery({ queryKey: ['crm', 'quotes'], queryFn: () => crmApi.listQuotes() });
   const invoicesQuery = useQuery({ queryKey: ['crm', 'invoices'], queryFn: () => crmApi.listInvoices() });
+  const accountsQuery = useQuery({ queryKey: ['crm', 'accounts', 'billing'], queryFn: () => crmApi.listAccounts({}), enabled: showNewQuote });
+  const contactsQuery = useQuery({ queryKey: ['crm', 'contacts', 'billing'], queryFn: () => crmApi.listContacts({}), enabled: showNewQuote });
+  const dealsQuery = useQuery({ queryKey: ['crm', 'deals', 'billing'], queryFn: () => crmApi.listDeals({}), enabled: showNewQuote });
+
+  const subtotalPreview = Number(quoteForm.quantity || 1) * Number(quoteForm.unit_price || 0);
+  const gstPreview = subtotalPreview * (Number(quoteForm.gst_rate || 0) / 100);
+  const totalPreview = subtotalPreview + gstPreview;
 
   const createQuoteMutation = useMutation({
     mutationFn: () =>
       crmApi.createQuote({
         title: quoteForm.title,
+        account: quoteForm.account || null,
+        contact: quoteForm.contact || null,
+        deal: quoteForm.deal || null,
+        place_of_supply: quoteForm.place_of_supply || '',
         items: [
           {
             name: quoteForm.itemName,
@@ -57,9 +77,11 @@ export default function CrmBilling() {
         ],
       }),
     onSuccess: () => {
+      setBillingError('');
       setShowNewQuote(false);
       queryClient.invalidateQueries({ queryKey: ['crm', 'quotes'] });
     },
+    onError: (err) => setBillingError(err?.response?.data?.detail || JSON.stringify(err?.response?.data || 'Failed to create quote')),
   });
 
   const convertMutation = useMutation({
@@ -68,25 +90,32 @@ export default function CrmBilling() {
         invoice_type: Number(convertPct) < 100 ? 'milestone_advance' : 'standard',
         percentage: Number(convertPct),
         milestone_label: milestoneLabel,
+        due_date: convertDueDate,
       }),
     onSuccess: () => {
+      setBillingError('');
       setConvertModal(null);
       setTab('invoices');
       queryClient.invalidateQueries({ queryKey: ['crm', 'invoices'] });
     },
+    onError: (err) => setBillingError(err?.response?.data?.detail || JSON.stringify(err?.response?.data || 'Failed to convert quote')),
   });
 
   const paymentMutation = useMutation({
     mutationFn: () =>
       crmApi.recordInvoicePayment(paymentModal.id, {
         amount: Number(payAmount),
+        payment_date: payDate,
         method: payMethod,
       }),
     onSuccess: () => {
+      setBillingError('');
       setPaymentModal(null);
       setPayAmount('');
       queryClient.invalidateQueries({ queryKey: ['crm', 'invoices'] });
+      queryClient.invalidateQueries({ queryKey: ['crm', 'analytics'] });
     },
+    onError: (err) => setBillingError(err?.response?.data?.detail || JSON.stringify(err?.response?.data || 'Failed to record payment')),
   });
 
   const quotes = quotesQuery.data?.results || quotesQuery.data || [];
@@ -240,9 +269,30 @@ export default function CrmBilling() {
             className="w-full max-w-lg p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4"
           >
             <h2 className="font-display text-lg font-bold">New Agency Quotation</h2>
+            {billingError && <div className="p-2.5 rounded-xl bg-[var(--status-danger-bg)] text-[var(--status-danger-text)] text-xs">{billingError}</div>}
             <div>
               <label className="form-label">Proposal Title *</label>
               <input required className="form-input min-h-[44px]" value={quoteForm.title} onChange={(e) => setQuoteForm({ ...quoteForm, title: e.target.value })} placeholder="e.g. Q1 Retainer / Interior BOQ" />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label className="form-label">Account</label>
+                <select className="form-input min-h-[40px] text-xs" value={quoteForm.account} onChange={(e) => setQuoteForm({ ...quoteForm, account: e.target.value })}>
+                  <option value="">-- Optional --</option>
+                  {(accountsQuery.data?.results || accountsQuery.data || []).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="form-label">Contact</label>
+                <select className="form-input min-h-[40px] text-xs" value={quoteForm.contact} onChange={(e) => setQuoteForm({ ...quoteForm, contact: e.target.value })}>
+                  <option value="">-- Optional --</option>
+                  {(contactsQuery.data?.results || contactsQuery.data || []).map((c) => <option key={c.id} value={c.id}>{c.first_name} {c.last_name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="form-label">Place of Supply</label>
+                <input className="form-input min-h-[40px] text-xs" value={quoteForm.place_of_supply} onChange={(e) => setQuoteForm({ ...quoteForm, place_of_supply: e.target.value })} placeholder="State" />
+              </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
@@ -261,8 +311,29 @@ export default function CrmBilling() {
               </div>
               <div>
                 <label className="form-label">Rate (INR) *</label>
-                <input type="number" required className="form-input min-h-[44px]" value={quoteForm.unit_price} onChange={(e) => setQuoteForm({ ...quoteForm, unit_price: e.target.value })} />
+                <input type="number" min="0" required className="form-input min-h-[44px]" value={quoteForm.unit_price} onChange={(e) => setQuoteForm({ ...quoteForm, unit_price: e.target.value })} />
               </div>
+              <div>
+                <label className="form-label">Qty &amp; SAC Code</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <input type="number" min="1" className="form-input min-h-[40px] text-xs" value={quoteForm.quantity} onChange={(e) => setQuoteForm({ ...quoteForm, quantity: e.target.value })} />
+                  <input className="form-input min-h-[40px] text-xs" value={quoteForm.sac_code} onChange={(e) => setQuoteForm({ ...quoteForm, sac_code: e.target.value })} placeholder="998314" />
+                </div>
+              </div>
+              <div>
+                <label className="form-label">GST Rate (%)</label>
+                <select className="form-input min-h-[40px] text-xs" value={quoteForm.gst_rate} onChange={(e) => setQuoteForm({ ...quoteForm, gst_rate: e.target.value })}>
+                  <option value="0">0% Exempt</option>
+                  <option value="5">5% GST</option>
+                  <option value="12">12% GST</option>
+                  <option value="18">18% GST</option>
+                  <option value="28">28% GST</option>
+                </select>
+              </div>
+            </div>
+            <div className="p-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] flex items-center justify-between text-xs">
+              <span className="text-[var(--text-muted)]">Subtotal {formatInr(subtotalPreview)} + GST {formatInr(gstPreview)}</span>
+              <span className="font-mono font-bold text-[var(--text-primary)]">Total: {formatInr(totalPreview)}</span>
             </div>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setShowNewQuote(false)} className="btn-secondary !text-xs !py-2.5 px-4 min-h-[44px]">Cancel</button>
@@ -285,6 +356,10 @@ export default function CrmBilling() {
               <label className="form-label">Milestone Label</label>
               <input className="form-input min-h-[44px]" value={milestoneLabel} onChange={(e) => setMilestoneLabel(e.target.value)} />
             </div>
+            <div>
+              <label className="form-label">Due Date</label>
+              <input type="date" required className="form-input min-h-[44px] text-xs" value={convertDueDate} onChange={(e) => setConvertDueDate(e.target.value)} />
+            </div>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setConvertModal(null)} className="btn-secondary !text-xs !py-2.5 px-4 min-h-[44px]">Cancel</button>
               <button type="button" disabled={convertMutation.isPending} onClick={() => convertMutation.mutate()} className="btn-primary !text-xs !py-2.5 px-5 min-h-[44px]">Generate Invoice</button>
@@ -301,6 +376,10 @@ export default function CrmBilling() {
             <div>
               <label className="form-label">Amount (INR)</label>
               <input type="number" className="form-input min-h-[44px]" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} />
+            </div>
+            <div>
+              <label className="form-label">Payment Date</label>
+              <input type="date" required className="form-input min-h-[44px] text-xs" value={payDate} onChange={(e) => setPayDate(e.target.value)} />
             </div>
             <div>
               <label className="form-label">Method</label>

@@ -1,9 +1,10 @@
 import React, { useState, useCallback } from 'react';
 import { useDropzone } from 'react-dropzone';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import {
   ArrowDownTrayIcon,
+  ArrowUturnLeftIcon,
   CloudArrowUpIcon,
   DocumentCheckIcon,
   ExclamationTriangleIcon,
@@ -22,15 +23,28 @@ const TARGET_FIELDS = [
 ];
 
 export default function UploadLeadsModal({ isOpen, onClose, campaignId, onSuccess }) {
+  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState('import');
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewData, setPreviewData] = useState(null);
   const [columnMap, setColumnMap] = useState({});
+  const [duplicatePolicy, setDuplicatePolicy] = useState('skip');
   const [commitResult, setCommitResult] = useState(null);
 
+  const batchesQuery = useQuery({
+    queryKey: ['lead-ops', 'import-batches', campaignId],
+    queryFn: () => leadOpsApi.getImportBatches(campaignId).then((r) => r.data),
+    enabled: Boolean(isOpen && campaignId),
+  });
+
   const previewMutation = useMutation({
-    mutationFn: (file) => {
+    mutationFn: ({ file, policy = duplicatePolicy, mapping = null }) => {
       const formData = new FormData();
       formData.append('file', file);
+      formData.append('duplicate_policy', policy);
+      if (mapping && Object.keys(mapping).length > 0) {
+        formData.append('mapping', JSON.stringify(mapping));
+      }
       return leadOpsApi.previewLeadImport(campaignId, formData).then((r) => r.data);
     },
     onSuccess: (data) => {
@@ -48,17 +62,32 @@ export default function UploadLeadsModal({ isOpen, onClose, campaignId, onSucces
       const formData = new FormData();
       if (selectedFile) formData.append('file', selectedFile);
       formData.append('mapping', JSON.stringify(columnMap));
+      formData.append('duplicate_policy', duplicatePolicy);
       return leadOpsApi.commitLeadImport(campaignId, formData).then((r) => r.data);
     },
     onSuccess: (res) => {
       setCommitResult(res);
       const imported = res?.imported_count ?? res?.created_count ?? 0;
+      const updated = res?.updated_count ?? 0;
       const skipped = res?.skipped_duplicates ?? 0;
-      toast.success(`${imported} leads imported (${skipped} duplicates skipped)`);
+      toast.success(`${imported} created, ${updated} updated (${skipped} duplicates skipped)`);
+      queryClient.invalidateQueries({ queryKey: ['lead-ops', 'import-batches', campaignId] });
       if (onSuccess) onSuccess();
     },
     onError: (err) => {
       toast.error(err?.response?.data?.error || err?.response?.data?.detail || 'Failed to import leads');
+    },
+  });
+
+  const rollbackMutation = useMutation({
+    mutationFn: (batchId) => leadOpsApi.rollbackImportBatch(campaignId, batchId).then((r) => r.data),
+    onSuccess: (res) => {
+      toast.success(`Rolled back batch: ${res.deleted_count} uncalled leads removed.`);
+      queryClient.invalidateQueries({ queryKey: ['lead-ops', 'import-batches', campaignId] });
+      if (onSuccess) onSuccess();
+    },
+    onError: (err) => {
+      toast.error(err?.response?.data?.error || 'Rollback failed');
     },
   });
 
@@ -67,9 +96,9 @@ export default function UploadLeadsModal({ isOpen, onClose, campaignId, onSucces
       const file = accepted?.[0];
       if (!file) return;
       setSelectedFile(file);
-      previewMutation.mutate(file);
+      previewMutation.mutate({ file, policy: duplicatePolicy });
     },
-    [previewMutation]
+    [previewMutation, duplicatePolicy]
   );
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
@@ -161,6 +190,94 @@ export default function UploadLeadsModal({ isOpen, onClose, campaignId, onSucces
           </button>
         </div>
 
+        <div className="flex gap-2 border-b border-[var(--border-subtle)] pb-3">
+          <button
+            type="button"
+            onClick={() => setActiveTab('import')}
+            className={`min-h-[38px] px-3.5 rounded-xl text-xs font-semibold cursor-pointer ${
+              activeTab === 'import'
+                ? 'bg-[var(--text-primary)] text-[var(--bg-primary)]'
+                : 'bg-[var(--bg-surface)] text-[var(--text-muted)]'
+            }`}
+          >
+            Upload &amp; Preview
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('history')}
+            className={`min-h-[38px] px-3.5 rounded-xl text-xs font-semibold cursor-pointer ${
+              activeTab === 'history'
+                ? 'bg-[var(--text-primary)] text-[var(--bg-primary)]'
+                : 'bg-[var(--bg-surface)] text-[var(--text-muted)]'
+            }`}
+          >
+            Import Batches &amp; Rollback ({(batchesQuery.data || []).length})
+          </button>
+        </div>
+
+        {activeTab === 'history' ? (
+          <div className="space-y-3">
+            {(batchesQuery.data || []).length === 0 ? (
+              <p className="text-xs text-[var(--text-muted)] py-6 text-center">No import batches recorded for this campaign yet.</p>
+            ) : (
+              (batchesQuery.data || []).map((b) => (
+                <div
+                  key={b.id}
+                  className="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="space-y-1">
+                    <div className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-2">
+                      <span>{b.file_name || 'CSV Upload'}</span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-mono uppercase bg-[var(--bg-elevated)] border border-[var(--border-subtle)]">
+                        {b.status}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[var(--text-muted)]">
+                      {b.created_count} created · {b.updated_count} updated · {b.skipped_duplicates} dupes · {b.error_count} errors · Policy: {b.duplicate_policy}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {b.error_count > 0 && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const resp = await leadOpsApi.downloadImportBatchErrorsCsv(campaignId, b.id);
+                          const url = window.URL.createObjectURL(new Blob([resp.data]));
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = `import_errors_${b.id}.csv`;
+                          document.body.appendChild(a);
+                          a.click();
+                          a.remove();
+                          window.URL.revokeObjectURL(url);
+                        }}
+                        className="min-h-[36px] px-3 rounded-lg border border-[var(--border-default)] text-xs font-semibold cursor-pointer"
+                      >
+                        Errors CSV
+                      </button>
+                    )}
+                    {b.status !== 'rolled_back' && (
+                      <button
+                        type="button"
+                        disabled={rollbackMutation.isPending}
+                        onClick={() => {
+                          if (window.confirm('Roll back uncalled leads from this import batch?')) {
+                            rollbackMutation.mutate(b.id);
+                          }
+                        }}
+                        className="min-h-[36px] px-3 rounded-lg bg-[var(--status-danger-bg)] text-[var(--status-danger)] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <ArrowUturnLeftIcon className="w-3.5 h-3.5" />
+                        <span>Rollback</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        ) : (
+          <>
         {/* Sample Template Link */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-3.5">
           <span className="text-xs text-[var(--text-secondary)]">
@@ -198,11 +315,63 @@ export default function UploadLeadsModal({ isOpen, onClose, campaignId, onSucces
         {/* Column Mapping Preview */}
         {previewData && !commitResult && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold font-['Outfit'] text-[var(--text-primary)]">
                 Column Mapping ({previewData.total_rows ?? sampleRows.length} rows detected)
               </h3>
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-semibold text-[var(--text-secondary)]">Duplicate Policy:</label>
+                <select
+                  value={duplicatePolicy}
+                  onChange={(e) => {
+                    const nextPolicy = e.target.value;
+                    setDuplicatePolicy(nextPolicy);
+                    if (selectedFile) {
+                      previewMutation.mutate({ file: selectedFile, policy: nextPolicy, mapping: columnMap });
+                    }
+                  }}
+                  className="min-h-[36px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-2.5 text-xs text-[var(--text-primary)]"
+                >
+                  <option value="skip">Skip Duplicates</option>
+                  <option value="update">Update Existing Leads</option>
+                  <option value="allow">Allow Duplicates</option>
+                </select>
+              </div>
             </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center">
+                <div className="text-base font-mono font-bold text-emerald-400">{previewData.valid_new_count ?? 0}</div>
+                <div className="text-[10px] text-[var(--text-muted)]">Valid New</div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center">
+                <div className="text-base font-mono font-bold text-sky-400">{previewData.update_count ?? 0}</div>
+                <div className="text-[10px] text-[var(--text-muted)]">Will Update</div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center">
+                <div className="text-base font-mono font-bold text-amber-400">{previewData.duplicate_count ?? 0}</div>
+                <div className="text-[10px] text-[var(--text-muted)]">Duplicates</div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-center">
+                <div className="text-base font-mono font-bold text-rose-400">{previewData.error_count ?? 0}</div>
+                <div className="text-[10px] text-[var(--text-muted)]">Row Errors</div>
+              </div>
+            </div>
+
+            {(previewData.assignment_preview || []).length > 0 && (
+              <div className="p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+                <div className="text-[11px] font-bold text-[var(--text-secondary)] mb-1.5">
+                  Projected Round-Robin Assignment
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {previewData.assignment_preview.map((a) => (
+                    <span key={a.employee_id} className="px-2.5 py-1 rounded-lg bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-[11px]">
+                      {a.full_name}: <strong className="font-mono">{a.projected_leads}</strong>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {TARGET_FIELDS.map((field) => (
@@ -306,6 +475,8 @@ export default function UploadLeadsModal({ isOpen, onClose, campaignId, onSucces
               <PillCtaButton onClick={handleClose}>Done</PillCtaButton>
             </div>
           </div>
+        )}
+          </>
         )}
       </div>
     </div>
