@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import * as Yup from 'yup';
 import api from '../api/api.js';
 import Loader from '../components/Loader';
@@ -77,7 +77,22 @@ function InputField({ label, required, error, children }) {
   );
 }
 
+const PRODUCT_OPTIONS = [
+  { id: 'erp', label: 'Cenvora ERP', price: '₹1,999/mo', sub: 'GST Billing & Stock' },
+  { id: 'crm', label: 'Cenvora CRM', price: '₹1,999/mo', sub: 'Cold Calling & Deals' },
+  { id: 'bundle', label: 'ERP + CRM', price: '₹3,000/mo', sub: 'Best Value Bundle', badge: 'Save' },
+];
+
 export default function Signup() {
+  const [searchParams] = useSearchParams();
+  const productParam = searchParams.get('product');
+  const defaultProduct = ['erp', 'crm', 'bundle'].includes(productParam)
+    ? productParam
+    : (typeof window !== 'undefined' && window.location.hostname.startsWith('crm.') ? 'crm' : 'erp');
+  const [selectedProduct, setSelectedProduct] = useState(defaultProduct);
+  const selectedProductRef = useRef(defaultProduct);
+  selectedProductRef.current = selectedProduct;
+
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(1);
   const [otpRequested, setOtpRequested] = useState(false);
@@ -103,7 +118,6 @@ export default function Signup() {
     termsAccepted: false,
   });
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
   const phoneParam = searchParams.get('phone') || '';
   const emailParam = searchParams.get('email') || '';
 
@@ -137,16 +151,30 @@ export default function Signup() {
     setLoading(true);
     setGoogleError('');
     try {
-      const res = await api.post('/users/google-login/', { credential: response.credential });
+      const res = await api.post('/users/google-login/', {
+        credential: response.credential,
+        selected_product: selectedProductRef.current,
+      });
       const token = res.data.token || res.data.access;
       if (token) {
         localStorage.setItem('token', token);
         localStorage.setItem('refresh', res.data.refresh);
+        localStorage.setItem('active_surface', selectedProductRef.current === 'crm' ? 'crm' : 'erp');
         try {
           const payload = JSON.parse(atob(token.split('.')[1]));
           localStorage.setItem('role', payload.role || 'admin');
         } catch (e) { console.error('Failed to parse token', e); }
-        window.location.href = '/profile';
+        if (
+          selectedProductRef.current === 'crm' &&
+          res.data?.handoff_code &&
+          typeof window !== 'undefined' &&
+          !window.location.hostname.startsWith('crm.') &&
+          !window.location.hostname.includes('localhost')
+        ) {
+          window.location.href = `https://crm.cenvora.co.in/auth/handoff?code=${encodeURIComponent(res.data.handoff_code)}`;
+          return;
+        }
+        window.location.href = selectedProductRef.current === 'crm' ? '/lead-ops/dashboard' : '/profile';
       } else {
         setGoogleError('Could not sign up with Google. Please try again.');
       }
@@ -206,6 +234,7 @@ export default function Signup() {
           gstin: formData.gstin || '',
           state: formData.state,
           city: formData.city,
+          selected_product: selectedProductRef.current,
         };
         const response = await api.post('/users/signup/', payload);
         if (response?.data?.otp_required) {
@@ -217,8 +246,11 @@ export default function Signup() {
         const response = await api.post('/users/signup/', {
           email: pendingEmail || formData.email,
           otp: formData.otp,
+          selected_product: selectedProductRef.current,
         });
-        if (response.status === 201) navigate('/login');
+        if (response.status === 201) {
+          navigate(selectedProductRef.current === 'crm' ? '/login?surface=crm' : '/login');
+        }
       }
     } catch (error) {
       const backendErrors = error?.response?.data?.errors;
@@ -293,13 +325,47 @@ export default function Signup() {
             </div>
 
             <div className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-6 sm:p-8 shadow-2xl backdrop-blur-xl">
-              <div className="mb-6 flex items-center justify-between gap-4">
+              <div className="mb-5 flex items-center justify-between gap-4">
                 <div>
                   <h1 className="text-2xl font-extrabold text-[var(--text-primary)] tracking-tight font-display">Create your account</h1>
                   <p className="text-xs text-[var(--text-muted)] mt-1.5">Start your 14-day full free trial in less than a minute</p>
                 </div>
                 <CenvyMascot state={loading ? 'thinking' : 'idle'} size="sm" />
               </div>
+
+              {/* Product Selector (Above Google & Email Sign-Up) */}
+              {!otpRequested && (
+                <div className="mb-5">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2 font-mono">
+                    What are you signing up for?
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {PRODUCT_OPTIONS.map((opt) => {
+                      const active = selectedProduct === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setSelectedProduct(opt.id)}
+                          className={`relative min-h-[64px] p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                            active
+                              ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10 shadow-sm'
+                              : 'border-[var(--border-subtle)] bg-[var(--bg-primary)] hover:border-[var(--accent-primary)]/50'
+                          }`}
+                        >
+                          {opt.badge && (
+                            <span className="absolute -top-2 right-2 px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold uppercase bg-[var(--accent-primary)] text-[var(--text-on-accent)]">
+                              {opt.badge}
+                            </span>
+                          )}
+                          <div className="text-xs font-bold text-[var(--text-primary)] leading-tight">{opt.label}</div>
+                          <div className="text-[10px] text-[var(--text-muted)] mt-0.5 leading-tight">{opt.sub}</div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Google Sign-Up Gate */}
               {!showManualForm && !otpRequested && (
