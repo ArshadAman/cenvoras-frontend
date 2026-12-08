@@ -10,6 +10,7 @@ import { crmApi } from '../../api/crm';
 import { CRM_MOTION, TAP_FEEDBACK } from '../../styles/crmMotionTokens';
 import DealDetailDrawer from '../../components/crm/DealDetailDrawer';
 import DynamicCustomFields from '../../components/crm/DynamicCustomFields';
+import CrmModal from '../../components/crm/CrmModal';
 
 function formatInr(val) {
   return new Intl.NumberFormat('en-IN', {
@@ -343,32 +344,33 @@ export default function CrmDealsKanban() {
       </div>
 
       {/* New Deal Modal */}
-      {showNewModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-          <motion.form
-            initial={{ opacity: 0, scale: 0.96 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={CRM_MOTION.springSoft}
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!newDealForm.title.trim() || !stages[0]) return;
-              createDealMutation.mutate({
-                pipeline: currentPipeline.id,
-                stage: newDealForm.stage || stages[0].id,
-                title: newDealForm.title.trim(),
-                value: Number(newDealForm.value || 0),
-                account: newDealForm.account || null,
-                primary_contact: newDealForm.primary_contact || null,
-                expected_close_date: newDealForm.expected_close_date || null,
-                source: newDealForm.source || 'direct',
-                next_step: newDealForm.next_step.trim(),
-                notes: newDealForm.notes.trim(),
-                custom_data: newDealForm.custom_data,
-              });
-            }}
-            className="w-full max-w-xl max-h-[90dvh] overflow-y-auto p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4"
-          >
-            <h2 className="font-display text-lg font-bold">New Deal</h2>
+      <CrmModal
+        isOpen={showNewModal}
+        onClose={() => setShowNewModal(false)}
+        title="New Deal"
+        subtitle="Link an account, contact, expected close date, and pipeline stage"
+        maxWidth="max-w-xl"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!newDealForm.title.trim() || !stages[0]) return;
+            createDealMutation.mutate({
+              pipeline: currentPipeline.id,
+              stage: newDealForm.stage || stages[0].id,
+              title: newDealForm.title.trim(),
+              value: Number(newDealForm.value || 0),
+              account: newDealForm.account || null,
+              primary_contact: newDealForm.primary_contact || null,
+              expected_close_date: newDealForm.expected_close_date || null,
+              source: newDealForm.source || 'direct',
+              next_step: newDealForm.next_step.trim(),
+              notes: newDealForm.notes.trim(),
+              custom_data: newDealForm.custom_data,
+            });
+          }}
+          className="space-y-4"
+        >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
                 <label className="form-label">Deal Title *</label>
@@ -498,9 +500,8 @@ export default function CrmDealsKanban() {
                 {createDealMutation.isPending ? 'Creating...' : 'Create Deal'}
               </button>
             </div>
-          </motion.form>
-        </div>
-      )}
+          </form>
+      </CrmModal>
 
       {/* Deal 360 Detail Drawer */}
       <DealDetailDrawer
