@@ -1,73 +1,190 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useIsFetching, useIsMutating, useQuery } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
+  AdjustmentsHorizontalIcon,
+  ArrowRightOnRectangleIcon,
+  ArrowsRightLeftIcon,
+  BanknotesIcon,
   Bars3Icon,
   BriefcaseIcon,
   BuildingOffice2Icon,
+  BuildingOfficeIcon,
+  CalendarDaysIcon,
   ChartBarIcon,
+  ChevronDoubleLeftIcon,
+  ChevronDoubleRightIcon,
+  ChevronDownIcon,
   ClipboardDocumentCheckIcon,
+  ClockIcon,
   Cog6ToothIcon,
   DocumentTextIcon,
   FolderOpenIcon,
   GlobeAltIcon,
+  MagnifyingGlassIcon,
   PhoneArrowUpRightIcon,
-  SparklesIcon,
   UserGroupIcon,
   UsersIcon,
   XMarkIcon,
-  ArrowRightOnRectangleIcon,
-  ArrowsRightLeftIcon,
-  ChevronDownIcon,
-  ClockIcon,
-  CalendarDaysIcon,
-  BanknotesIcon,
-  AdjustmentsHorizontalIcon,
-  BuildingOfficeIcon,
 } from '@heroicons/react/24/outline';
 import BrandLogo from '../components/common/BrandLogo';
+import ThemeToggle from '../components/common/ThemeToggle';
+import { LiveBeacon } from '../components/common/BrandMarks';
+import { getSubscriptionEntitlements } from '../api/subscription';
 import { CRM_MOTION, SHEET_BOTTOM_VARIANTS, TAP_FEEDBACK } from '../styles/crmMotionTokens';
 import { performFullLogout, switchPortalSurface } from '../utils/appSurface';
 
-const CRM_NAV_ITEMS = [
-  { to: '/crm/dashboard', label: 'Smart Dashboard', shortLabel: 'Home', icon: ChartBarIcon },
-  { to: '/lead-ops/dashboard', label: 'Lead Ops & Calling', shortLabel: 'Calls', icon: PhoneArrowUpRightIcon },
-  { to: '/crm/deals', label: 'Deals Pipeline', shortLabel: 'Deals', icon: BriefcaseIcon },
-  { to: '/crm/contacts', label: 'Contacts', shortLabel: 'Contacts', icon: UsersIcon },
-  { to: '/crm/accounts', label: 'Accounts', shortLabel: 'Accounts', icon: BuildingOffice2Icon },
-  { to: '/crm/tasks', label: 'Tasks & Agenda', shortLabel: 'Tasks', icon: ClipboardDocumentCheckIcon },
-  { to: '/crm/billing', label: 'Quotes & Billing', shortLabel: 'Billing', icon: DocumentTextIcon },
-  { to: '/crm/webforms', label: 'Web Forms', shortLabel: 'Forms', icon: GlobeAltIcon },
-  { to: '/crm/templates', label: 'Templates & Scripts', shortLabel: 'Templates', icon: FolderOpenIcon },
-  { to: '/lead-ops/groups', label: 'Lead Groups', shortLabel: 'Groups', icon: UserGroupIcon },
-  { to: '/crm/settings', label: 'CRM Settings', shortLabel: 'Settings', icon: Cog6ToothIcon },
+const CRM_NAV_GROUPS = [
+  {
+    title: 'Overview',
+    items: [
+      { to: '/crm/dashboard', label: 'Smart Dashboard', shortLabel: 'Home', icon: ChartBarIcon },
+    ],
+  },
+  {
+    title: 'Pipeline & Clients',
+    items: [
+      { to: '/crm/deals', label: 'Deals Pipeline', shortLabel: 'Deals', icon: BriefcaseIcon },
+      { to: '/crm/contacts', label: 'Contacts', shortLabel: 'Contacts', icon: UsersIcon },
+      { to: '/crm/accounts', label: 'Accounts', shortLabel: 'Accounts', icon: BuildingOffice2Icon },
+      { to: '/crm/tasks', label: 'Tasks & Agenda', shortLabel: 'Tasks', icon: ClipboardDocumentCheckIcon },
+    ],
+  },
+  {
+    title: 'Lead Ops & Outreach',
+    items: [
+      { to: '/lead-ops/dashboard', label: 'Lead Ops & Calling', shortLabel: 'Calls', icon: PhoneArrowUpRightIcon },
+      { to: '/lead-ops/groups', label: 'Lead Groups', shortLabel: 'Groups', icon: UserGroupIcon },
+      { to: '/crm/webforms', label: 'Web Forms', shortLabel: 'Forms', icon: GlobeAltIcon },
+      { to: '/crm/templates', label: 'Templates & Scripts', shortLabel: 'Templates', icon: FolderOpenIcon },
+    ],
+  },
+  {
+    title: 'Billing & HR',
+    items: [
+      { to: '/crm/billing', label: 'Quotes & Billing', shortLabel: 'Billing', icon: DocumentTextIcon },
+      { to: '/hr/dashboard', label: 'HR Dashboard', icon: ChartBarIcon },
+      { to: '/hr/employees', label: 'Employees', icon: UsersIcon },
+      { to: '/hr/departments', label: 'Departments', icon: BuildingOfficeIcon },
+      { to: '/hr/attendance', label: 'Attendance', icon: ClockIcon },
+      { to: '/hr/leave-applications', label: 'Leave', icon: CalendarDaysIcon },
+      { to: '/hr/payroll-runs', label: 'Payroll', icon: BanknotesIcon },
+      { to: '/hr/settings', label: 'HR Settings', icon: AdjustmentsHorizontalIcon },
+    ],
+  },
+  {
+    title: 'Governance',
+    items: [
+      { to: '/crm/settings', label: 'CRM Settings', shortLabel: 'Settings', icon: Cog6ToothIcon },
+    ],
+  },
 ];
 
-const CRM_HRMS_ITEMS = [
-  { to: '/hr/dashboard', label: 'HR Dashboard', icon: ChartBarIcon },
-  { to: '/hr/employees', label: 'Employees', icon: UsersIcon },
-  { to: '/hr/departments', label: 'Departments', icon: BuildingOfficeIcon },
-  { to: '/hr/attendance', label: 'Attendance', icon: ClockIcon },
-  { to: '/hr/leave-applications', label: 'Leave', icon: CalendarDaysIcon },
-  { to: '/hr/payroll-runs', label: 'Payroll', icon: BanknotesIcon },
-  { to: '/hr/settings', label: 'HR Settings', icon: AdjustmentsHorizontalIcon },
-];
+const FLAT_NAV_ITEMS = CRM_NAV_GROUPS.flatMap((g) => g.items);
 
 const MOBILE_PRIMARY_TABS = [
-  CRM_NAV_ITEMS[0], // Dashboard
-  CRM_NAV_ITEMS[1], // Calls
-  CRM_NAV_ITEMS[2], // Deals
-  CRM_NAV_ITEMS[5], // Tasks
-];
+  FLAT_NAV_ITEMS.find((i) => i.to === '/crm/dashboard'),
+  FLAT_NAV_ITEMS.find((i) => i.to === '/lead-ops/dashboard'),
+  FLAT_NAV_ITEMS.find((i) => i.to === '/crm/deals'),
+  FLAT_NAV_ITEMS.find((i) => i.to === '/crm/tasks'),
+].filter(Boolean);
 
 export default function CrmLayout({ onLogout }) {
-  const [moreOpen, setMoreOpen] = useState(false);
-  const [hrmsOpen, setHrmsOpen] = useState(() =>
-    typeof window !== 'undefined' ? window.location.pathname.startsWith('/hr') : false
-  );
+  const isFetching = useIsFetching();
+  const isMutating = useIsMutating();
+  const isSyncing = isFetching + isMutating > 0;
   const location = useLocation();
   const navigate = useNavigate();
+
+  const [isCollapsed, setIsCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('crm_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [collapsedGroups, setCollapsedGroups] = useState(() => {
+    try {
+      const saved = localStorage.getItem('crm_collapsed_groups');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [quickJumpOpen, setQuickJumpOpen] = useState(false);
+  const [quickQuery, setQuickQuery] = useState('');
+  const [footerMenuOpen, setFooterMenuOpen] = useState(false);
+  const footerMenuRef = useRef(null);
+
+  const { data: subscriptionData } = useQuery({
+    queryKey: ['subscription-entitlements'],
+    queryFn: getSubscriptionEntitlements,
+    staleTime: 60_000,
+  });
+  const planName = subscriptionData?.data?.plan?.name || subscriptionData?.plan?.name || 'CRM';
+
+  const toggleCollapsed = () => {
+    setIsCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('crm_sidebar_collapsed', String(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const toggleGroup = (title) => {
+    setCollapsedGroups((prev) => {
+      const next = { ...prev, [title]: !prev[title] };
+      try {
+        localStorage.setItem('crm_collapsed_groups', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName)) return;
+        e.preventDefault();
+        toggleCollapsed();
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setQuickJumpOpen((v) => !v);
+        setQuickQuery('');
+      }
+      if (e.key === 'Escape') {
+        setQuickJumpOpen(false);
+        setFooterMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (!footerMenuOpen) return undefined;
+    const onPointerDown = (e) => {
+      if (footerMenuRef.current && !footerMenuRef.current.contains(e.target)) {
+        setFooterMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [footerMenuOpen]);
+
+  const filteredQuickItems = useMemo(() => {
+    const q = quickQuery.trim().toLowerCase();
+    if (!q) return FLAT_NAV_ITEMS;
+    return FLAT_NAV_ITEMS.filter(
+      (item) => item.label.toLowerCase().includes(q) || item.to.toLowerCase().includes(q)
+    );
+  }, [quickQuery]);
 
   const handleLogout = () => {
     void onLogout;
@@ -88,170 +205,244 @@ export default function CrmLayout({ onLogout }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-[100dvh] bg-[var(--bg-primary)] text-[var(--text-primary)] font-body flex overflow-x-hidden">
-        {/* Desktop Persistent Sidebar (>= 1024px) */}
-        <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] sticky top-0 h-[100dvh]">
-          <div className="h-16 px-4 flex items-center justify-between border-b border-[var(--border-subtle)]">
-            <div className="flex items-center gap-2 min-w-0">
-              <BrandLogo className="h-8 w-auto" />
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]">
-                CRM
-              </span>
-            </div>
+      <div className="min-h-[100dvh] bg-[var(--bg-primary)] text-[var(--text-primary)] font-body flex flex-col md:flex-row overflow-x-hidden">
+        {/* Mobile Top Bar */}
+        <header className="md:hidden sticky top-0 z-30 h-14 px-4 flex items-center justify-between border-b border-[var(--border-default)] bg-[var(--bg-surface)]/95 backdrop-blur-xl">
+          <div className="flex items-center gap-2">
+            <BrandLogo className="h-7 w-auto" />
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]">
+              CRM
+            </span>
           </div>
-
-          <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-            {CRM_NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = location.pathname.startsWith(item.to);
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  className={`relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors min-h-[40px] ${
-                    isActive
-                      ? 'text-[var(--text-on-accent)]'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-primary)]/60'
-                  }`}
-                >
-                  {isActive && (
-                    <motion.span
-                      layoutId="crm-nav-pill"
-                      transition={CRM_MOTION.springResponsive}
-                      className="absolute inset-0 rounded-xl bg-[var(--accent-primary)] shadow-sm"
-                    />
-                  )}
-                  <Icon className="w-4 h-4 relative z-10 shrink-0" />
-                  <span className="relative z-10 truncate">{item.label}</span>
-                </NavLink>
-              );
-            })}
-
-            <div className="pt-3 mt-2 border-t border-[var(--border-subtle)]">
-              <button
-                type="button"
-                onClick={() => setHrmsOpen((prev) => !prev)}
-                className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-              >
-                <span>HRMS</span>
-                <ChevronDownIcon
-                  className={`w-3.5 h-3.5 transition-transform ${hrmsOpen ? 'rotate-180' : ''}`}
-                />
-              </button>
-              {hrmsOpen && (
-                <div className="mt-1 space-y-1">
-                  {CRM_HRMS_ITEMS.map((item) => {
-                    const Icon = item.icon;
-                    const isActive = location.pathname.startsWith(item.to);
-                    return (
-                      <NavLink
-                        key={item.to}
-                        to={item.to}
-                        className={`flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-colors min-h-[38px] ${
-                          isActive
-                            ? 'bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]'
-                            : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-primary)]/60'
-                        }`}
-                      >
-                        <Icon className="w-4 h-4 shrink-0" />
-                        <span className="truncate">{item.label}</span>
-                      </NavLink>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </nav>
-
-          <div className="p-3 border-t border-[var(--border-subtle)] space-y-1.5">
-            <motion.button
+          <div className="flex items-center gap-1.5">
+            <ThemeToggle showLabel={false} />
+            <button
               type="button"
-              {...TAP_FEEDBACK}
-              onClick={handleSwitchToErp}
-              className="w-full min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-primary)] transition-colors cursor-pointer"
-            >
-              <ArrowsRightLeftIcon className="w-4 h-4 shrink-0" />
-              <span>Switch to Cenvora ERP</span>
-            </motion.button>
-            <motion.button
-              type="button"
-              {...TAP_FEEDBACK}
-              onClick={handleLogout}
-              className="w-full min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)] transition-colors cursor-pointer"
-            >
-              <ArrowRightOnRectangleIcon className="w-4 h-4 shrink-0" />
-              <span>Sign Out</span>
-            </motion.button>
-          </div>
-        </aside>
-
-        {/* Tablet Compact Icon Rail (768px - 1023px) */}
-        <aside className="hidden md:flex lg:hidden flex-col w-[68px] shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] sticky top-0 h-[100dvh] items-center py-3">
-          <div className="mb-4 flex flex-col items-center gap-1">
-            <SparklesIcon className="w-6 h-6 text-[var(--accent-primary)]" />
-            <span className="text-[9px] font-mono font-bold uppercase text-[var(--accent-primary)]">CRM</span>
-          </div>
-          <nav className="flex-1 overflow-y-auto space-y-1.5 w-full px-2">
-            {CRM_NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = location.pathname.startsWith(item.to);
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  title={item.label}
-                  className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl transition-colors ${
-                    isActive
-                      ? 'bg-[var(--accent-primary)] text-[var(--text-on-accent)] shadow-sm'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-primary)]'
-                  }`}
-                >
-                  <Icon className="w-5 h-5" />
-                </NavLink>
-              );
-            })}
-          </nav>
-          <button
-            type="button"
-            onClick={handleLogout}
-            title="Sign Out"
-            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
-          >
-            <ArrowRightOnRectangleIcon className="w-5 h-5" />
-          </button>
-        </aside>
-
-        {/* Main Content Column */}
-        <div className="flex-1 min-w-0 flex flex-col">
-          {/* Mobile Sticky Top Bar (< 768px) */}
-          <header className="md:hidden sticky top-0 z-30 h-14 px-4 bg-[var(--bg-surface)]/95 backdrop-blur-md border-b border-[var(--border-subtle)] flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <BrandLogo className="h-7 w-auto" />
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]">
-                CRM
-              </span>
-            </div>
-            <motion.button
-              type="button"
-              {...TAP_FEEDBACK}
               onClick={() => setMoreOpen(true)}
-              aria-label="Open CRM menu"
-              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-primary)]"
+              aria-label="Open CRM navigation menu"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--text-primary)] hover:bg-[var(--bg-primary)] cursor-pointer"
             >
               <Bars3Icon className="w-5 h-5" />
-            </motion.button>
-          </header>
+            </button>
+          </div>
+        </header>
 
-          <main className="flex-1 w-full max-w-[1600px] mx-auto p-4 sm:p-6 pb-24 md:pb-8">
+        {/* Desktop & Tablet Collapsible Sidebar (Parity with ERP Layout.jsx) */}
+        <aside
+          className={`hidden md:flex flex-col shrink-0 border-r border-[var(--border-default)] bg-[var(--bg-primary)] sticky top-0 h-[100dvh] transition-all duration-300 ${
+            isCollapsed ? 'w-20' : 'w-72'
+          }`}
+        >
+          {/* Brand Header + Collapse Toggle */}
+          <div className={`h-16 flex items-center border-b border-[var(--border-default)] shrink-0 ${isCollapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
+            {!isCollapsed && (
+              <div className="flex items-center gap-2 min-w-0">
+                <BrandLogo className="h-8 w-auto" />
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] border border-[var(--accent-primary)]/25">
+                  CRM
+                </span>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={toggleCollapsed}
+              title={isCollapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
+              aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)] transition-colors cursor-pointer"
+            >
+              {isCollapsed ? (
+                <ChevronDoubleRightIcon className="w-4 h-4" />
+              ) : (
+                <ChevronDoubleLeftIcon className="w-4 h-4" />
+              )}
+            </button>
+          </div>
+
+          {/* Quick Jump (Cmd+K) */}
+          <div className={`pt-3 pb-1 shrink-0 ${isCollapsed ? 'px-2 flex justify-center' : 'px-3.5'}`}>
+            <button
+              type="button"
+              onClick={() => {
+                setQuickJumpOpen(true);
+                setQuickQuery('');
+              }}
+              aria-label="Quick search CRM routes"
+              className={`flex items-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--accent-primary)]/50 transition-colors cursor-pointer ${
+                isCollapsed ? 'w-11 h-11 justify-center' : 'w-full justify-between px-3 py-2.5'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <MagnifyingGlassIcon className="w-4 h-4 shrink-0" />
+                {!isCollapsed && <span>Quick jump…</span>}
+              </span>
+              {!isCollapsed && (
+                <kbd className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--bg-primary)] border border-[var(--border-subtle)]">
+                  ⌘K
+                </kbd>
+              )}
+            </button>
+          </div>
+
+          {/* Grouped Navigation */}
+          <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-5">
+            {CRM_NAV_GROUPS.map((group) => {
+              const groupCollapsed = Boolean(collapsedGroups[group.title]);
+              return (
+                <div key={group.title} className="space-y-1">
+                  {!isCollapsed && (
+                    <button
+                      type="button"
+                      onClick={() => toggleGroup(group.title)}
+                      className="w-full flex items-center justify-between px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                    >
+                      <span>{group.title}</span>
+                      <ChevronDownIcon
+                        className={`w-3.5 h-3.5 transition-transform duration-200 ${groupCollapsed ? '-rotate-90' : ''}`}
+                      />
+                    </button>
+                  )}
+
+                  {(!groupCollapsed || isCollapsed) && (
+                    <div className="space-y-1">
+                      {group.items.map((item) => {
+                        const Icon = item.icon;
+                        const isActive = location.pathname.startsWith(item.to);
+                        return (
+                          <NavLink
+                            key={item.to}
+                            to={item.to}
+                            title={item.label}
+                            className={`relative group flex items-center rounded-xl transition-all duration-150 ${
+                              isCollapsed ? 'justify-center p-2.5 min-h-[44px]' : 'gap-3 px-3 py-2.5 min-h-[42px]'
+                            } ${
+                              isActive
+                                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--accent-primary)] font-semibold shadow-sm'
+                                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/70 border border-transparent font-medium'
+                            }`}
+                          >
+                            <Icon
+                              className={`w-5 h-5 shrink-0 transition-colors ${
+                                isActive ? 'text-[var(--accent-primary)]' : 'text-[var(--text-muted)] group-hover:text-[var(--text-primary)]'
+                              }`}
+                            />
+                            {!isCollapsed && (
+                              <span className="text-sm truncate flex-1">{item.label}</span>
+                            )}
+                          </NavLink>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </nav>
+
+          {/* Bottom Workspace Dock (ERP Parity) */}
+          <div
+            ref={footerMenuRef}
+            className={`relative shrink-0 pt-2.5 pb-3.5 border-t border-[var(--border-default)] ${
+              isCollapsed ? 'px-2 flex flex-col items-center space-y-2' : 'px-3.5 space-y-2'
+            }`}
+          >
+            <AnimatePresence>
+              {footerMenuOpen && !isCollapsed && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 6, scale: 0.97 }}
+                  transition={CRM_MOTION.fast}
+                  className="absolute bottom-full left-3.5 right-3.5 mb-2 z-[60] rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)]/95 backdrop-blur-xl shadow-2xl p-2.5 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[var(--bg-primary)]/70 border border-[var(--border-subtle)]">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <LiveBeacon isSyncing={isSyncing} />
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
+                          {isSyncing ? 'Syncing workspace…' : 'Workspace live'}
+                        </div>
+                        <div className="text-[10px] text-[var(--text-muted)] truncate">
+                          {planName} plan
+                        </div>
+                      </div>
+                    </div>
+                    <ThemeToggle showLabel={false} />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFooterMenuOpen(false);
+                      handleSwitchToErp();
+                    }}
+                    className="w-full min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-primary)] transition-colors cursor-pointer"
+                  >
+                    <ArrowsRightLeftIcon className="w-4 h-4 shrink-0 text-[var(--accent-primary)]" />
+                    <span>Switch to Cenvora ERP</span>
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {!isCollapsed ? (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFooterMenuOpen((v) => !v)}
+                  className="flex-1 min-w-0 min-h-[42px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] hover:border-[var(--accent-primary)]/50 text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <LiveBeacon isSyncing={isSyncing} />
+                    <span className="truncate">{planName}</span>
+                  </span>
+                  <ChevronDownIcon className={`w-3.5 h-3.5 text-[var(--text-muted)] transition-transform ${footerMenuOpen ? 'rotate-0' : 'rotate-180'}`} />
+                </button>
+                <motion.button
+                  type="button"
+                  {...TAP_FEEDBACK}
+                  onClick={handleLogout}
+                  title="Sign Out"
+                  aria-label="Sign Out"
+                  className="min-h-[42px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)] inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                >
+                  <ArrowRightOnRectangleIcon className="w-4 h-4" />
+                  <span>Sign Out</span>
+                </motion.button>
+              </div>
+            ) : (
+              <>
+                <ThemeToggle showLabel={false} />
+                <button
+                  type="button"
+                  onClick={handleSwitchToErp}
+                  title="Switch to Cenvora ERP"
+                  aria-label="Switch to Cenvora ERP"
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  <ArrowsRightLeftIcon className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  title="Sign Out"
+                  aria-label="Sign Out"
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
+                >
+                  <ArrowRightOnRectangleIcon className="w-4 h-4" />
+                </button>
+              </>
+            )}
+          </div>
+        </aside>
+
+        {/* Main Content Canvas (Intentional Breathing Room) */}
+        <main className="flex-1 min-w-0 overflow-y-auto">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 pb-24 md:pb-8">
             <Outlet />
-          </main>
-        </div>
+          </div>
+        </main>
 
         {/* Mobile Bottom Tab Bar (< 768px) */}
-        <nav
-          aria-label="Mobile CRM navigation"
-          className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--bg-surface)]/95 backdrop-blur-md border-t border-[var(--border-subtle)] grid grid-cols-5 px-1 pt-1 pb-[max(0.35rem,env(safe-area-inset-bottom))]"
-        >
+        <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 px-2 bg-[var(--bg-surface)]/95 backdrop-blur-xl border-t border-[var(--border-default)] grid grid-cols-5 items-center pb-[env(safe-area-inset-bottom)]">
           {MOBILE_PRIMARY_TABS.map((item) => {
             const Icon = item.icon;
             const isActive = location.pathname.startsWith(item.to);
@@ -278,6 +469,61 @@ export default function CrmLayout({ onLogout }) {
           </button>
         </nav>
 
+        {/* Quick Jump Command Modal (Cmd+K) */}
+        <AnimatePresence>
+          {quickJumpOpen && (
+            <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-black/60 backdrop-blur-xs">
+              <motion.div
+                initial={{ opacity: 0, scale: 0.96, y: -8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: -8 }}
+                transition={CRM_MOTION.fast}
+                className="w-full max-w-lg rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden"
+              >
+                <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[var(--border-subtle)]">
+                  <MagnifyingGlassIcon className="w-4 h-4 text-[var(--text-muted)]" />
+                  <input
+                    autoFocus
+                    type="text"
+                    value={quickQuery}
+                    onChange={(e) => setQuickQuery(e.target.value)}
+                    placeholder="Jump to CRM, Lead Ops, or HRMS page..."
+                    className="flex-1 bg-transparent text-sm text-[var(--text-primary)] outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setQuickJumpOpen(false)}
+                    aria-label="Close quick jump"
+                    className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                  >
+                    <XMarkIcon className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="max-h-72 overflow-y-auto p-2 space-y-1">
+                  {filteredQuickItems.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        key={item.to}
+                        type="button"
+                        onClick={() => {
+                          setQuickJumpOpen(false);
+                          navigate(item.to);
+                        }}
+                        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-primary)] cursor-pointer text-left"
+                      >
+                        <Icon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+                        <span className="flex-1">{item.label}</span>
+                        <span className="text-[10px] font-mono text-[var(--text-muted)]">{item.to}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
+
         {/* Mobile "More" Bottom Sheet */}
         <AnimatePresence>
           {moreOpen && (
@@ -303,61 +549,50 @@ export default function CrmLayout({ onLogout }) {
                     setMoreOpen(false);
                   }
                 }}
-                className="relative z-10 w-full max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-[var(--bg-surface)] border-t border-[var(--border-subtle)] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+                className="relative z-10 w-full max-h-[85dvh] overflow-y-auto rounded-t-3xl bg-[var(--bg-surface)] border-t border-[var(--border-default)] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-5"
               >
-                <div className="w-10 h-1 rounded-full bg-[var(--border-subtle)] mx-auto mb-4" />
-                <div className="flex items-center justify-between mb-4">
+                <div className="w-10 h-1 rounded-full bg-[var(--border-subtle)] mx-auto" />
+                <div className="flex items-center justify-between">
                   <span className="font-display text-base font-bold">CRM Workspace</span>
                   <button
                     type="button"
                     onClick={() => setMoreOpen(false)}
+                    aria-label="Close workspace drawer"
                     className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-[var(--text-muted)]"
                   >
                     <XMarkIcon className="w-5 h-5" />
                   </button>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {CRM_NAV_ITEMS.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <NavLink
-                        key={item.to}
-                        to={item.to}
-                        onClick={() => setMoreOpen(false)}
-                        className="min-h-[48px] flex items-center gap-2.5 px-3 py-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-xs font-semibold text-[var(--text-primary)]"
-                      >
-                        <Icon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-                        <span className="truncate">{item.label}</span>
-                      </NavLink>
-                    );
-                  })}
-                </div>
-                <div className="mt-4 pt-3 border-t border-[var(--border-subtle)]">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                    HRMS
-                  </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    {CRM_HRMS_ITEMS.map((item) => {
-                      const Icon = item.icon;
-                      return (
-                        <NavLink
-                          key={item.to}
-                          to={item.to}
-                          onClick={() => setMoreOpen(false)}
-                          className="min-h-[44px] flex items-center gap-2.5 px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-xs font-semibold text-[var(--text-primary)]"
-                        >
-                          <Icon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
-                          <span className="truncate">{item.label}</span>
-                        </NavLink>
-                      );
-                    })}
+
+                {CRM_NAV_GROUPS.map((group) => (
+                  <div key={group.title} className="space-y-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                      {group.title}
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {group.items.map((item) => {
+                        const Icon = item.icon;
+                        return (
+                          <NavLink
+                            key={item.to}
+                            to={item.to}
+                            onClick={() => setMoreOpen(false)}
+                            className="min-h-[46px] flex items-center gap-2.5 px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-xs font-semibold text-[var(--text-primary)]"
+                          >
+                            <Icon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+                            <span className="truncate">{item.label}</span>
+                          </NavLink>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-                <div className="mt-4 pt-4 border-t border-[var(--border-subtle)] flex gap-2">
+                ))}
+
+                <div className="pt-4 border-t border-[var(--border-subtle)] flex gap-2">
                   <button
                     type="button"
                     onClick={handleSwitchToErp}
-                    className="flex-1 min-h-[44px] rounded-xl border border-[var(--border-subtle)] text-xs font-semibold flex items-center justify-center gap-2"
+                    className="flex-1 min-h-[44px] rounded-xl border border-[var(--border-default)] text-xs font-semibold flex items-center justify-center gap-2"
                   >
                     <ArrowsRightLeftIcon className="w-4 h-4" />
                     <span>Switch to ERP</span>

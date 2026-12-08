@@ -36,3 +36,14 @@ export const CROSS_SLIDE_VARIANTS = {
   animate: { x: 0, opacity: 1, transition: CRM_MOTION.standard },
   exit: { x: -24, opacity: 0, transition: CRM_MOTION.fast },
 }
+
+export const CARD_ENTER = {
+  initial: { opacity: 0, y: 8 },
+  animate: { opacity: 1, y: 0 },
+  transition: CRM_MOTION.standard,
+}
+
+export const staggerDelay = (index) => ({
+  ...CRM_MOTION.standard,
+  delay: Math.min(index, 8) * 0.03,
+})
