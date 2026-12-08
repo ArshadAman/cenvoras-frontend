@@ -1,18 +1,18 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ExclamationTriangleIcon,
   LockClosedIcon,
+  PencilSquareIcon,
   TrashIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline';
 import { crmApi } from '../../api/crm';
 import {
   CRM_MOTION,
-  DRAWER_RIGHT_VARIANTS,
-  SHEET_BOTTOM_VARIANTS,
   TAP_FEEDBACK,
 } from '../../styles/crmMotionTokens';
 
@@ -39,6 +39,15 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
       setEditing(false);
     }
   }, [deal]);
+
+  useEffect(() => {
+    if (!deal) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [deal, onClose]);
 
   const accountsQuery = useQuery({
     queryKey: ['crm', 'accounts', 'drawer-picker'],
@@ -90,7 +99,7 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
     },
   });
 
-  if (!deal) return null;
+  if (!deal || typeof document === 'undefined') return null;
 
   const handleStageSelect = (stage) => {
     if (stage.id === deal.stage) return;
@@ -101,31 +110,34 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
     onMoveStage(deal, stage.id, '');
   };
 
-  return (
+  return createPortal(
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex justify-end items-end md:items-stretch">
+      <div
+        className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center sm:justify-end p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose?.();
+        }}
+      >
+        {/* Responsive Bottom Sheet (<640px) / Floating Inspector Card (>=640px) */}
         <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={CRM_MOTION.fast}
-          onClick={onClose}
-          className="fixed inset-0 bg-black/50 backdrop-blur-xs"
-        />
-
-        {/* Desktop Right Drawer / Mobile Bottom Sheet */}
-        <motion.div
-          variants={typeof window !== 'undefined' && window.innerWidth < 768 ? SHEET_BOTTOM_VARIANTS : DRAWER_RIGHT_VARIANTS}
-          initial="initial"
-          animate="animate"
-          exit="exit"
-          className="relative z-10 w-full md:w-[520px] h-[92dvh] md:h-full bg-[var(--bg-surface)] border-t md:border-t-0 md:border-l border-[var(--border-subtle)] rounded-t-3xl md:rounded-none flex flex-col overflow-hidden"
+          initial={{ opacity: 0, y: 16, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 16, scale: 0.98 }}
+          transition={CRM_MOTION.springSoft}
+          className="relative z-10 w-full sm:w-[540px] max-w-full h-[92dvh] sm:h-[calc(100dvh-2rem)] bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden"
         >
+          {/* Mobile drag bar */}
+          <div className="sm:hidden pt-2.5 flex justify-center shrink-0">
+            <div className="w-10 h-1 rounded-full bg-[var(--border-default)]" />
+          </div>
+
           {/* Header */}
-          <div className="p-5 border-b border-[var(--border-subtle)] flex items-start justify-between gap-3">
-            <div className="min-w-0">
+          <div className="px-5 py-4 border-b border-[var(--border-subtle)] flex items-start justify-between gap-3 shrink-0">
+            <div className="min-w-0 space-y-1.5">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]">
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[var(--accent-primary)]/12 text-[var(--accent-primary)] border border-[var(--accent-primary)]/25">
                   {deal.stage_name}
                 </span>
                 {deal.is_rotten && (
@@ -139,17 +151,29 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
                   </span>
                 )}
               </div>
-              <h2 className="font-display text-lg font-bold text-[var(--text-primary)] mt-1.5 truncate">
+              <h2 className="font-display text-lg font-bold text-[var(--text-primary)] truncate">
                 {deal.title}
               </h2>
-              <p className="text-xs text-[var(--text-muted)] mt-0.5">
+              <p className="text-xs text-[var(--text-muted)]">
                 {deal.account_name || deal.contact_name || 'No linked contact'} ·{' '}
                 <span className="font-mono font-bold text-[var(--text-primary)]">
-                  {deal.currency} {Number(deal.value || 0).toLocaleString('en-IN')}
+                  {deal.currency || 'INR'} {Number(deal.value || 0).toLocaleString('en-IN')}
                 </span>
               </p>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                aria-label="Edit deal details"
+                onClick={() => setEditing((v) => !v)}
+                className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border transition-colors cursor-pointer ${
+                  editing
+                    ? 'border-[var(--accent-primary)] bg-[var(--accent-primary)]/10 text-[var(--accent-primary)]'
+                    : 'border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <PencilSquareIcon className="w-4 h-4" />
+              </button>
               <button
                 type="button"
                 aria-label="Delete deal"
@@ -159,7 +183,7 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
                     deleteDealMutation.mutate();
                   }
                 }}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--border-subtle)] text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--border-default)] text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)] cursor-pointer"
               >
                 <TrashIcon className="w-4 h-4" />
               </button>
@@ -167,7 +191,7 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
                 type="button"
                 aria-label="Close deal drawer"
                 onClick={onClose}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--border-subtle)] text-[var(--text-muted)] cursor-pointer"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--border-default)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 <XMarkIcon className="w-5 h-5" />
               </button>
@@ -175,22 +199,22 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
           </div>
 
           {/* Body */}
-          <div className="flex-1 overflow-y-auto p-5 space-y-6">
-            {/* Stage Switcher */}
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  Move Stage
-                </div>
+          <div className="flex-1 overflow-y-auto p-5 space-y-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+            {/* Stage Switcher Card */}
+            <div className="p-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/60 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Pipeline Stage
+                </span>
                 <button
                   type="button"
                   onClick={() => setEditing((v) => !v)}
                   className="text-xs font-semibold text-[var(--accent-primary)] hover:underline cursor-pointer"
                 >
-                  {editing ? 'Close Edit' : 'Edit Details & Links'}
+                  {editing ? 'Hide Editor' : 'Edit Details & Links'}
                 </button>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {stages.map((s) => {
                   const active = s.id === deal.stage;
                   return (
@@ -199,10 +223,10 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
                       type="button"
                       {...TAP_FEEDBACK}
                       onClick={() => handleStageSelect(s)}
-                      className={`min-h-[36px] px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                      className={`min-h-[38px] px-3.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                         active
-                          ? 'bg-[var(--accent-primary)] text-[var(--text-on-accent)] border-[var(--accent-primary)]'
-                          : 'bg-[var(--bg-primary)] text-[var(--text-muted)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
+                          ? 'bg-[var(--accent-primary)] text-[var(--text-on-accent)] border-[var(--accent-primary)] shadow-sm'
+                          : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-default)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       {s.name}
@@ -227,24 +251,24 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
                     notes: editForm.notes || '',
                   });
                 }}
-                className="p-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] space-y-3"
+                className="p-4 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-primary)] space-y-3"
               >
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="sm:col-span-2">
                     <label className="form-label">Deal Title</label>
-                    <input className="form-input text-xs min-h-[40px]" value={editForm.title || ''} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} />
+                    <input className="form-input text-xs min-h-[42px]" value={editForm.title || ''} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} />
                   </div>
                   <div>
                     <label className="form-label">Value (INR)</label>
-                    <input type="number" min="0" className="form-input text-xs min-h-[40px]" value={editForm.value ?? ''} onChange={(e) => setEditForm({ ...editForm, value: e.target.value })} />
+                    <input type="number" min="0" className="form-input text-xs min-h-[42px]" value={editForm.value ?? ''} onChange={(e) => setEditForm({ ...editForm, value: e.target.value })} />
                   </div>
                   <div>
                     <label className="form-label">Expected Close Date</label>
-                    <input type="date" className="form-input text-xs min-h-[40px]" value={editForm.expected_close_date || ''} onChange={(e) => setEditForm({ ...editForm, expected_close_date: e.target.value })} />
+                    <input type="date" className="form-input text-xs min-h-[42px]" value={editForm.expected_close_date || ''} onChange={(e) => setEditForm({ ...editForm, expected_close_date: e.target.value })} />
                   </div>
                   <div>
                     <label className="form-label">Account</label>
-                    <select className="form-input text-xs min-h-[40px]" value={editForm.account || ''} onChange={(e) => setEditForm({ ...editForm, account: e.target.value })}>
+                    <select className="form-input text-xs min-h-[42px]" value={editForm.account || ''} onChange={(e) => setEditForm({ ...editForm, account: e.target.value })}>
                       <option value="">-- Unlinked --</option>
                       {(accountsQuery.data?.results || accountsQuery.data || []).map((a) => (
                         <option key={a.id} value={a.id}>{a.name}</option>
@@ -253,7 +277,7 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
                   </div>
                   <div>
                     <label className="form-label">Primary Contact</label>
-                    <select className="form-input text-xs min-h-[40px]" value={editForm.primary_contact || ''} onChange={(e) => setEditForm({ ...editForm, primary_contact: e.target.value })}>
+                    <select className="form-input text-xs min-h-[42px]" value={editForm.primary_contact || ''} onChange={(e) => setEditForm({ ...editForm, primary_contact: e.target.value })}>
                       <option value="">-- Unlinked --</option>
                       {(contactsQuery.data?.results || contactsQuery.data || []).map((c) => (
                         <option key={c.id} value={c.id}>{c.first_name} {c.last_name}</option>
@@ -262,31 +286,16 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
                   </div>
                   <div className="sm:col-span-2">
                     <label className="form-label">Next Step</label>
-                    <input className="form-input text-xs min-h-[40px]" value={editForm.next_step || ''} onChange={(e) => setEditForm({ ...editForm, next_step: e.target.value })} />
+                    <input className="form-input text-xs min-h-[42px]" value={editForm.next_step || ''} onChange={(e) => setEditForm({ ...editForm, next_step: e.target.value })} />
                   </div>
                 </div>
-                <div className="flex justify-end gap-2">
-                  <button type="submit" disabled={updateDealMutation.isPending} className="btn-primary !text-xs !py-2 px-4 min-h-[38px]">
-                    {updateDealMutation.isPending ? 'Saving...' : 'Save Deal'}
+                <div className="flex justify-end gap-2 pt-1">
+                  <button type="submit" disabled={updateDealMutation.isPending} className="btn-primary !text-xs !py-2.5 px-5 min-h-[42px]">
+                    {updateDealMutation.isPending ? 'Saving...' : 'Save Changes'}
                   </button>
                 </div>
               </form>
             )}
-
-            <div className="flex flex-wrap gap-2">
-              <Link to="/crm/contacts" className="px-2.5 py-1 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[11px] font-semibold hover:border-[var(--accent-primary)]">
-                Contacts
-              </Link>
-              <Link to="/crm/accounts" className="px-2.5 py-1 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[11px] font-semibold hover:border-[var(--accent-primary)]">
-                Accounts
-              </Link>
-              <Link to="/crm/tasks" className="px-2.5 py-1 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[11px] font-semibold hover:border-[var(--accent-primary)]">
-                Tasks
-              </Link>
-              <Link to="/crm/billing" className="px-2.5 py-1 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[11px] font-semibold hover:border-[var(--accent-primary)]">
-                Create Quote / Invoice
-              </Link>
-            </div>
 
             {lostReasonModal && (
               <div className="p-4 rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] space-y-3">
@@ -298,13 +307,13 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
                   value={lostReason}
                   onChange={(e) => setLostReason(e.target.value)}
                   placeholder="e.g. Budget mismatch, went with competitor..."
-                  className="form-input text-xs"
+                  className="form-input text-xs min-h-[42px]"
                 />
                 <div className="flex gap-2 justify-end">
                   <button
                     type="button"
                     onClick={() => setLostReasonModal(null)}
-                    className="btn-secondary !text-xs !py-2 px-3 min-h-[36px]"
+                    className="btn-secondary !text-xs !py-2 px-3 min-h-[40px]"
                   >
                     Cancel
                   </button>
@@ -316,7 +325,7 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
                       setLostReasonModal(null);
                       setLostReason('');
                     }}
-                    className="btn-primary !text-xs !py-2 px-4 min-h-[36px]"
+                    className="btn-primary !text-xs !py-2 px-4 min-h-[40px]"
                   >
                     Confirm Lost
                   </button>
@@ -324,64 +333,93 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
               </div>
             )}
 
+            {/* Quick Cross-Navigation */}
+            <div className="space-y-2">
+              <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                Connected Workspace
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <Link to="/crm/contacts" className="min-h-[40px] px-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-default)] text-xs font-semibold flex items-center justify-center hover:border-[var(--accent-primary)] transition-colors">
+                  Contacts
+                </Link>
+                <Link to="/crm/accounts" className="min-h-[40px] px-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-default)] text-xs font-semibold flex items-center justify-center hover:border-[var(--accent-primary)] transition-colors">
+                  Accounts
+                </Link>
+                <Link to="/crm/tasks" className="min-h-[40px] px-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-default)] text-xs font-semibold flex items-center justify-center hover:border-[var(--accent-primary)] transition-colors">
+                  Tasks
+                </Link>
+                <Link to="/crm/billing" className="min-h-[40px] px-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-default)] text-xs font-semibold flex items-center justify-center hover:border-[var(--accent-primary)] transition-colors text-center">
+                  Quote / Bill
+                </Link>
+              </div>
+            </div>
+
             {/* Add Quick Note */}
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 if (noteText.trim()) addNoteMutation.mutate(noteText.trim());
               }}
-              className="space-y-2"
+              className="space-y-2.5"
             >
-              <label className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--text-muted)] block">
+              <label className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--text-muted)] block">
                 Add Timeline Note
               </label>
               <textarea
-                rows={2}
+                rows={3}
                 value={noteText}
                 onChange={(e) => setNoteText(e.target.value)}
                 placeholder="Log a call summary, site visit update, or next step..."
                 className="form-input text-xs w-full"
               />
               <div className="flex justify-end">
-                <motion.button
+                <button
                   type="submit"
-                  {...TAP_FEEDBACK}
                   disabled={!noteText.trim() || addNoteMutation.isPending}
-                  className="btn-primary !text-xs !py-2 px-4 min-h-[40px] cursor-pointer"
+                  className="btn-primary !text-xs !py-2.5 px-5 min-h-[42px]"
                 >
                   {addNoteMutation.isPending ? 'Saving...' : 'Add Note'}
-                </motion.button>
+                </button>
               </div>
             </form>
 
-            {/* 360 Timeline */}
-            <div>
-              <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--text-muted)] mb-2.5">
+            {/* Timeline */}
+            <div className="space-y-2.5">
+              <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--text-muted)]">
                 360° Activity Timeline
               </div>
-              <div className="space-y-2.5">
-                {(activitiesQuery.data?.results || []).map((act) => (
-                  <div
-                    key={act.id}
-                    className="p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-xs space-y-1"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[var(--text-primary)]">{act.subject}</span>
-                      <span className="text-[10px] font-mono text-[var(--text-muted)] shrink-0">
-                        {new Date(act.created_at).toLocaleDateString()}
-                      </span>
+              {activitiesQuery.isLoading ? (
+                <div className="space-y-2 animate-pulse">
+                  <div className="h-14 rounded-xl bg-[var(--bg-primary)]" />
+                  <div className="h-14 rounded-xl bg-[var(--bg-primary)]" />
+                </div>
+              ) : (activitiesQuery.data?.results || activitiesQuery.data || []).length === 0 ? (
+                <p className="text-xs text-[var(--text-muted)] py-6 text-center rounded-2xl border border-dashed border-[var(--border-subtle)]">
+                  No activity recorded yet. Add a note or move stages above.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {(activitiesQuery.data?.results || activitiesQuery.data || []).map((act) => (
+                    <div
+                      key={act.id}
+                      className="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-xs space-y-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[var(--text-primary)]">{act.subject}</span>
+                        <span className="text-[10px] font-mono text-[var(--text-muted)]">
+                          {new Date(act.created_at).toLocaleString()}
+                        </span>
+                      </div>
+                      {act.body && <p className="text-[var(--text-muted)]">{act.body}</p>}
                     </div>
-                    {act.body && <p className="text-[var(--text-muted)] leading-relaxed">{act.body}</p>}
-                  </div>
-                ))}
-                {activitiesQuery.data?.results?.length === 0 && (
-                  <p className="text-xs text-[var(--text-muted)] text-center py-4">No activity recorded yet.</p>
-                )}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </motion.div>
       </div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
