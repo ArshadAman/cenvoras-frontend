@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { motion as Motion, useReducedMotion } from "framer-motion";
 import { hrApi } from "../../api/hr";
 import { leadOpsApi } from "../../api/leadOps";
+import { LEAD_OPS_SPRING } from "../../utils/motion";
 import LeadDetailDrawer from "../leadOps/LeadDetailDrawer";
 import {
   AppleModal,
@@ -22,16 +24,18 @@ import {
 } from '@heroicons/react/24/outline';
 import DateInputField from "../../components/common/DateInputField";
 
-function StatCard({ icon: Icon, iconBg, iconColor, label, value, sub }) {
+function StatCard({ icon, iconBg, iconColor, label, value, valueColor = "text-[var(--text-primary)]", sub }) {
   return (
-    <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 flex items-start gap-4 hover:border-[var(--accent-primary)] transition shadow-sm">
-      <div className={`p-3 rounded-xl shrink-0 ${iconBg}`}>
-        <Icon className={`w-5 h-5 ${iconColor}`} />
+    <div className="h-full rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 sm:p-5 flex flex-col justify-between gap-3 hover:border-[var(--border-strong)] transition-colors shadow-sm">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-[var(--text-muted)] font-medium">{label}</p>
+        <div className={`p-2 rounded-xl shrink-0 ${iconBg}`}>
+          {React.createElement(icon, { className: `w-4 h-4 ${iconColor}` })}
+        </div>
       </div>
-      <div className="min-w-0">
-        <p className="text-xs text-[var(--text-muted)] font-medium mb-1">{label}</p>
-        <p className="text-2xl font-bold text-[var(--text-primary)] tabular-nums">{value}</p>
-        {sub && <p className="text-xs text-[var(--text-muted)] mt-0.5">{sub}</p>}
+      <div>
+        <p className={`text-2xl sm:text-3xl font-bold font-['Outfit'] tabular-nums tracking-tight ${valueColor}`}>{value}</p>
+        {sub && <p className="text-xs text-[var(--text-muted)] mt-1">{sub}</p>}
       </div>
     </div>
   );
@@ -164,6 +168,7 @@ export default function EmployeePortal() {
   const [leadQueueSort, setLeadQueueSort] = useState("callbacks_first");
   const [leadCallbackOnly, setLeadCallbackOnly] = useState(false);
   const queryClient = useQueryClient();
+  const shouldReduceMotion = useReducedMotion();
 
   const { data: myLeadOps } = useQuery({
     queryKey: ['my-lead-ops'],
@@ -282,7 +287,7 @@ export default function EmployeePortal() {
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
-    } catch (err) {
+    } catch {
       toast.error("Failed to download payslip PDF");
     }
   };
@@ -373,69 +378,85 @@ export default function EmployeePortal() {
   }
 
   const ic = "w-full px-4 py-2 bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-xl text-[var(--text-primary)] placeholder-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)] text-sm";
+  const portalTabs = [
+    { id: "dashboard", label: "My Dashboard" },
+    { id: "payslips", label: "My Payslips", icon: BanknotesIcon, badge: payslips.length > 0 ? payslips.length : null },
+    { id: "holidays", label: "Holiday Calendar", icon: CalendarIcon },
+    { id: "announcements", label: "Announcements", icon: BellIcon, dot: notifications.length > 0 },
+    ...(myLeadOps?.has_access === true
+      ? [{ id: "lead-ops", label: "Lead Operations", icon: PhoneArrowUpRightIcon }]
+      : []),
+  ];
 
   return (
     <>
-    <div className="relative p-6 md:p-8 space-y-6 animate-fade-up">
+    <div className="relative max-w-7xl mx-auto p-4 sm:p-6 md:p-8 space-y-6 animate-fade-up">
       {/* Header */}
-      <div className="flex items-end justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs uppercase tracking-wider text-[var(--accent-primary)] font-semibold mb-1">Welcome Back</p>
-          <h1 className="text-3xl font-bold tracking-tight text-[var(--text-primary)] flex items-center gap-3">
+          <h1 className="text-2xl sm:text-3xl font-bold font-['Outfit'] tracking-tight text-[var(--text-primary)] flex items-center gap-3">
             {profile?.full_name || "Employee"} Portal
           </h1>
         </div>
-        <button onClick={fetchAll} className="inline-flex items-center gap-2 text-sm text-[var(--text-muted)] hover:text-[var(--text-primary)] transition cursor-pointer">
+        <button
+          onClick={fetchAll}
+          className="inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-default)] transition cursor-pointer"
+        >
           <ArrowPathIcon className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} /> Refresh
         </button>
       </div>
 
-      {/* Tabs */}
-      <div className="overflow-x-auto pb-1">
-        <div className="flex gap-1.5 p-1.5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl w-fit min-w-full md:min-w-0 whitespace-nowrap shadow-sm overflow-x-auto">
-          <button onClick={() => setTab("dashboard")}
-            className={`px-4 py-2 min-h-[44px] text-sm font-semibold rounded-xl transition-colors cursor-pointer ${tab === "dashboard" ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-sm" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"}`}>
-            My Dashboard
-          </button>
-          <button onClick={() => setTab("payslips")}
-            className={`px-4 py-2 min-h-[44px] text-sm font-semibold rounded-xl transition-colors flex items-center gap-2 cursor-pointer ${tab === "payslips" ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-sm" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"}`}>
-            <BanknotesIcon className="w-4 h-4" />
-            <span>My Payslips</span>
-            {payslips.length > 0 && (
-              <span className="px-1.5 py-0.2 bg-black/20 text-xs rounded-full font-mono">{payslips.length}</span>
-            )}
-          </button>
-          <button onClick={() => setTab("holidays")}
-            className={`px-4 py-2 min-h-[44px] text-sm font-semibold rounded-xl transition-colors flex items-center gap-2 cursor-pointer ${tab === "holidays" ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-sm" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"}`}>
-            <CalendarIcon className="w-4 h-4" />
-            <span>Holiday Calendar</span>
-          </button>
-          <button onClick={() => setTab("announcements")}
-            className={`px-4 py-2 min-h-[44px] text-sm font-semibold rounded-xl transition-colors relative flex items-center gap-2 cursor-pointer ${tab === "announcements" ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-sm" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"}`}>
-            <BellIcon className="w-4 h-4" />
-            <span>Announcements</span>
-            {notifications.length > 0 && (
-              <span className="flex h-2 w-2 rounded-full bg-[var(--status-danger)] animate-pulse"></span>
-            )}
-          </button>
-          {myLeadOps?.has_access === true && (
-            <button onClick={() => setTab("lead-ops")}
-              className={`px-4 py-2 min-h-[44px] text-sm font-semibold rounded-xl transition-colors flex items-center gap-2 cursor-pointer ${tab === "lead-ops" ? "bg-[var(--action-primary)] text-[var(--action-primary-text)] shadow-sm" : "text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]"}`}>
-              <PhoneArrowUpRightIcon className="w-4 h-4" />
-              <span>Lead Operations</span>
-            </button>
-          )}
+      {/* Tabs with layoutId spring indicator */}
+      <div className="overflow-x-auto pb-1 no-scrollbar">
+        <div className="inline-flex gap-1 p-1.5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl whitespace-nowrap shadow-sm">
+          {portalTabs.map((item) => {
+            const isActive = tab === item.id;
+            const TabIcon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`relative px-4 py-2 min-h-[44px] text-sm font-semibold rounded-xl transition-colors flex items-center gap-2 cursor-pointer ${
+                  isActive
+                    ? "text-[var(--action-primary-text)]"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {isActive && (
+                  <Motion.span
+                    layoutId="employee-portal-active-tab"
+                    transition={shouldReduceMotion ? { duration: 0 } : LEAD_OPS_SPRING.smooth}
+                    className="absolute inset-0 rounded-xl bg-[var(--action-primary)] shadow-sm"
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-2">
+                  {TabIcon && <TabIcon className="w-4 h-4" />}
+                  <span>{item.label}</span>
+                  {item.badge != null && (
+                    <span className={`px-1.5 py-0.5 text-xs rounded-full font-mono ${isActive ? "bg-white/20 text-white" : "bg-[var(--bg-elevated)] text-[var(--text-secondary)]"}`}>
+                      {item.badge}
+                    </span>
+                  )}
+                  {item.dot && (
+                    <span className="flex h-2 w-2 rounded-full bg-[var(--status-danger)] animate-pulse" />
+                  )}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {tab === "dashboard" && (
         <>
           {/* Top Row: Attendance Clock-in Widget + Stats */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             {/* Check-In / Check-Out Widget */}
-            <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-sm flex flex-col justify-between">
+            <div className="lg:col-span-5 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-sm flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center justify-between mb-3">
                   <span className="text-xs uppercase font-semibold tracking-wider text-[var(--text-muted)]">Today's Attendance</span>
                   <span className="text-xs font-mono text-[var(--text-secondary)]">
                     {new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
@@ -449,14 +470,14 @@ export default function EmployeePortal() {
                           <CheckCircleIcon className="w-5 h-5" /> Completed for Today
                         </div>
                         <p className="text-xs text-[var(--text-muted)] font-mono">
-                          In: {todayAttendance.check_in_time || 'Recorded'} | Out: {todayAttendance.check_out_time || 'Recorded'}
+                          In: {formatShortTime(todayAttendance.check_in_time) || 'Recorded'} · Out: {formatShortTime(todayAttendance.check_out_time) || 'Recorded'}
                         </p>
                       </div>
                     ) : (
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 text-emerald-400 font-semibold text-sm">
                           <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                          Checked In at {todayAttendance.check_in_time || 'Today'}
+                          Checked In at {formatShortTime(todayAttendance.check_in_time) || 'Today'}
                         </div>
                         <p className="text-xs text-[var(--text-muted)]">Working actively</p>
                       </div>
@@ -475,7 +496,7 @@ export default function EmployeePortal() {
                   <button
                     onClick={handleCheckIn}
                     disabled={clockActionLoading}
-                    className="btn-primary w-full text-xs py-2 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                    className="btn-primary w-full min-h-[44px] text-xs py-2 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                   >
                     <ClockIcon className="w-4 h-4" />
                     {clockActionLoading ? "Recording..." : "Check In Now"}
@@ -485,79 +506,87 @@ export default function EmployeePortal() {
                   <button
                     onClick={handleCheckOut}
                     disabled={clockActionLoading}
-                    className="btn-warning w-full text-xs py-2 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                    className="btn-warning w-full min-h-[44px] text-xs py-2 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                   >
                     <ClockIcon className="w-4 h-4" />
                     {clockActionLoading ? "Recording..." : "Check Out"}
                   </button>
                 )}
                 {(todayAttendance?.checked_in || (todayAttendance?.is_marked && ['present', 'half_day'].includes(todayAttendance?.status))) && todayAttendance?.checked_out && (
-                  <span className="text-xs text-[var(--text-muted)] italic text-center w-full">Shift finished for today</span>
+                  <span className="text-xs text-[var(--text-muted)] italic text-center w-full py-2">Shift finished for today</span>
                 )}
               </div>
             </div>
 
             {/* Quick Stats Grid */}
-            <div className="lg:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-3">
               <StatCard icon={BriefcaseIcon} iconBg="bg-[var(--status-info-bg)]" iconColor="text-[var(--status-info-text)]" label="Total Tasks" value={tasks.length} />
               <StatCard icon={CheckCircleIcon} iconBg="bg-[var(--status-success-bg)]" iconColor="text-[var(--status-success-text)]" label="Tasks Done" value={tasks.filter(t => t.status === 'completed').length} />
-              <StatCard icon={CalendarDaysIcon} iconBg="bg-[var(--border-subtle)]/20" iconColor="text-[var(--accent-primary)]" label="Leave Requests" value={leaves.length} />
+              <StatCard icon={CalendarDaysIcon} iconBg="bg-[var(--action-primary-bg)]" iconColor="text-[var(--accent-primary)]" label="Leave Requests" value={leaves.length} />
               <StatCard icon={ClockIcon} iconBg="bg-[var(--status-warning-bg)]" iconColor="text-[var(--status-warning-text)]" label="Pending Leaves" value={leaves.filter(l => l.status === 'pending').length} />
             </div>
           </div>
 
           {/* Leave Balances Section */}
           <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 shadow-sm space-y-3">
-            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-2">
+            <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3">
               <h3 className="text-sm font-semibold uppercase tracking-wider text-[var(--text-primary)] flex items-center gap-2">
                 <CalendarDaysIcon className="w-4 h-4 text-[var(--accent-primary)]" />
                 My Leave Balances
               </h3>
-              <button onClick={() => setShowLeaveModal(true)} className="btn-primary text-xs py-1.5 px-3 flex items-center gap-1.5 cursor-pointer">
-                <PlusIcon className="w-3.5 h-3.5" /> Apply Leave
-              </button>
+              <span className="text-xs text-[var(--text-muted)] font-mono">{leaveBalances.length} {leaveBalances.length === 1 ? 'category' : 'categories'}</span>
             </div>
             {leaveBalances.length === 0 ? (
               <p className="text-xs text-[var(--text-muted)] py-2">No leave balances allocated yet.</p>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
-                {leaveBalances.map(b => (
-                  <div key={b.id} className="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/40 flex flex-col justify-between">
-                    <span className="text-xs font-semibold text-[var(--text-primary)]">{b.leave_type_name || b.leave_type}</span>
-                    <div className="mt-2 flex items-baseline justify-between">
-                      <span className="text-2xl font-bold text-[var(--accent-primary)] tabular-nums">{b.balance}</span>
-                      <span className="text-xs text-[var(--text-muted)]">days left</span>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-1">
+                {leaveBalances.map(b => {
+                  const allocated = b.allocated ?? b.annual_entitlement ?? 0;
+                  const used = b.used ?? (b.allocated != null && b.balance != null ? Math.max(0, b.allocated - b.balance) : 0);
+                  const pct = allocated > 0 ? Math.min(100, Math.round((Number(b.balance) / Number(allocated)) * 100)) : 0;
+                  return (
+                    <div key={b.id} className="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/40 flex flex-col justify-between gap-2">
+                      <span className="text-xs font-semibold text-[var(--text-primary)] truncate">{b.leave_type_name || b.leave_type}</span>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="text-2xl font-bold font-['Outfit'] text-[var(--accent-primary)] tabular-nums">{b.balance}</span>
+                        <span className="text-[11px] text-[var(--text-muted)]">days left</span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-[var(--bg-elevated)] overflow-hidden">
+                        <div className="h-full rounded-full bg-[var(--accent-primary)]" style={{ width: `${pct}%` }} />
+                      </div>
+                      <div className="flex justify-between text-[11px] text-[var(--text-muted)] font-mono">
+                        <span>Alloc {allocated}</span>
+                        <span>Used {used}</span>
+                      </div>
                     </div>
-                    <div className="mt-2 pt-2 border-t border-[var(--border-subtle)] flex justify-between text-[11px] text-[var(--text-muted)]">
-                      <span>Allocated: {b.allocated ?? b.annual_entitlement ?? 0}</span>
-                      <span>Used: {b.used ?? (b.allocated != null && b.balance != null ? Math.max(0, b.allocated - b.balance) : 0)}</span>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
 
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-stretch">
             {/* LEAVES */}
-            <div className="space-y-6">
-              <div className="flex justify-between items-center">
-                <h2 className="text-lg font-bold text-[var(--text-primary)]">Leave Applications</h2>
-                <button onClick={() => setShowLeaveModal(true)} className="btn-primary inline-flex items-center gap-2 text-sm cursor-pointer">
-                  <PlusIcon className="w-4 h-4" /> Apply Leave
+            <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-sm overflow-hidden flex flex-col h-full min-h-[280px]">
+              <div className="px-5 py-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/30 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <h2 className="text-base font-bold font-['Outfit'] text-[var(--text-primary)]">Leave Applications</h2>
+                  <span className="px-2 py-0.5 rounded-full text-xs font-mono bg-[var(--bg-elevated)] text-[var(--text-muted)]">{leaves.length}</span>
+                </div>
+                <button onClick={() => setShowLeaveModal(true)} className="btn-primary inline-flex items-center gap-1.5 text-xs py-1.5 px-3 min-h-[36px] cursor-pointer">
+                  <PlusIcon className="w-3.5 h-3.5" /> Apply Leave
                 </button>
               </div>
-              
-              <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-sm overflow-hidden">
-                {leaves.length === 0 ? (
-                  <EmptyState
-                    useMascot={false}
-                    icon={CalendarDaysIcon}
-                    title="No leave applications yet"
-                    description="When you apply for time off, your requests and approval status will appear here."
-                    className="!my-0 !border-0 !rounded-none"
-                  />
-                ) : (
+              {leaves.length === 0 ? (
+                <EmptyState
+                  useMascot={false}
+                  icon={CalendarDaysIcon}
+                  title="No leave applications yet"
+                  description="When you apply for time off, your requests and approval status will appear here."
+                  className="!my-0 !border-0 !rounded-none flex-1 flex flex-col justify-center"
+                />
+              ) : (
+                <div className="overflow-x-auto flex-1">
                   <table className="min-w-full divide-y divide-[var(--border-subtle)] text-sm text-left text-[var(--text-secondary)]">
                     <thead className="text-xs uppercase bg-[var(--bg-primary)] text-[var(--text-muted)] font-semibold border-b border-[var(--border-subtle)]">
                       <tr><th className="px-5 py-3">Type</th><th className="px-5 py-3">Duration</th><th className="px-5 py-3">Status</th></tr>
@@ -569,7 +598,7 @@ export default function EmployeePortal() {
                             <div className="font-semibold text-[var(--text-primary)]">{l.leave_type_name || l.leave_type}</div>
                             {l.reason && <div className="text-xs text-[var(--text-muted)] mt-1 max-w-xs break-words" title={l.reason}>{l.reason}</div>}
                           </td>
-                          <td className="px-5 py-3 text-[var(--text-secondary)]">{l.start_date} to {l.end_date}</td>
+                          <td className="px-5 py-3 text-[var(--text-secondary)] font-mono text-xs">{l.start_date} to {l.end_date}</td>
                           <td className="px-5 py-3 capitalize">
                             <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                               l.status === 'approved' ? 'bg-[var(--status-success-bg)] text-[var(--status-success)] border border-[var(--status-success-border)]' : 
@@ -583,63 +612,74 @@ export default function EmployeePortal() {
                       ))}
                     </tbody>
                   </table>
-                )}
-              </div>
+                </div>
+              )}
             </div>
 
             {/* TASKS */}
-            <div className="space-y-6">
-              <div className="flex justify-between items-center h-[38px]">
-                <h2 className="text-lg font-bold text-[var(--text-primary)]">My Assigned Tasks</h2>
+            <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-sm overflow-hidden flex flex-col h-full min-h-[280px]">
+              <div className="px-5 py-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/30 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <h2 className="text-base font-bold font-['Outfit'] text-[var(--text-primary)]">My Assigned Tasks</h2>
+                  <span className="px-2 py-0.5 rounded-full text-xs font-mono bg-[var(--bg-elevated)] text-[var(--text-muted)]">{tasks.length}</span>
+                </div>
+                <span className="text-xs text-[var(--text-muted)]">Click a task for full details</span>
               </div>
-              <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-sm overflow-hidden">
-                {tasks.length === 0 ? (
-                  <div className="p-8 text-center text-[var(--text-muted)] text-sm">No tasks assigned to you.</div>
-                ) : (
-                  <>
-                    <div className="md:hidden divide-y divide-[var(--border-subtle)]">
-                      {tasks.map((t) => {
-                        const isOverdue = t.status !== 'completed' && t.deadline && new Date(t.deadline) < new Date(new Date().setHours(0,0,0,0));
-                        return (
-                          <div
-                            key={t.id}
-                            onClick={() => setSelectedTask(t)}
-                            className="p-4 space-y-2 hover:bg-[var(--bg-primary)] cursor-pointer transition-colors"
-                          >
-                            <div className="flex items-start justify-between gap-2">
-                              <p className="font-semibold text-[var(--text-primary)] text-sm">{t.title}</p>
-                              <span className={`px-2 py-0.5 rounded text-[11px] font-semibold capitalize shrink-0 ${
-                                t.status === 'completed' ? 'bg-[var(--status-success-bg)] text-[var(--status-success)]' :
-                                t.status === 'in_progress' ? 'bg-[var(--status-warning-bg)] text-[var(--status-warning)]' :
-                                'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
-                              }`}>
-                                {t.status.replace('_', ' ')}
-                              </span>
-                            </div>
-                            {t.description && (
-                              <p className="text-xs text-[var(--text-muted)] line-clamp-2">{t.description}</p>
-                            )}
-                            <div className="flex items-center justify-between text-xs pt-1">
-                              <span className={`font-mono ${isOverdue ? 'text-[var(--status-danger)] font-bold' : 'text-[var(--text-muted)]'}`}>
-                                {t.deadline || 'No deadline'}
-                              </span>
-                              <span className="font-semibold text-[var(--accent-primary)]">View details →</span>
-                            </div>
+              {tasks.length === 0 ? (
+                <EmptyState
+                  useMascot={false}
+                  icon={BriefcaseIcon}
+                  title="No tasks assigned yet"
+                  description="Tasks assigned to you by HR or your manager will appear here."
+                  className="!my-0 !border-0 !rounded-none flex-1 flex flex-col justify-center"
+                />
+              ) : (
+                <div className="flex-1 overflow-x-auto">
+                  <div className="md:hidden divide-y divide-[var(--border-subtle)]">
+                    {tasks.map((t) => {
+                      const isOverdue = t.status !== 'completed' && t.deadline && new Date(t.deadline) < new Date(new Date().setHours(0,0,0,0));
+                      return (
+                        <div
+                          key={t.id}
+                          onClick={() => setSelectedTask(t)}
+                          className="p-4 space-y-2 hover:bg-[var(--bg-primary)] cursor-pointer transition-colors"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="font-semibold text-[var(--text-primary)] text-sm">{t.title}</p>
+                            <span className={`px-2 py-0.5 rounded text-[11px] font-semibold capitalize shrink-0 ${
+                              t.status === 'completed' ? 'bg-[var(--status-success-bg)] text-[var(--status-success)]' :
+                              t.status === 'in_progress' ? 'bg-[var(--status-warning-bg)] text-[var(--status-warning)]' :
+                              'bg-[var(--bg-elevated)] text-[var(--text-muted)]'
+                            }`}>
+                              {t.status.replace('_', ' ')}
+                            </span>
                           </div>
-                        );
-                      })}
-                    </div>
-                    <table className="hidden md:table min-w-full divide-y divide-[var(--border-subtle)] text-sm text-left text-[var(--text-secondary)]">
+                          {t.description && (
+                            <p className="text-xs text-[var(--text-muted)] line-clamp-2">{t.description}</p>
+                          )}
+                          <div className="flex items-center justify-between text-xs pt-1">
+                            <span className={`font-mono ${isOverdue ? 'text-[var(--status-danger)] font-bold' : 'text-[var(--text-muted)]'}`}>
+                              {t.deadline || 'No deadline'}
+                            </span>
+                            <span className="font-semibold text-[var(--accent-primary)]">View details →</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <table className="hidden md:table min-w-full divide-y divide-[var(--border-subtle)] text-sm text-left text-[var(--text-secondary)]">
                     <thead className="text-xs uppercase bg-[var(--bg-primary)] text-[var(--text-muted)] font-semibold border-b border-[var(--border-subtle)]">
-                      <tr><th className="px-5 py-3">Title</th><th className="px-5 py-3">Description</th><th className="px-5 py-3">Deadline</th><th className="px-5 py-3">Status</th><th className="px-5 py-3 text-right">Actions</th></tr>
+                      <tr><th className="px-5 py-3">Title</th><th className="px-5 py-3">Deadline</th><th className="px-5 py-3">Status</th><th className="px-5 py-3 text-right">Actions</th></tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--border-subtle)]">
                       {tasks.map(t => {
                         const isOverdue = t.status !== 'completed' && t.deadline && new Date(t.deadline) < new Date(new Date().setHours(0,0,0,0));
                         return (
                           <tr key={t.id} onClick={() => setSelectedTask(t)} className={`hover:bg-[var(--bg-primary)] cursor-pointer transition-colors ${isOverdue ? 'bg-[var(--status-danger-bg)]/30' : ''}`}>
-                            <td className="px-5 py-3 font-semibold text-[var(--text-primary)]">{t.title}</td>
-                            <td className="px-5 py-3 max-w-xs truncate text-[var(--text-muted)]">{t.description || <span className="italic">No description</span>}</td>
+                            <td className="px-5 py-3">
+                              <div className="font-semibold text-[var(--text-primary)]">{t.title}</div>
+                              {t.description && <div className="text-xs text-[var(--text-muted)] max-w-xs truncate mt-0.5">{t.description}</div>}
+                            </td>
                             <td className="px-5 py-3 font-mono text-xs">
                               {t.deadline ? (
                                 <span className={`px-2 py-0.5 rounded-full font-semibold ${isOverdue ? 'bg-[var(--status-danger-bg)] text-[var(--status-danger)] border border-[var(--status-danger-border)]' : 'text-[var(--accent-primary)] bg-[var(--border-subtle)]/20 border border-[var(--border-subtle)]'}`}>
@@ -675,24 +715,31 @@ export default function EmployeePortal() {
                       })}
                     </tbody>
                   </table>
-                  </>
-                )}
-              </div>
+                </div>
+              )}
             </div>
 
             {/* QUERIES */}
-            <div className="space-y-6">
-              <div className="flex justify-between items-center">
-                <h2 className="text-lg font-bold text-[var(--text-primary)]">HR Queries</h2>
-                <button onClick={() => setShowQueryModal(true)} className="btn-primary inline-flex items-center gap-2 text-sm cursor-pointer">
-                  <PlusIcon className="w-4 h-4" /> Raise Query
+            <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-sm overflow-hidden flex flex-col h-full min-h-[280px]">
+              <div className="px-5 py-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/30 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <h2 className="text-base font-bold font-['Outfit'] text-[var(--text-primary)]">HR Queries</h2>
+                  <span className="px-2 py-0.5 rounded-full text-xs font-mono bg-[var(--bg-elevated)] text-[var(--text-muted)]">{queries.length}</span>
+                </div>
+                <button onClick={() => setShowQueryModal(true)} className="btn-primary inline-flex items-center gap-1.5 text-xs py-1.5 px-3 min-h-[36px] cursor-pointer">
+                  <PlusIcon className="w-3.5 h-3.5" /> Raise Query
                 </button>
               </div>
-              
-              <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-sm overflow-hidden">
-                {queries.length === 0 ? (
-                  <div className="p-8 text-center text-[var(--text-muted)] text-sm">You have not raised any queries yet.</div>
-                ) : (
+              {queries.length === 0 ? (
+                <EmptyState
+                  useMascot={false}
+                  icon={ChatBubbleLeftRightIcon}
+                  title="No HR queries raised"
+                  description="Have a question about payroll, leave, or policies? Raise a query anytime."
+                  className="!my-0 !border-0 !rounded-none flex-1 flex flex-col justify-center"
+                />
+              ) : (
+                <div className="overflow-x-auto flex-1">
                   <table className="min-w-full divide-y divide-[var(--border-subtle)] text-sm text-left text-[var(--text-secondary)]">
                     <thead className="text-xs uppercase bg-[var(--bg-primary)] text-[var(--text-muted)] font-semibold border-b border-[var(--border-subtle)]">
                       <tr><th className="px-5 py-3">Subject</th><th className="px-5 py-3">Message</th><th className="px-5 py-3">Status</th></tr>
@@ -715,25 +762,28 @@ export default function EmployeePortal() {
                       ))}
                     </tbody>
                   </table>
-                )}
-              </div>
+                </div>
+              )}
             </div>
 
             {/* ATTENDANCE HISTORY (Excludes future dates) */}
-            <div className="space-y-6">
-              <div className="flex justify-between items-center h-9">
-                <h2 className="text-lg font-bold text-[var(--text-primary)]">Attendance History</h2>
+            <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-sm overflow-hidden flex flex-col h-full min-h-[280px]">
+              <div className="px-5 py-3.5 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/30 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <h2 className="text-base font-bold font-['Outfit'] text-[var(--text-primary)]">Attendance History</h2>
+                  <span className="px-2 py-0.5 rounded-full text-xs font-mono bg-[var(--bg-elevated)] text-[var(--text-muted)]">{attendance.length}</span>
+                </div>
               </div>
-              <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-sm overflow-hidden">
-                {attendance.length === 0 ? (
-                  <EmptyState
-                    useMascot={false}
-                    icon={ClockIcon}
-                    title="No attendance history yet"
-                    description="Your daily check-in and check-out logs will appear here once recorded."
-                    className="!my-0 !border-0 !rounded-none"
-                  />
-                ) : (
+              {attendance.length === 0 ? (
+                <EmptyState
+                  useMascot={false}
+                  icon={ClockIcon}
+                  title="No attendance history yet"
+                  description="Your daily check-in and check-out logs will appear here once recorded."
+                  className="!my-0 !border-0 !rounded-none flex-1 flex flex-col justify-center"
+                />
+              ) : (
+                <div className="overflow-x-auto flex-1">
                   <table className="min-w-full divide-y divide-[var(--border-subtle)] text-sm text-left text-[var(--text-secondary)]">
                     <thead className="text-xs uppercase bg-[var(--bg-primary)] text-[var(--text-muted)] font-semibold border-b border-[var(--border-subtle)]">
                       <tr><th className="px-5 py-3">Date</th><th className="px-5 py-3">Timings</th><th className="px-5 py-3">Status</th></tr>
@@ -741,7 +791,7 @@ export default function EmployeePortal() {
                     <tbody className="divide-y divide-[var(--border-subtle)]">
                       {attendance.map(a => (
                         <tr key={a.id} className="hover:bg-[var(--bg-primary)] transition-colors">
-                          <td className="px-5 py-3 text-[var(--text-primary)] font-medium">{a.date}</td>
+                          <td className="px-5 py-3 text-[var(--text-primary)] font-medium font-mono text-xs">{a.date}</td>
                           <td className="px-5 py-3 text-xs text-[var(--text-muted)] font-mono">
                             {a.check_in_time
                               ? `${formatShortTime(a.check_in_time)} – ${a.check_out_time ? formatShortTime(a.check_out_time) : 'In Progress'}`
@@ -760,8 +810,8 @@ export default function EmployeePortal() {
                       ))}
                     </tbody>
                   </table>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           </div>
         </>
@@ -1013,7 +1063,7 @@ export default function EmployeePortal() {
           )}
 
           {/* Personal Mastery Ring & Summary */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             <DoubleBezelCard className="lg:col-span-5">
               <ProgressRing
                 value={myLeadOps.personal_progress?.calls_completed ?? 0}
@@ -1028,165 +1078,198 @@ export default function EmployeePortal() {
               />
             </DoubleBezelCard>
 
-            <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-3">
-              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
-                <p className="text-xs text-[var(--text-muted)]">Calls Completed</p>
-                <p className="text-2xl font-bold font-['Outfit'] text-[var(--text-primary)] tabular-nums mt-1">
-                  {myLeadOps.personal_progress?.calls_completed ?? 0}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
-                <p className="text-xs text-[var(--text-muted)]">Qualified Leads</p>
-                <p className="text-2xl font-bold font-['Outfit'] text-[var(--status-success-text)] tabular-nums mt-1">
-                  {myLeadOps.personal_progress?.qualified_leads ?? 0}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 col-span-2 sm:col-span-1">
-                <p className="text-xs text-[var(--text-muted)]">Active Stages</p>
-                <p className="text-2xl font-bold font-['Outfit'] text-[var(--text-primary)] tabular-nums mt-1">
-                  {myLeadOps.personal_progress?.total_assigned_stages ?? (myLeadOps.assigned_stages || []).length}
-                </p>
-              </div>
+            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <StatCard
+                icon={PhoneIcon}
+                iconBg="bg-[var(--action-primary-bg)]"
+                iconColor="text-[var(--accent-primary)]"
+                label="Calls Completed"
+                value={myLeadOps.personal_progress?.calls_completed ?? 0}
+                sub={`${myLeadOps.personal_progress?.total_assigned_calls ?? (myLeadOps.assigned_calls || []).length} in queue`}
+              />
+              <StatCard
+                icon={CheckCircleIcon}
+                iconBg="bg-[var(--status-success-bg)]"
+                iconColor="text-[var(--status-success-text)]"
+                label="Qualified Leads"
+                valueColor="text-[var(--status-success-text)]"
+                value={myLeadOps.personal_progress?.qualified_leads ?? 0}
+                sub="Approved for pipeline"
+              />
+              <StatCard
+                icon={BriefcaseIcon}
+                iconBg="bg-[var(--status-warning-bg)]"
+                iconColor="text-[var(--status-warning-text)]"
+                label="Active Stages"
+                value={myLeadOps.personal_progress?.total_assigned_stages ?? (myLeadOps.assigned_stages || []).length}
+                sub={`${myLeadOps.personal_progress?.stages_completed ?? 0} completed`}
+              />
             </div>
           </div>
 
-          {/* Today's Cold Calls */}
-          <section className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-lg font-bold font-['Outfit'] text-[var(--text-primary)]">
-                Today&apos;s Cold Calls
-              </h2>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setLeadCallbackOnly((v) => !v)}
-                  className={`min-h-[40px] px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                    leadCallbackOnly
-                      ? 'bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border-[var(--status-warning-border)]'
-                      : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-default)]'
-                  }`}
-                >
-                  Callbacks Only
-                </button>
-                <select
-                  value={leadQueueSort}
-                  onChange={(e) => setLeadQueueSort(e.target.value)}
-                  aria-label="Sort call queue"
-                  className="min-h-[40px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3 text-xs text-[var(--text-primary)]"
-                >
-                  <option value="callbacks_first">Callbacks Due First</option>
-                  <option value="new_first">New Leads First</option>
-                </select>
+          {/* Lead Operations 7/5 Workspace */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+            {/* Today's Cold Calls */}
+            <section className="xl:col-span-7 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-sm overflow-hidden">
+              <div className="px-5 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/30 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <h2 className="text-base font-bold font-['Outfit'] text-[var(--text-primary)]">
+                    Today&apos;s Cold Calls
+                  </h2>
+                  <span className="px-2 py-0.5 rounded-full text-xs font-mono bg-[var(--bg-elevated)] text-[var(--text-muted)]">
+                    {(myLeadOps.assigned_calls || []).length}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setLeadCallbackOnly((v) => !v)}
+                    className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                      leadCallbackOnly
+                        ? 'bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] border-[var(--status-warning-border)]'
+                        : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-default)] hover:border-[var(--border-strong)]'
+                    }`}
+                  >
+                    Callbacks Only
+                  </button>
+                  <select
+                    value={leadQueueSort}
+                    onChange={(e) => setLeadQueueSort(e.target.value)}
+                    aria-label="Sort call queue"
+                    className="min-h-[38px] rounded-xl bg-[var(--input-bg)] border border-[var(--input-border)] px-3 text-xs text-[var(--text-primary)]"
+                  >
+                    <option value="callbacks_first">Callbacks Due First</option>
+                    <option value="new_first">New Leads First</option>
+                  </select>
+                </div>
               </div>
-            </div>
 
-            {(!myLeadOps.assigned_calls || myLeadOps.assigned_calls.length === 0) ? (
-              <EmptyState
-                title="No cold calls assigned right now"
-                description="Your coordinator or manager will assign leads to your queue."
-              />
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {[...myLeadOps.assigned_calls]
-                  .filter((l) => !leadCallbackOnly || l.latest_call_outcome === "callback")
-                  .sort((a, b) => {
-                    if (leadQueueSort === "callbacks_first") {
-                      return (b.latest_call_outcome === "callback" ? 1 : 0) - (a.latest_call_outcome === "callback" ? 1 : 0);
-                    }
-                    return (b.status === "cold_call_assigned" ? 1 : 0) - (a.status === "cold_call_assigned" ? 1 : 0);
-                  })
-                  .map((lead) => (
+              {(!myLeadOps.assigned_calls || myLeadOps.assigned_calls.length === 0) ? (
+                <EmptyState
+                  useMascot={false}
+                  icon={PhoneIcon}
+                  title="No cold calls assigned right now"
+                  description="Your coordinator or manager will assign leads to your queue."
+                  className="!my-0 !border-0 !rounded-none"
+                />
+              ) : (
+                <div className="divide-y divide-[var(--border-subtle)]">
+                  {[...myLeadOps.assigned_calls]
+                    .filter((l) => !leadCallbackOnly || l.latest_call_outcome === "callback")
+                    .sort((a, b) => {
+                      if (leadQueueSort === "callbacks_first") {
+                        return (b.latest_call_outcome === "callback" ? 1 : 0) - (a.latest_call_outcome === "callback" ? 1 : 0);
+                      }
+                      return (b.status === "cold_call_assigned" ? 1 : 0) - (a.status === "cold_call_assigned" ? 1 : 0);
+                    })
+                    .map((lead) => (
+                      <div
+                        key={lead.id}
+                        className="px-5 py-4 flex items-center justify-between gap-4 hover:bg-[var(--bg-primary)]/50 transition-colors"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-semibold text-[var(--text-primary)] truncate">{lead.name}</p>
+                            <CallOutcomeBadge outcome={lead.latest_call_outcome} />
+                          </div>
+                          <p className="text-xs text-[var(--text-muted)] truncate">
+                            {lead.company ? `${lead.company} · ` : ''}{lead.phone || 'No phone'}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <a
+                            href={`tel:${lead.phone}`}
+                            aria-label={`Call ${lead.name}`}
+                            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-elevated)] text-[var(--accent-primary)] hover:border-[var(--accent-primary)] transition-colors"
+                          >
+                            <PhoneIcon className="w-4 h-4" />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => setLeadDrawerId(lead.id)}
+                            className="min-h-[44px] px-4 rounded-xl bg-[var(--action-primary)] hover:bg-[var(--action-primary-hover)] text-[var(--action-primary-text)] text-xs font-semibold cursor-pointer transition-colors"
+                          >
+                            Log Call
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </section>
+
+            {/* My Approved Leads / Stages */}
+            <section className="xl:col-span-5 rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-sm overflow-hidden">
+              <div className="px-5 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-elevated)]/30 flex items-center justify-between gap-3">
+                <h2 className="text-base font-bold font-['Outfit'] text-[var(--text-primary)]">
+                  My Approved Leads &amp; Stages
+                </h2>
+                <span className="px-2 py-0.5 rounded-full text-xs font-mono bg-[var(--bg-elevated)] text-[var(--text-muted)]">
+                  {(myLeadOps.assigned_stages || []).length}
+                </span>
+              </div>
+              {(!myLeadOps.assigned_stages || myLeadOps.assigned_stages.length === 0) ? (
+                <EmptyState
+                  useMascot={false}
+                  icon={ShieldCheckIcon}
+                  title="No approved leads yet"
+                  description="Once a qualified lead is approved for stage execution, its milestones will appear here."
+                  className="!my-0 !border-0 !rounded-none"
+                />
+              ) : (
+                <div className="p-4 space-y-3">
+                  {myLeadOps.assigned_stages.map((lead) => (
                     <div
                       key={lead.id}
-                      className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 flex items-center justify-between gap-3"
+                      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/40 p-4 space-y-3"
                     >
-                      <div className="min-w-0 space-y-1">
-                        <p className="font-semibold text-[var(--text-primary)] truncate">{lead.name}</p>
-                        <p className="text-xs text-[var(--text-muted)] truncate">{lead.company || "—"}</p>
-                        <CallOutcomeBadge outcome={lead.latest_call_outcome} />
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="font-bold font-['Outfit'] text-[var(--text-primary)] truncate">{lead.name}</p>
+                          <p className="text-xs text-[var(--text-muted)] font-mono">{lead.phone}</p>
+                        </div>
+                        <LeadStatusBadge status={lead.status} />
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <a
-                          href={`tel:${lead.phone}`}
-                          aria-label={`Call ${lead.name}`}
-                          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--border-default)] bg-[var(--bg-elevated)] text-[var(--accent-primary)]"
-                        >
-                          <PhoneIcon className="w-4 h-4" />
-                        </a>
-                        <button
-                          type="button"
-                          onClick={() => setLeadDrawerId(lead.id)}
-                          className="min-h-[44px] px-3.5 rounded-xl bg-[var(--action-primary)] hover:bg-[var(--action-primary-hover)] text-[var(--action-primary-text)] text-xs font-semibold cursor-pointer"
-                        >
-                          Log Call
-                        </button>
-                      </div>
+                      <ul className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+                        {(lead.stages || []).map((st) => {
+                          const done = st.status === "completed";
+                          return (
+                            <li key={st.id} className="flex items-center justify-between gap-2 text-xs">
+                              <span className={done ? "line-through text-[var(--text-muted)]" : "text-[var(--text-primary)]"}>
+                                {st.stage_name}
+                              </span>
+                              <button
+                                type="button"
+                                disabled={lead.locked_by_manager || st.locked_by_manager}
+                                onClick={async () => {
+                                  try {
+                                    await leadOpsApi.updateLeadStage(lead.id, st.id, {
+                                      status: done ? "in_progress" : "completed",
+                                    });
+                                    toast.success("Stage updated");
+                                    queryClient.invalidateQueries({ queryKey: ["my-lead-ops"] });
+                                  } catch (err) {
+                                    toast.error(err?.response?.data?.detail || "Could not update stage");
+                                  }
+                                }}
+                                className={`min-h-[36px] px-2.5 rounded-lg border font-semibold cursor-pointer disabled:opacity-50 ${
+                                  done
+                                    ? "bg-[var(--status-success-bg)] text-[var(--status-success-text)] border-[var(--status-success-border)]"
+                                    : "bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-default)]"
+                                }`}
+                              >
+                                {done ? "Completed" : "Mark Done"}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
                     </div>
                   ))}
-              </div>
-            )}
-          </section>
-
-          {/* My Approved Leads / Stages */}
-          <section className="space-y-3">
-            <h2 className="text-lg font-bold font-['Outfit'] text-[var(--text-primary)]">
-              My Approved Leads &amp; Stages
-            </h2>
-            {(!myLeadOps.assigned_stages || myLeadOps.assigned_stages.length === 0) ? (
-              <p className="text-sm text-[var(--text-muted)]">No approved leads in stage execution yet.</p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {myLeadOps.assigned_stages.map((lead) => (
-                  <div
-                    key={lead.id}
-                    className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="font-bold font-['Outfit'] text-[var(--text-primary)] truncate">{lead.name}</p>
-                        <p className="text-xs text-[var(--text-muted)] font-mono">{lead.phone}</p>
-                      </div>
-                      <LeadStatusBadge status={lead.status} />
-                    </div>
-                    <ul className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
-                      {(lead.stages || []).map((st) => {
-                        const done = st.status === "completed";
-                        return (
-                          <li key={st.id} className="flex items-center justify-between gap-2 text-xs">
-                            <span className={done ? "line-through text-[var(--text-muted)]" : "text-[var(--text-primary)]"}>
-                              {st.stage_name}
-                            </span>
-                            <button
-                              type="button"
-                              disabled={lead.locked_by_manager || st.locked_by_manager}
-                              onClick={async () => {
-                                try {
-                                  await leadOpsApi.updateLeadStage(lead.id, st.id, {
-                                    status: done ? "in_progress" : "completed",
-                                  });
-                                  toast.success("Stage updated");
-                                  queryClient.invalidateQueries({ queryKey: ["my-lead-ops"] });
-                                } catch (err) {
-                                  toast.error(err?.response?.data?.detail || "Could not update stage");
-                                }
-                              }}
-                              className={`min-h-[36px] px-2.5 rounded-lg border font-semibold cursor-pointer disabled:opacity-50 ${
-                                done
-                                  ? "bg-[var(--status-success-bg)] text-[var(--status-success-text)] border-[var(--status-success-border)]"
-                                  : "bg-[var(--bg-elevated)] text-[var(--text-secondary)] border-[var(--border-default)]"
-                              }`}
-                            >
-                              {done ? "Completed" : "Mark Done"}
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+                </div>
+              )}
+            </section>
+          </div>
         </div>
       )}
 
