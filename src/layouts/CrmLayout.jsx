@@ -206,6 +206,8 @@ export default function CrmLayout({ onLogout }) {
   return (
     <MotionConfig reducedMotion="user">
       <div className="h-[100dvh] bg-[var(--bg-primary)] text-[var(--text-primary)] font-body flex flex-col md:flex-row overflow-hidden">
+        {/* Background Texture Grid (ERP Parity) */}
+        <div className="fixed inset-0 bg-grid z-0 pointer-events-none opacity-40" />
         {/* Mobile Top Bar */}
         <header className="md:hidden sticky top-0 z-30 h-14 px-4 flex items-center justify-between border-b border-[var(--border-default)] bg-[var(--bg-surface)]/95 backdrop-blur-xl">
           <div className="flex items-center gap-2">
@@ -229,7 +231,7 @@ export default function CrmLayout({ onLogout }) {
 
         {/* Desktop & Tablet Collapsible Sidebar (Parity with ERP Layout.jsx) */}
         <aside
-          className={`hidden md:flex flex-col shrink-0 border-r border-[var(--border-default)] bg-[var(--bg-primary)] h-full transition-all duration-300 ${
+          className={`hidden md:flex flex-col shrink-0 glass-sidebar z-30 h-full transition-all duration-300 ${
             isCollapsed ? 'w-20' : 'w-72'
           }`}
         >
@@ -316,8 +318,8 @@ export default function CrmLayout({ onLogout }) {
                               isCollapsed ? 'justify-center p-2.5 min-h-[44px]' : 'gap-3 px-3 py-2.5 min-h-[42px]'
                             } ${
                               isActive
-                                ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--accent-primary)] font-semibold shadow-sm'
-                                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/70 border border-transparent font-medium'
+                                ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border border-[var(--accent-primary)] font-semibold shadow-sm'
+                                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]/60 border border-transparent font-medium'
                             }`}
                           >
                             <Icon
@@ -435,7 +437,7 @@ export default function CrmLayout({ onLogout }) {
         </aside>
 
         {/* Main Content Canvas (Intentional Breathing Room) */}
-        <main className="flex-1 min-w-0 overflow-y-auto">
+        <main className="flex-1 min-w-0 overflow-y-auto relative z-10">
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 pb-24 md:pb-8">
             <Outlet />
           </div>
