@@ -3,14 +3,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import {
   ExclamationTriangleIcon,
+  ListBulletIcon,
   LockClosedIcon,
   PlusIcon,
+  Squares2X2Icon,
 } from '@heroicons/react/24/outline';
 import { crmApi } from '../../api/crm';
 import { CRM_MOTION, TAP_FEEDBACK } from '../../styles/crmMotionTokens';
 import DealDetailDrawer from '../../components/crm/DealDetailDrawer';
 import DynamicCustomFields from '../../components/crm/DynamicCustomFields';
 import CrmModal from '../../components/crm/CrmModal';
+import CrmPageHeader from '../../components/crm/CrmPageHeader';
 
 function formatInr(val) {
   return new Intl.NumberFormat('en-IN', {
@@ -22,6 +25,7 @@ function formatInr(val) {
 
 export default function CrmDealsKanban() {
   const queryClient = useQueryClient();
+  const [viewMode, setViewMode] = useState('board');
   const [selectedPipelineId, setSelectedPipelineId] = useState(null);
   const [mobileStageId, setMobileStageId] = useState(null);
   const [activeDeal, setActiveDeal] = useState(null);
@@ -157,41 +161,63 @@ export default function CrmDealsKanban() {
   };
 
   return (
-    <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display font-extrabold text-[var(--text-primary)] text-[clamp(1.25rem,2.2vw,1.875rem)]">
-            Deals Pipeline
-          </h1>
-          <p className="text-xs text-[var(--text-muted)]">
-            Drag &amp; drop opportunities across stages or tap any deal to inspect its 360° timeline
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {pipelines.length > 1 && (
-            <select
-              value={currentPipeline?.id || ''}
-              onChange={(e) => setSelectedPipelineId(e.target.value)}
-              className="form-input !w-auto min-h-[44px] text-xs font-semibold"
+    <div className="space-y-6">
+      <CrmPageHeader
+        title="Deals Pipeline"
+        subtitle="Drag & drop opportunities across stages or tap any deal to inspect its 360° timeline"
+        actions={
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {pipelines.length > 1 && (
+              <select
+                value={currentPipeline?.id || ''}
+                onChange={(e) => setSelectedPipelineId(e.target.value)}
+                className="form-input !w-auto min-h-[44px] text-xs font-semibold"
+              >
+                {pipelines.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+            )}
+            <div className="inline-flex p-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-default)]">
+              <button
+                type="button"
+                onClick={() => setViewMode('board')}
+                aria-label="Board view"
+                className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  viewMode === 'board'
+                    ? 'bg-[var(--text-primary)] text-[var(--bg-primary)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <Squares2X2Icon className="w-4 h-4" />
+                <span>Board</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                aria-label="List view"
+                className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  viewMode === 'list'
+                    ? 'bg-[var(--text-primary)] text-[var(--bg-primary)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                <ListBulletIcon className="w-4 h-4" />
+                <span>List</span>
+              </button>
+            </div>
+            <motion.button
+              type="button"
+              {...TAP_FEEDBACK}
+              onClick={() => setShowNewModal(true)}
+              className="btn-primary !text-xs !py-2.5 px-4 min-h-[44px] inline-flex items-center gap-1.5 cursor-pointer"
             >
-              {pipelines.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
-              ))}
-            </select>
-          )}
-          <motion.button
-            type="button"
-            {...TAP_FEEDBACK}
-            onClick={() => setShowNewModal(true)}
-            className="btn-primary !text-xs !py-2.5 px-4 min-h-[44px] inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <PlusIcon className="w-4 h-4" />
-            <span>New Deal</span>
-          </motion.button>
-        </div>
-      </div>
+              <PlusIcon className="w-4 h-4" />
+              <span>New Deal</span>
+            </motion.button>
+          </div>
+        }
+      />
 
       {errorBanner && (
         <div className="p-3 rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-xs text-[var(--status-danger-text)]">
@@ -199,6 +225,49 @@ export default function CrmDealsKanban() {
         </div>
       )}
 
+      {viewMode === 'list' ? (
+        <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="border-b border-[var(--border-subtle)] text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                <th className="py-3.5 px-4 font-semibold">Deal</th>
+                <th className="py-3.5 px-4 font-semibold">Account / Contact</th>
+                <th className="py-3.5 px-4 font-semibold">Stage</th>
+                <th className="py-3.5 px-4 font-semibold text-right">Value</th>
+                <th className="py-3.5 px-4 font-semibold">Owner</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-subtle)]">
+              {deals.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-10 text-center text-[var(--text-muted)]">
+                    No deals yet. Click &ldquo;New Deal&rdquo; to create your first opportunity.
+                  </td>
+                </tr>
+              ) : (
+                deals.map((deal) => (
+                  <tr
+                    key={deal.id}
+                    onClick={() => setActiveDeal(deal)}
+                    className="hover:bg-[var(--bg-primary)]/60 cursor-pointer transition-colors"
+                  >
+                    <td className="py-3.5 px-4 font-semibold text-[var(--text-primary)]">{deal.title}</td>
+                    <td className="py-3.5 px-4 text-[var(--text-muted)]">{deal.account_name || deal.contact_name || 'Direct Deal'}</td>
+                    <td className="py-3.5 px-4">
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-[var(--bg-primary)] border border-[var(--border-subtle)]">
+                        {deal.stage_name}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4 text-right font-mono font-bold">{formatInr(deal.value)}</td>
+                    <td className="py-3.5 px-4 text-[var(--text-muted)]">{deal.owner_name || 'Unassigned'}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <>
       {/* Mobile Stage Filter Pills (< 768px) */}
       <div className="md:hidden flex gap-2 overflow-x-auto pb-1">
         {stages.map((s) => {
@@ -253,8 +322,8 @@ export default function CrmDealsKanban() {
         )}
       </div>
 
-      {/* Desktop / Tablet Multi-Column Kanban (>= 768px) */}
-      <div className="hidden md:flex gap-4 overflow-x-auto pb-4 snap-x">
+      {/* Desktop / Tablet Fluid Multi-Column Kanban (>= 768px — fits all stages without horizontal cutoff) */}
+      <div className="hidden md:grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5 items-start">
         {stages.map((stage) => {
           const colDeals = dealsByStage[stage.id] || [];
           const totalVal = colDeals.reduce((acc, d) => acc + Number(d.value || 0), 0);
@@ -279,7 +348,7 @@ export default function CrmDealsKanban() {
                 }
                 setDraggedDeal(null);
               }}
-              className={`min-w-[285px] w-[295px] shrink-0 flex flex-col gap-3 transition-colors snap-start rounded-2xl p-1 ${
+              className={`min-w-0 w-full flex flex-col gap-3 transition-colors rounded-2xl p-1 ${
                 isOver ? 'bg-[var(--accent-primary)]/5 ring-1 ring-[var(--accent-primary)]/40' : ''
               }`}
             >
@@ -340,6 +409,8 @@ export default function CrmDealsKanban() {
           );
         })}
       </div>
+        </>
+      )}
 
       {/* New Deal Modal */}
       <CrmModal
