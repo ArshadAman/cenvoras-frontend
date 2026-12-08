@@ -205,7 +205,7 @@ export default function CrmLayout({ onLogout }) {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-[100dvh] bg-[var(--bg-primary)] text-[var(--text-primary)] font-body flex flex-col md:flex-row overflow-x-hidden">
+      <div className="h-[100dvh] bg-[var(--bg-primary)] text-[var(--text-primary)] font-body flex flex-col md:flex-row overflow-hidden">
         {/* Mobile Top Bar */}
         <header className="md:hidden sticky top-0 z-30 h-14 px-4 flex items-center justify-between border-b border-[var(--border-default)] bg-[var(--bg-surface)]/95 backdrop-blur-xl">
           <div className="flex items-center gap-2">
@@ -229,7 +229,7 @@ export default function CrmLayout({ onLogout }) {
 
         {/* Desktop & Tablet Collapsible Sidebar (Parity with ERP Layout.jsx) */}
         <aside
-          className={`hidden md:flex flex-col shrink-0 border-r border-[var(--border-default)] bg-[var(--bg-primary)] sticky top-0 h-[100dvh] transition-all duration-300 ${
+          className={`hidden md:flex flex-col shrink-0 border-r border-[var(--border-default)] bg-[var(--bg-primary)] h-full transition-all duration-300 ${
             isCollapsed ? 'w-20' : 'w-72'
           }`}
         >
