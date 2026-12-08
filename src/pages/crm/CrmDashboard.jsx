@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import {
@@ -7,6 +8,7 @@ import {
   BanknotesIcon,
   BriefcaseIcon,
   ExclamationTriangleIcon,
+  InformationCircleIcon,
   TrophyIcon,
 } from '@heroicons/react/24/outline';
 import { crmApi } from '../../api/crm';
@@ -62,10 +64,14 @@ export default function CrmDashboard() {
     );
   }
 
+  const [dispositionMode, setDispositionMode] = useState('attempts');
   const pipeline = overviewQuery.data?.pipeline || {};
   const billing = overviewQuery.data?.agency_billing || {};
   const funnel = overviewQuery.data?.stage_funnel || [];
-  const dispositions = overviewQuery.data?.call_dispositions || [];
+  const callDispositions = overviewQuery.data?.call_dispositions || [];
+  const uniqueLeadDispositions = overviewQuery.data?.unique_lead_dispositions || [];
+  const metricDefs = overviewQuery.data?.metric_definitions || {};
+  const dispositions = dispositionMode === 'unique' ? uniqueLeadDispositions : callDispositions;
   const forecast = forecastQuery.data || {};
   const leaderboard = leaderboardQuery.data?.leaderboard || [];
 
@@ -120,14 +126,24 @@ export default function CrmDashboard() {
           className="p-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
         >
           <div className="flex items-center justify-between text-xs text-[var(--text-muted)]">
-            <span>Open Pipeline</span>
-            <BriefcaseIcon className="w-4 h-4 text-[var(--accent-primary)]" />
+            <span className="inline-flex items-center gap-1" title={metricDefs.open_pipeline?.rule || 'SUM(value) of open deals in selected window'}>
+              Open Pipeline
+              <InformationCircleIcon className="w-3.5 h-3.5 opacity-70" />
+            </span>
+            <Link to="/crm/deals" aria-label="Open Deals Pipeline">
+              <BriefcaseIcon className="w-4 h-4 text-[var(--accent-primary)]" />
+            </Link>
           </div>
           <div className="mt-2 font-mono font-tabular font-extrabold text-[clamp(1.4rem,2.4vw,2rem)] text-[var(--text-primary)]">
             {formatInr(pipeline.open_value)}
           </div>
-          <div className="mt-1 text-xs text-[var(--text-muted)]">
-            Weighted: <span className="font-semibold text-[var(--text-primary)]">{formatInr(pipeline.weighted_value)}</span> · {pipeline.open_count || 0} deals
+          <div className="mt-1 flex items-center justify-between text-xs text-[var(--text-muted)]">
+            <span title={metricDefs.weighted_pipeline?.rule || 'Weighted by stage win_probability'}>
+              Weighted: <span className="font-semibold text-[var(--text-primary)]">{formatInr(pipeline.weighted_value)}</span> · {pipeline.open_count || 0} deals
+            </span>
+            <Link to="/crm/deals" className="text-[11px] font-semibold text-[var(--accent-primary)] hover:underline">
+              Drill down
+            </Link>
           </div>
         </motion.div>
 
@@ -274,16 +290,51 @@ export default function CrmDashboard() {
         </div>
 
         <div className="lg:col-span-5 p-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] space-y-3">
-          <h2 className="font-display text-base font-bold">Cold Call Dispositions</h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-display text-base font-bold">Cold Call Dispositions</h2>
+            <div className="inline-flex p-0.5 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[11px]">
+              <button
+                type="button"
+                onClick={() => setDispositionMode('attempts')}
+                className={`px-2 py-1 rounded-md font-semibold cursor-pointer ${
+                  dispositionMode === 'attempts'
+                    ? 'bg-[var(--text-primary)] text-[var(--bg-primary)]'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                Call Attempts
+              </button>
+              <button
+                type="button"
+                onClick={() => setDispositionMode('unique')}
+                className={`px-2 py-1 rounded-md font-semibold cursor-pointer ${
+                  dispositionMode === 'unique'
+                    ? 'bg-[var(--text-primary)] text-[var(--bg-primary)]'
+                    : 'text-[var(--text-muted)]'
+                }`}
+              >
+                Unique Leads
+              </button>
+            </div>
+          </div>
+          <p className="text-[11px] text-[var(--text-muted)]">
+            {dispositionMode === 'unique'
+              ? (metricDefs.unique_lead_dispositions?.rule || 'Each lead counted once under its latest call outcome.')
+              : (metricDefs.call_dispositions?.rule || 'Counts every logged dial attempt in the selected window.')}
+          </p>
           {dispositions.length === 0 ? (
             <p className="text-xs text-[var(--text-muted)] py-4">No cold calls logged in this window.</p>
           ) : (
             <div className="space-y-2">
               {dispositions.map((d) => (
-                <div key={d.outcome} className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs">
+                <Link
+                  key={d.outcome}
+                  to={d.outcome === 'callback' ? '/crm/tasks' : '/lead-ops/dashboard'}
+                  className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)]/40 text-xs transition-colors"
+                >
                   <span className="capitalize font-medium">{(d.outcome || 'unknown').replace('_', ' ')}</span>
                   <span className="font-mono font-bold">{d.count}</span>
-                </div>
+                </Link>
               ))}
             </div>
           )}
