@@ -33,7 +33,7 @@ export default function CreditNoteForm({ isOpen, onClose }) {
   // Fetch Invoices for Customer
   const { data: invoices, isLoading: invoicesLoading, isFetching: invoicesFetching } = useQuery({
     queryKey: ["sales-invoices", selectedCustomer],
-    queryFn: () => getSalesInvoices({ customer: selectedCustomer }),
+    queryFn: () => getSalesInvoices({ customer: selectedCustomer, page_size: 200 }),
     enabled: !!selectedCustomer,
   });
 

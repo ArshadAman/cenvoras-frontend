@@ -299,7 +299,7 @@ function PaymentModal({ isOpen, onClose, customers, onSuccess, editData, bankAcc
   const fetchInvoices = async (customerId, currentInvoiceId = null) => {
     setIsLoadingInvoices(true);
     try {
-      const res = await api.get(`/billing/sales-invoices/?customer=${customerId}`);
+      const res = await api.get(`/billing/sales-invoices/?customer=${customerId}&page_size=200`);
       // Handle array or object results
       const data = Array.isArray(res.data) ? res.data : (res.data?.results || []);
       setRawInvoices(data);
