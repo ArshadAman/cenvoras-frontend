@@ -804,63 +804,78 @@ export default function Layout({ children, onLogout }) {
                       </span>
                       <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-muted)] font-mono text-[10px]">?</kbd>
                     </button>
+
+                    <div className="my-1 border-t border-[var(--border-subtle)]" />
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setIsFooterMenuOpen(false);
+                        handleSwitchToCrm();
+                      }}
+                      className="w-full flex items-center justify-between gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-primary)]/60 transition-colors cursor-pointer"
+                      title={hasCrmAccess ? 'Switch to Cenvora CRM' : 'Cenvora CRM (Upgrade Required)'}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <ArrowsRightLeftIcon className="w-4 h-4 text-[var(--accent-primary)] shrink-0" />
+                        <span className="truncate">Switch to Cenvora CRM</span>
+                      </span>
+                      {!hasCrmAccess && (
+                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[var(--bg-surface)] text-[var(--text-muted)] border border-[var(--border-subtle)] shrink-0">
+                          Pro
+                        </span>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setIsFooterMenuOpen(false);
+                        handleSignOut();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)] transition-colors cursor-pointer"
+                      title="Sign Out"
+                    >
+                      <ArrowRightOnRectangleIcon className="w-4 h-4 shrink-0" />
+                      <span>Sign Out</span>
+                    </button>
                   </Motion.div>
                 )}
               </AnimatePresence>
 
               {/* Single-row compact bottom dock */}
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setIsFooterMenuOpen((prev) => !prev)}
-                  aria-expanded={isFooterMenuOpen}
-                  aria-controls="sidebar-footer-popover"
-                  aria-haspopup="menu"
-                  className={`flex-1 min-w-0 flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition-all duration-150 cursor-pointer select-none ${
-                    isFooterMenuOpen
-                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--accent-primary)] shadow-sm'
-                      : 'bg-[var(--bg-surface)]/70 text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-[var(--border-default)] hover:border-[var(--border-hover)]'
-                  }`}
-                  title="Workspace status, theme & tools"
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <LiveBeacon isSyncing={isSyncing} />
-                    <span className="truncate">More</span>
-                  </span>
-                  <span className="flex items-center gap-1.5 shrink-0">
-                    {planBadgeReady && (
-                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[var(--bg-primary)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
-                        {isVipAccess ? 'VIP' : displayPlanName}
-                      </span>
-                    )}
-                    <ChevronDownIcon
-                      className={`w-3.5 h-3.5 text-[var(--text-muted)] transition-transform duration-200 ${
-                        isFooterMenuOpen ? 'rotate-0' : 'rotate-180'
-                      }`}
-                    />
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleSwitchToCrm}
-                  className="btn-secondary !w-auto !px-2.5 !py-2 !text-xs flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
-                  title={hasCrmAccess ? 'Switch to Cenvora CRM' : 'Cenvora CRM (Upgrade Required)'}
-                >
-                  <ArrowsRightLeftIcon className="w-4 h-4 shrink-0" />
-                  <span>CRM</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="btn-secondary !w-auto !px-3 !py-2 !text-xs flex items-center justify-center gap-1.5 shrink-0 cursor-pointer"
-                  title="Sign Out"
-                >
-                  <ArrowRightOnRectangleIcon className="w-4 h-4 shrink-0" />
-                  <span>Sign Out</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setIsFooterMenuOpen((prev) => !prev)}
+                aria-expanded={isFooterMenuOpen}
+                aria-controls="sidebar-footer-popover"
+                aria-haspopup="menu"
+                className={`w-full min-w-0 flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs font-semibold transition-all duration-150 cursor-pointer select-none ${
+                  isFooterMenuOpen
+                    ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] border-[var(--accent-primary)] shadow-sm'
+                    : 'bg-[var(--bg-surface)]/70 text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-[var(--border-default)] hover:border-[var(--border-hover)]'
+                }`}
+                title="Workspace status, theme & tools"
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <LiveBeacon isSyncing={isSyncing} />
+                  <span className="truncate">More</span>
+                </span>
+                <span className="flex items-center gap-1.5 shrink-0">
+                  {planBadgeReady && (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[var(--bg-primary)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
+                      {isVipAccess ? 'VIP' : displayPlanName}
+                    </span>
+                  )}
+                  <ChevronDownIcon
+                    className={`w-3.5 h-3.5 text-[var(--text-muted)] transition-transform duration-200 ${
+                      isFooterMenuOpen ? 'rotate-0' : 'rotate-180'
+                    }`}
+                  />
+                </span>
+              </button>
             </>
           ) : (
             <>
