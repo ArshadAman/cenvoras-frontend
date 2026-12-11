@@ -217,3 +217,72 @@ export function serializeInvoiceHtml(element) {
 </body>
 </html>`;
 }
+
+async function downscaleImageDataUrl(src, maxWidth = 300, quality = 0.82) {
+  if (!src || src.startsWith('data:image/svg')) return src;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const timer = setTimeout(() => resolve(src), 600);
+    img.onload = () => {
+      clearTimeout(timer);
+      try {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        if (!w || !h || (w <= maxWidth && src.length <= 20000)) {
+          resolve(src);
+          return;
+        }
+        const scale = Math.min(1, maxWidth / w);
+        const targetW = Math.max(1, Math.round(w * scale));
+        const targetH = Math.max(1, Math.round(h * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(src);
+          return;
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        const compressed = canvas.toDataURL('image/jpeg', quality);
+        resolve(compressed && compressed.length < src.length ? compressed : src);
+      } catch {
+        resolve(src);
+      }
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      resolve(src);
+    };
+    img.src = src;
+  });
+}
+
+export async function serializeInvoiceHtmlOptimized(element) {
+  if (!element) return '';
+  const rawHtml = serializeInvoiceHtml(element);
+  if (typeof document === 'undefined' || !rawHtml) return rawHtml;
+
+  const imgs = Array.from(element.querySelectorAll('img'));
+  if (imgs.length === 0) return rawHtml;
+
+  let optimizedHtml = rawHtml;
+  const replacements = await Promise.all(
+    imgs.map(async (img) => {
+      const src = img.getAttribute('src') || '';
+      if (!src || src.startsWith('data:image/svg')) return null;
+      const nextSrc = await downscaleImageDataUrl(src, 300, 0.82);
+      return nextSrc && nextSrc !== src ? [src, nextSrc] : null;
+    })
+  );
+
+  for (const pair of replacements) {
+    if (pair) {
+      optimizedHtml = optimizedHtml.split(pair[0]).join(pair[1]);
+    }
+  }
+  return optimizedHtml;
+}
