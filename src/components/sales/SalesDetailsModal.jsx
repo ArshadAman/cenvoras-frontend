@@ -39,7 +39,7 @@ import { getInvoiceSettings } from "../../api/invoice_settings";
 import { getUserProfile, patchUserProfile } from "../../api/users";
 import { getCurrencySymbol, formatCurrency } from '../../utils/currency';
 import { generatePixelPerfectPDF } from "../../utils/pdfEngine";
-import { serializeInvoiceHtml } from "../../utils/htmlInvoiceSerializer";
+import { serializeInvoiceHtmlOptimized } from "../../utils/htmlInvoiceSerializer";
 import { resolveValidPdfBlob } from "../../utils/pdfValidation";
 import { INVOICE_PRINT_PAGE_STYLE, INVOICE_INLINE_PRINT_STYLE } from "../../utils/invoicePrintStyles";
 import { buildThemedInvoiceEmailHtml } from "../../utils/invoiceEmailGenerator";
@@ -448,7 +448,7 @@ export default function SalesDetailsModal({ isOpen, onClose, invoice, businessIn
 
       if (engine === 'vector' && invoiceDetails.id && targetElement) {
         try {
-          const serializedHtml = serializeInvoiceHtml(targetElement);
+          const serializedHtml = await serializeInvoiceHtmlOptimized(targetElement);
           const payload = {
             html: serializedHtml,
             template: previewTemplate || {},
