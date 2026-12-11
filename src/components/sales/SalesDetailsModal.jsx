@@ -446,9 +446,11 @@ export default function SalesDetailsModal({ isOpen, onClose, invoice, businessIn
     try {
       const targetElement = printRef.current?.querySelector('[data-print-target]') || printRef.current;
 
-      if (engine === 'vector' && invoiceDetails.id) {
+      if (engine === 'vector' && invoiceDetails.id && targetElement) {
         try {
+          const serializedHtml = serializeInvoiceHtml(targetElement);
           const payload = {
+            html: serializedHtml,
             template: previewTemplate || {},
           };
 
@@ -473,10 +475,10 @@ export default function SalesDetailsModal({ isOpen, onClose, invoice, businessIn
           link.remove();
           window.URL.revokeObjectURL(blobUrl);
 
-          toast.success(`${docTypeLabel} PDF downloaded`);
+          toast.success(`${docTypeLabel} pixel-perfect PDF downloaded`);
           return;
         } catch (apiError) {
-          console.warn('Backend PDF download failed, generating direct fallback:', apiError);
+          console.warn('Backend vector PDF download unavailable, generating direct fallback:', apiError);
           toast.info('Generating direct PDF download...', { autoClose: 3000 });
         }
       }
