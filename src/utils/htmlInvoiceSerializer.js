@@ -15,18 +15,24 @@ export function serializeInvoiceHtml(element) {
   if (!element) return '';
 
   // 1. Collect any runtime dynamic CSS stylesheets and style tags from document.head
+  // Skip stylesheets already included in compiledTailwindStyles to avoid doubling CSS payload size.
   let collectedStyles = '';
+  const compiledSample = compiledTailwindStyles ? compiledTailwindStyles.slice(0, 250) : '';
 
   try {
     const styleElements = document.querySelectorAll('style:not([data-modal-print-style]):not([data-preview-layout-style]), link[rel="stylesheet"]');
     styleElements.forEach((el) => {
       if (el.tagName.toLowerCase() === 'style' && el.innerHTML) {
+        if (compiledSample && el.innerHTML.slice(0, 250) === compiledSample) return;
         collectedStyles += `\n${el.innerHTML}`;
       } else if (el.tagName.toLowerCase() === 'link') {
+        const href = el.getAttribute('href') || '';
+        if (href.includes('fonts.googleapis.com') || href.includes('fonts.gstatic.com')) return;
         try {
           const sheet = el.sheet;
           if (sheet && sheet.cssRules) {
             const rules = Array.from(sheet.cssRules || []).map((r) => r.cssText).join('\n');
+            if (compiledSample && rules.slice(0, 250) === compiledSample) return;
             collectedStyles += `\n${rules}`;
           }
         } catch (e) {
