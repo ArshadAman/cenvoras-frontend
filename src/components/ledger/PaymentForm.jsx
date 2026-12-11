@@ -131,7 +131,7 @@ function CustomerInvoicesWatcher({ customerId, initialInvoice, onInvoicesLoaded 
       return;
     }
     let isMounted = true;
-    api.get(`/billing/sales-invoices/?customer=${customerId}`)
+    api.get(`/billing/sales-invoices/?customer=${customerId}&page_size=200`)
       .then(res => {
         if (!isMounted) return;
         const list = Array.isArray(res.data) ? res.data : (res.data?.results || []);

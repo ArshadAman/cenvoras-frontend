@@ -40,7 +40,7 @@ export default function CustomerDetailsModal({ isOpen, onClose, customer }) {
 
   const { data: invoicesData, isLoading: isLoadingInvoices } = useQuery({
     queryKey: ["customer-invoices", customer?.id],
-    queryFn: () => getSalesInvoices({ customer: customer?.id }),
+    queryFn: () => getSalesInvoices({ customer: customer?.id, page_size: 200 }),
     enabled: !!customer?.id,
   });
 

@@ -187,15 +187,24 @@ export default function SalesTable({
 
   const closePaymentModal = () => setPaymentInvoice(null);
 
+  const serverOrdering = useMemo(() => {
+    const allowed = new Set(['invoice_number', 'invoice_date', 'total_amount', 'customer_name', 'status']);
+    if (sortConfig?.key && allowed.has(sortConfig.key)) {
+      return sortConfig.direction === 'asc' ? sortConfig.key : `-${sortConfig.key}`;
+    }
+    return ordering;
+  }, [sortConfig, ordering]);
+
   const { data, isLoading, error } = useQuery({
-    queryKey: ["salesInvoices", search, ordering, statusFilterTab],
-    queryFn: () => getSalesInvoices({ search, ordering, status: statusFilterTab }),
+    queryKey: ["salesInvoices", search, serverOrdering, statusFilterTab, page, pageSize],
+    queryFn: () => getSalesInvoices({ search, ordering: serverOrdering, status: statusFilterTab, page, page_size: pageSize }),
+    keepPreviousData: true,
   });
 
   const otherTab = statusFilterTab === 'final' ? 'draft' : statusFilterTab === 'draft' ? 'final' : null;
   const { data: otherData } = useQuery({
-    queryKey: ["salesInvoices", search, ordering, otherTab],
-    queryFn: () => getSalesInvoices({ search, ordering, status: otherTab }),
+    queryKey: ["salesInvoices", search, serverOrdering, otherTab],
+    queryFn: () => getSalesInvoices({ search, ordering: serverOrdering, status: otherTab, page: 1, page_size: 15 }),
     enabled: Boolean(search?.trim() && otherTab),
   });
 
@@ -315,13 +324,16 @@ export default function SalesTable({
         return factor * (Number(a.total_amount || 0) - Number(b.total_amount || 0));
       }
       if (key === "untaxed_amount") {
-        const getUntaxed = (inv) => inv.items?.reduce((sum, item) => {
-          const q = parseFloat(item.quantity || 0);
-          const p = parseFloat(item.price || 0);
-          const d = parseFloat(item.discount || 0);
-          const base = q * p;
-          return sum + (base - (base * d) / 100);
-        }, 0) || 0;
+        const getUntaxed = (inv) => {
+          if (inv.untaxed_amount != null) return parseFloat(inv.untaxed_amount) || 0;
+          return inv.items?.reduce((sum, item) => {
+            const q = parseFloat(item.quantity || 0);
+            const p = parseFloat(item.price || 0);
+            const d = parseFloat(item.discount || 0);
+            const base = q * p;
+            return sum + (base - (base * d) / 100);
+          }, 0) || 0;
+        };
         return factor * (getUntaxed(a) - getUntaxed(b));
       }
       if (key === "po_number") {
@@ -339,15 +351,19 @@ export default function SalesTable({
     setSelectAllAcrossPages(false);
   }, [search, statusFilterTab, advancedFilters, sortConfig]);
 
-  // Optimized pagination calculations
-  const totalItems = filteredInvoices.length;
-  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  // Server-paginated metadata when API returns { count, total_pages, results }
+  const isServerPaginated = !Array.isArray(data) && data?.count != null;
+  const totalItems = isServerPaginated ? data.count : filteredInvoices.length;
+  const totalPages = isServerPaginated
+    ? Math.max(1, data.total_pages || Math.ceil(totalItems / pageSize))
+    : Math.max(1, Math.ceil(totalItems / pageSize));
   const safePage = Math.min(Math.max(1, page), totalPages);
 
   const paginatedInvoices = useMemo(() => {
+    if (isServerPaginated) return filteredInvoices;
     const startIdx = (safePage - 1) * pageSize;
     return filteredInvoices.slice(startIdx, startIdx + pageSize);
-  }, [filteredInvoices, safePage, pageSize]);
+  }, [isServerPaginated, filteredInvoices, safePage, pageSize]);
 
   const startIndex = totalItems === 0 ? 0 : (safePage - 1) * pageSize + 1;
   const endIndex = Math.min(safePage * pageSize, totalItems);
@@ -969,14 +985,15 @@ export default function SalesTable({
                   <td className={LIST_TD_AMOUNT}>
                     <div className="text-xs font-mono font-medium text-[var(--text-primary)] font-tabular truncate">
                       {getCurrencySymbol()}{(() => {
-                        // Calculate untaxed amount from items factoring in discounts
-                        const untaxedAmount = invoice.items?.reduce((sum, item) => {
-                          const quantity = parseFloat(item.quantity || 0);
-                          const price = parseFloat(item.price || 0);
-                          const discount = parseFloat(item.discount || 0);
-                          const lineBase = quantity * price;
-                          return sum + (lineBase - (lineBase * discount) / 100);
-                        }, 0) || 0;
+                        const untaxedAmount = invoice.untaxed_amount != null
+                          ? parseFloat(invoice.untaxed_amount) || 0
+                          : (invoice.items?.reduce((sum, item) => {
+                              const quantity = parseFloat(item.quantity || 0);
+                              const price = parseFloat(item.price || 0);
+                              const discount = parseFloat(item.discount || 0);
+                              const lineBase = quantity * price;
+                              return sum + (lineBase - (lineBase * discount) / 100);
+                            }, 0) || 0);
                         return Number(untaxedAmount).toLocaleString('en-IN', {
                           minimumFractionDigits: 2,
                           maximumFractionDigits: 2
@@ -1052,7 +1069,7 @@ export default function SalesTable({
                 )}
                 {visibleColumns.items && (
                   <td className={`${LIST_TD} text-sm text-[var(--text-muted)] truncate`}>
-                    {invoice.items?.length || 0} items
+                    {invoice.item_count ?? invoice.items?.length ?? 0} items
                   </td>
                 )}
                 <td className={`${LIST_TD} text-sm font-medium`}>
