@@ -9,12 +9,14 @@ import {
   BriefcaseIcon,
   ExclamationTriangleIcon,
   InformationCircleIcon,
+  QuestionMarkCircleIcon,
   TrophyIcon,
 } from '@heroicons/react/24/outline';
 import { crmApi } from '../../api/crm';
 import { CRM_MOTION, TAP_FEEDBACK } from '../../styles/crmMotionTokens';
 import CrmOnboardingWizard from './CrmOnboardingWizard';
 import CrmPageHeader from '../../components/crm/CrmPageHeader';
+import CrmTutorialModal from '../../components/crm/CrmTutorialModal';
 
 const RANGES = [
   { id: '7d', label: '7D' },
@@ -33,6 +35,7 @@ function formatInr(val) {
 
 export default function CrmDashboard() {
   const [range, setRange] = useState('30d');
+  const [tutorialOpen, setTutorialOpen] = useState(false);
   const queryClient = useQueryClient();
 
   const settingsQuery = useQuery({
@@ -125,9 +128,21 @@ export default function CrmDashboard() {
             >
               <ArrowPathIcon className={`w-4 h-4 ${overviewQuery.isFetching ? 'animate-spin' : ''}`} />
             </motion.button>
+            <motion.button
+              type="button"
+              {...TAP_FEEDBACK}
+              onClick={() => setTutorialOpen(true)}
+              aria-label="Open CRM interactive walkthrough"
+              title="CRM Walkthrough Guide"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/20 transition-colors cursor-pointer"
+            >
+              <QuestionMarkCircleIcon className="w-5 h-5" />
+            </motion.button>
           </div>
         }
       />
+
+      <CrmTutorialModal isOpen={tutorialOpen} onClose={() => setTutorialOpen(false)} />
 
       {/* KPI Bento Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
