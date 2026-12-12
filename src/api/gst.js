@@ -23,6 +23,51 @@ export const generateEInvoice = (invoiceId) =>
 export const generateEWayBill = (data) =>
   api.post('/billing/gst/e-way-bill/', data).then(res => res.data);
 
+// ==================== PERIONE COMPLIANCE & SANDBOX DEMO MODE ====================
+
+export const getPeriOneConfig = () =>
+  api.get('/integration/compliance/config/').then(res => res.data);
+
+export const updatePeriOneConfig = (data) =>
+  api.patch('/integration/compliance/config/', data).then(res => res.data);
+
+export const getEWayBills = (params = {}) =>
+  api.get('/integration/compliance/eway-bills/', { params }).then(res => res.data);
+
+export const generateComplianceEWayBill = (data, idempotencyKey) =>
+  api.post(
+    '/integration/compliance/eway-bills/generate/',
+    data,
+    idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined
+  ).then(res => res.data);
+
+export const updateEWayBillPartB = (ewbId, data) =>
+  api.post(`/integration/compliance/eway-bills/${ewbId}/part-b/`, data).then(res => res.data);
+
+export const extendEWayBillValidity = (ewbId, data) =>
+  api.post(`/integration/compliance/eway-bills/${ewbId}/extend/`, data).then(res => res.data);
+
+export const cancelEWayBill = (ewbId, data) =>
+  api.post(`/integration/compliance/eway-bills/${ewbId}/cancel/`, data).then(res => res.data);
+
+export const runEWayBillSampleWalkthrough = () =>
+  api.post('/integration/compliance/demo/sample-walkthrough/').then(res => res.data);
+
+export const clearComplianceDemoRecords = () =>
+  api.post('/integration/compliance/demo/clear/').then(res => res.data);
+
+export const lookupGSTIN = (gstin) =>
+  api.get('/integration/compliance/lookup/gstin/', { params: { gstin } }).then(res => res.data);
+
+export const lookupHSN = (hsn) =>
+  api.get('/integration/compliance/lookup/hsn/', { params: { hsn } }).then(res => res.data);
+
+export const generateStockTransferEWayBill = (transferId, data) =>
+  api.post(`/inventory/transfers/${transferId}/eway-bill/`, data).then(res => res.data);
+
+export const getEWayBillPdfUrl = (ewbId) =>
+  `${api.defaults.baseURL || ''}/integration/compliance/eway-bills/${ewbId}/pdf/`;
+
 // ==================== GST SHIELD & GSTR-2B RECONCILIATION ====================
 
 export const uploadAndReconcileGSTR2B = (formData) =>
