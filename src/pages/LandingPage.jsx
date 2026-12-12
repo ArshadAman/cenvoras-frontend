@@ -138,7 +138,7 @@ const ProductShowcase = () => {
             </div>
             <div className="flex items-center gap-2 bg-[var(--bg-surface)] px-3 py-1 rounded-md border border-[var(--border-subtle)] font-mono text-xs text-[var(--text-muted)]">
               <ShieldCheckIcon className="w-3.5 h-3.5 text-[var(--accent-primary)]" />
-              <span>https://app.cenvora.com</span>
+              <span>https://cenvora.co.in</span>
             </div>
           </div>
 
