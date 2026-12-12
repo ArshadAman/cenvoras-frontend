@@ -15,6 +15,8 @@ import {
   ShieldCheckIcon,
 } from '@heroicons/react/24/outline';
 
+import EWayBillPreviewHub from '../../components/gst/EWayBillPreviewHub';
+
 export default function GSTDashboard() {
   // UAT P1 #13 rework (Rudra CA): GST returns hidden for Composition / Not registered.
   const { data: gstProfileData } = useQuery({ queryKey: ['userProfile'], queryFn: getUserProfile, staleTime: 10 * 60 * 1000 });
@@ -90,19 +92,20 @@ export default function GSTDashboard() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {features.filter((r) => gstReturnsOk || !isGstReturnLink(r.link)).map((feature, index) => {
-            const isComingSoon = ['E-Invoice (IRN)', 'E-Way Bill'].includes(feature.title);
+            const isSandboxPreview = ['E-Invoice (IRN)', 'E-Way Bill'].includes(feature.title);
             return (
               <Link
                 key={index}
-                to={isComingSoon ? "#" : feature.link}
-                onClick={isComingSoon ? (e) => e.preventDefault() : undefined}
-                className={`bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-6 flex items-start gap-4 transition-all duration-300 shadow-sm ${
-                  isComingSoon ? "opacity-75 cursor-default relative overflow-hidden group" : "hover:scale-[1.02] hover:border-[var(--accent-primary)]/40"
-                }`}
+                to={isSandboxPreview ? "#eway-sandbox-hub" : feature.link}
+                onClick={isSandboxPreview ? (e) => {
+                  e.preventDefault();
+                  document.getElementById('eway-sandbox-hub')?.scrollIntoView({ behavior: 'smooth' });
+                } : undefined}
+                className="bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-2xl p-6 flex items-start gap-4 transition-all duration-300 shadow-sm relative overflow-hidden hover:scale-[1.02] hover:border-[var(--accent-primary)]/40"
               >
-                {isComingSoon && (
-                  <div className="absolute top-0 right-0 px-8 py-1 bg-[var(--status-warning)]/20 border border-[var(--status-warning)]/30 text-xs font-bold uppercase tracking-widest text-[var(--status-warning)] shadow-lg translate-x-[30%] translate-y-[50%] rotate-45 transition-colors">
-                    Coming Soon
+                {isSandboxPreview && (
+                  <div className="absolute top-0 right-0 px-7 py-1 bg-[var(--status-warning)]/20 border border-[var(--status-warning)]/30 text-[10px] font-bold uppercase tracking-widest text-[var(--status-warning)] shadow-lg translate-x-[28%] translate-y-[50%] rotate-45">
+                    Sandbox Demo
                   </div>
                 )}
                 <div className={`p-3 rounded-xl ${feature.bg} shrink-0`}>
@@ -115,6 +118,10 @@ export default function GSTDashboard() {
               </Link>
             );
           })}
+        </div>
+
+        <div id="eway-sandbox-hub">
+          <EWayBillPreviewHub />
         </div>
       </div>
     </>
