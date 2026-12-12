@@ -284,22 +284,6 @@ export default function CrmTutorialModal({ isOpen, onClose }) {
                 transition={{ duration: 8, ease: 'easeOut' }}
                 className="w-full h-full object-cover object-top select-none"
               />
-
-              {/* Animated Pulsing Spotlight Callout */}
-              {step.hotspot && (
-                <div
-                  className="absolute z-10 -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-                  style={{ left: `${step.hotspot.x}%`, top: `${step.hotspot.y}%` }}
-                >
-                  <span className="relative flex h-5 w-5 items-center justify-center">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[var(--accent-primary)] opacity-75" />
-                    <span className="relative inline-flex rounded-full h-3 w-3 bg-[var(--accent-primary)] ring-2 ring-white shadow-md" />
-                  </span>
-                  <div className="mt-1.5 -translate-x-1/2 whitespace-nowrap px-2.5 py-1 rounded-lg bg-[var(--bg-surface)]/95 border border-[var(--accent-primary)]/50 text-[10px] font-semibold text-[var(--text-primary)] shadow-lg backdrop-blur-xs">
-                    {step.hotspot.label}
-                  </div>
-                </div>
-              )}
             </div>
 
             {/* Crisp Explanation (5 cols — clean typography, zero nested card) */}
