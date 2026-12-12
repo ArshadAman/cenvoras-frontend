@@ -1,4 +1,5 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { FormSkeleton, ListRowSkeleton } from "../common/Skeletons";
 import { useQuery } from "@tanstack/react-query";
@@ -21,6 +22,17 @@ import { STATEMENT_PRINT_PAGE_STYLE, prepareClonedStatementElementForPdf } from 
 export default function CustomerDetailsModal({ isOpen, onClose, customer }) {
   useEscKey(onClose, isOpen, 15);
   const printRef = useRef();
+
+  useEffect(() => {
+    if (isOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [isOpen]);
   let navigate = (path) => { if (typeof window !== 'undefined') window.location.href = path; };
   try {
     const routerNav = useNavigate();
@@ -213,133 +225,117 @@ export default function CustomerDetailsModal({ isOpen, onClose, customer }) {
 
   if (!isOpen || !customer) return null;
 
-  return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[9999] p-3 sm:p-6 overflow-y-auto">
-      <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col transform animate-fade-up overflow-hidden my-auto">
-        {/* Header */}
-        <div className="px-5 py-3.5 sm:px-6 sm:py-4 border-b border-[var(--border-subtle)] flex items-center justify-between shrink-0 bg-[var(--bg-surface)] z-10 print-hidden">
-          <div className="flex items-center gap-3">
-            <h2 className="text-lg sm:text-xl font-bold text-[var(--text-primary)] uppercase tracking-tight">
-              Customer <span className="text-[var(--accent-primary)]">Profile & Ledger</span>
-            </h2>
-            {customerDetails?.linked_vendor?.name && (
-              <span className="text-xs font-semibold px-2 py-1 rounded-lg bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] border border-[var(--accent-primary)]/30">
-                Also vendor: {customerDetails.linked_vendor.name}
-              </span>
-            )}
-            <div className="flex bg-[var(--bg-primary)] border border-[var(--border-subtle)] rounded-xl p-0.5 text-xs font-semibold">
+  const tabs = [
+    { id: "invoices", label: "Ledger (Invoices)", count: customerInvoices.length },
+    { id: "challans", label: "Challans", count: customerChallans.length },
+    { id: "orders", label: "Orders", count: customerOrders.length },
+    { id: "quotations", label: "Quotations", count: customerQuotations.length },
+    { id: "overview", label: "Overview", count: null },
+  ];
+
+  const modalContent = (
+    <div
+      className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-6 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] overflow-y-auto"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="customer-details-modal-title"
+    >
+      <div className="bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-2xl shadow-2xl w-full max-w-5xl max-h-[92vh] max-h-[92dvh] flex flex-col transform animate-fade-up overflow-hidden my-auto">
+        {/* Two-Tier Responsive Header */}
+        <div className="px-4 py-3.5 sm:px-6 sm:pt-4 sm:pb-3 border-b border-[var(--border-subtle)] shrink-0 bg-[var(--bg-surface)] z-10 print-hidden space-y-3">
+          {/* Top Row: Title & Action Buttons */}
+          <div className="flex items-start sm:items-center justify-between gap-3">
+            <div className="min-w-0 flex flex-wrap items-center gap-2.5">
+              <h2
+                id="customer-details-modal-title"
+                className="text-base sm:text-xl font-bold text-[var(--text-primary)] tracking-tight leading-tight whitespace-nowrap"
+              >
+                Customer <span className="text-[var(--accent-primary)]">Profile & Ledger</span>
+              </h2>
+              {customerDetails?.linked_vendor?.name && (
+                <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-lg bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] border border-[var(--accent-primary)]/30 truncate max-w-[220px]">
+                  Also vendor: {customerDetails.linked_vendor.name}
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setActiveTab("invoices")}
-                className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
-                  activeTab === "invoices"
-                    ? "bg-[var(--accent-primary)] text-[var(--text-on-accent)] font-bold shadow-md"
-                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                }`}
+                onClick={handlePrint}
+                className="min-h-[38px] px-2.5 sm:px-3.5 py-1.5 bg-[var(--bg-primary)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border border-[var(--border-default)] rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                title="Print Profile"
+                aria-label="Print Profile"
               >
-                <span>Ledger (Invoices)</span>
-                <span className={`text-xs px-2 py-0.5 rounded-full font-mono font-medium ${
-                  activeTab === "invoices" ? "bg-black/20 text-[var(--text-on-accent)]" : "bg-[var(--bg-surface)] text-[var(--text-secondary)]"
-                }`}>
-                  {customerInvoices.length}
-                </span>
+                <svg className="w-4 h-4 text-[var(--text-muted)] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                </svg>
+                <span className="hidden sm:inline text-xs font-semibold uppercase tracking-wider">Print</span>
               </button>
               <button
                 type="button"
-                onClick={() => setActiveTab("challans")}
-                className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
-                  activeTab === "challans"
-                    ? "bg-[var(--accent-primary)] text-[var(--text-on-accent)] font-bold shadow-md"
-                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                }`}
+                onClick={handleDownloadPDF}
+                className="min-h-[38px] px-2.5 sm:px-3.5 py-1.5 bg-[var(--accent-primary)]/10 hover:bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] border border-[var(--accent-primary)]/25 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                title="Download PDF"
+                aria-label="Download PDF"
               >
-                <span>Challans</span>
-                <span className={`text-xs px-2 py-0.5 rounded-full font-mono font-medium ${
-                  activeTab === "challans" ? "bg-black/20 text-[var(--text-on-accent)]" : "bg-[var(--bg-surface)] text-[var(--text-secondary)]"
-                }`}>
-                  {customerChallans.length}
-                </span>
+                <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <span className="hidden sm:inline text-xs font-semibold uppercase tracking-wider">PDF</span>
               </button>
+              <div className="h-5 w-px bg-[var(--border-subtle)] mx-0.5 hidden sm:block" aria-hidden="true" />
               <button
                 type="button"
-                onClick={() => setActiveTab("orders")}
-                className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
-                  activeTab === "orders"
-                    ? "bg-[var(--accent-primary)] text-[var(--text-on-accent)] font-bold shadow-md"
-                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                }`}
+                onClick={onClose}
+                className="min-h-[38px] min-w-[38px] p-2 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-primary)] transition-colors flex items-center justify-center cursor-pointer"
+                aria-label="Close modal"
               >
-                <span>Orders</span>
-                <span className={`text-xs px-2 py-0.5 rounded-full font-mono font-medium ${
-                  activeTab === "orders" ? "bg-black/20 text-[var(--text-on-accent)]" : "bg-[var(--bg-surface)] text-[var(--text-secondary)]"
-                }`}>
-                  {customerOrders.length}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("quotations")}
-                className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
-                  activeTab === "quotations"
-                    ? "bg-[var(--accent-primary)] text-[var(--text-on-accent)] font-bold shadow-md"
-                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                <span>Quotations</span>
-                <span className={`text-xs px-2 py-0.5 rounded-full font-mono font-medium ${
-                  activeTab === "quotations" ? "bg-black/20 text-[var(--text-on-accent)]" : "bg-[var(--bg-surface)] text-[var(--text-secondary)]"
-                }`}>
-                  {customerQuotations.length}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("overview")}
-                className={`px-3 py-1.5 rounded-lg transition-all ${
-                  activeTab === "overview"
-                    ? "bg-[var(--accent-primary)] text-[var(--text-on-accent)] font-bold shadow-md"
-                    : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                Overview
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
               </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handlePrint}
-              className="p-2 sm:px-4 sm:py-2 bg-[var(--bg-primary)] hover:bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-default)] rounded-xl transition-all flex items-center gap-2"
-              title="Print Profile"
-            >
-              <svg className="w-5 h-5 text-[var(--text-muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
-              </svg>
-              <span className="hidden sm:inline text-xs font-semibold uppercase tracking-wider">Print</span>
-            </button>
-            <button
-              onClick={handleDownloadPDF}
-              className="p-2 sm:px-4 sm:py-2 bg-[var(--accent-primary)]/10 hover:bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] border border-[var(--accent-primary)]/20 rounded-xl transition-all flex items-center gap-2"
-              title="Download PDF"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              <span className="hidden sm:inline text-xs font-semibold uppercase tracking-wider">PDF</span>
-            </button>
-            <button
-              onClick={onClose}
-              className="p-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
-            >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
+          {/* Second Row: Full-Width Scrollable Tab Strip */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar bg-[var(--bg-primary)] border border-[var(--border-subtle)] rounded-xl p-1 text-xs font-semibold">
+            {tabs.map((tab) => {
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`shrink-0 whitespace-nowrap min-h-[34px] px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 cursor-pointer ${
+                    isActive
+                      ? "bg-[var(--accent-primary)] text-[var(--text-on-accent)] font-bold shadow-sm"
+                      : "text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-surface)]/60"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {tab.count !== null && (
+                    <span
+                      className={`text-[11px] px-1.5 py-0.5 rounded-full font-mono font-medium tabular-nums ${
+                        isActive
+                          ? "bg-black/20 text-[var(--text-on-accent)]"
+                          : "bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
 
         {/* Content */}
-        <div ref={printRef} data-print-target className="statement-print-root flex-1 overflow-y-auto p-5 sm:p-8">
+        <div ref={printRef} data-print-target className="statement-print-root flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           {isLoading ? (
             <div className="p-4"><FormSkeleton fields={4} /></div>
           ) : (
@@ -561,15 +557,15 @@ export default function CustomerDetailsModal({ isOpen, onClose, customer }) {
 
                             return (
                               <tr key={inv.id} className="hover:bg-[var(--bg-primary)]/50 transition-colors statement-no-break">
-                                <td className="py-2.5 px-3 font-mono font-bold">
+                                <td className="py-2.5 px-3 font-mono font-bold whitespace-nowrap">
                                   <button
                                     type="button"
                                     onClick={() => setPreviewDoc({ invoice: inv, documentType: "invoice" })}
-                                    className="statement-doc-link text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 group text-left cursor-pointer"
+                                    className="statement-doc-link text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1 group text-left cursor-pointer whitespace-nowrap"
                                     title="View Full Invoice Details"
                                   >
                                     <span>{inv.invoice_number || inv.id?.slice(0, 8)}</span>
-                                    <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5 opacity-60 group-hover:opacity-100 transition-opacity print-hidden" />
+                                    <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5 shrink-0 opacity-60 group-hover:opacity-100 transition-opacity print-hidden" />
                                   </button>
                                 </td>
                                 <td className="py-2.5 px-3 text-[var(--text-secondary)] whitespace-nowrap">
@@ -1020,11 +1016,12 @@ export default function CustomerDetailsModal({ isOpen, onClose, customer }) {
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-4 border-t border-[var(--border-subtle)] print-hidden">
+        <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] shrink-0 print-hidden">
           <div className="flex justify-end">
             <button
+              type="button"
               onClick={onClose}
-              className="btn-secondary w-full sm:w-auto px-8"
+              className="btn-secondary w-full sm:w-auto px-8 cursor-pointer"
             >
               Close Profile
             </button>
@@ -1043,4 +1040,6 @@ export default function CustomerDetailsModal({ isOpen, onClose, customer }) {
       )}
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modalContent, document.body) : modalContent;
 }
