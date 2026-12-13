@@ -46,6 +46,7 @@ import ModuleProtectedRoute from './components/ModuleProtectedRoute'
 import AIChatWidget from './components/AIChatWidget'
 import TeamSettings from './pages/settings/TeamSettings'
 import AIConnectorsSettings from './pages/settings/AIConnectorsSettings'
+import OAuthAuthorize from './pages/OAuthAuthorize'
 import Warranty from './pages/Warranty'
 
 // HR Pages
@@ -173,6 +174,10 @@ function App() {
         <Route
           path="/"
           element={isAuthenticated ? <RoleBasedRedirect /> : <LandingPage />}
+        />
+        <Route
+          path="/oauth/authorize"
+          element={<OAuthAuthorize isAuthenticated={isAuthenticated} />}
         />
         <Route
           path="/login"
