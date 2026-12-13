@@ -45,6 +45,7 @@ import ProtectedRoute from './components/ProtectedRoute'
 import ModuleProtectedRoute from './components/ModuleProtectedRoute'
 import AIChatWidget from './components/AIChatWidget'
 import TeamSettings from './pages/settings/TeamSettings'
+import AIConnectorsSettings from './pages/settings/AIConnectorsSettings'
 import Warranty from './pages/Warranty'
 
 // HR Pages
@@ -431,6 +432,16 @@ function App() {
             isAuthenticated ? (
               <ProtectedRoute allowedRoles={['admin']}>
                 <TeamSettings />
+              </ProtectedRoute>
+            ) : <Navigate to="/" replace />
+          }
+        />
+        <Route
+          path="/settings/ai-connectors"
+          element={
+            isAuthenticated ? (
+              <ProtectedRoute allowedRoles={['admin']}>
+                <AIConnectorsSettings />
               </ProtectedRoute>
             ) : <Navigate to="/" replace />
           }
