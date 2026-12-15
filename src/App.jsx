@@ -46,6 +46,7 @@ import ModuleProtectedRoute from './components/ModuleProtectedRoute'
 import AIChatWidget from './components/AIChatWidget'
 import TeamSettings from './pages/settings/TeamSettings'
 import AIConnectorsSettings from './pages/settings/AIConnectorsSettings'
+import ComplianceSettings from './pages/settings/ComplianceSettings'
 import OAuthAuthorize from './pages/OAuthAuthorize'
 import Warranty from './pages/Warranty'
 
@@ -447,6 +448,16 @@ function App() {
             isAuthenticated ? (
               <ProtectedRoute allowedRoles={['admin']}>
                 <AIConnectorsSettings />
+              </ProtectedRoute>
+            ) : <Navigate to="/" replace />
+          }
+        />
+        <Route
+          path="/settings/compliance"
+          element={
+            isAuthenticated ? (
+              <ProtectedRoute allowedRoles={['admin']}>
+                <ComplianceSettings />
               </ProtectedRoute>
             ) : <Navigate to="/" replace />
           }
