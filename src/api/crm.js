@@ -108,6 +108,8 @@ export const crmApi = {
     api.get('/crm/integrations/meta/insights/campaigns/', { params: { days } }).then((r) => r.data),
   getMetaConnectionForms: (connectionId) =>
     api.get(`/crm/integrations/meta/connections/${connectionId}/forms/`).then((r) => r.data),
+  getMetaConnectionPixels: (connectionId) =>
+    api.get(`/crm/integrations/meta/connections/${connectionId}/pixels/`).then((r) => r.data),
   saveMetaConnectionForms: (connectionId, mappings) =>
     api.put(`/crm/integrations/meta/connections/${connectionId}/forms/`, { mappings }).then((r) => r.data),
   backfillMetaLeads: (connectionId, days = 30) =>
