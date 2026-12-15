@@ -234,45 +234,45 @@ export default function CompliancePanel({ docType, docId }) {
         </div>
       )}
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-        <label className="space-y-1">
-          <span className="text-[var(--text-secondary)]">From Pincode</span>
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+        <label className="flex flex-col gap-1 min-w-0">
+          <span className="text-[var(--text-secondary)] font-medium">From Pincode</span>
           <input
             value={form.from_pincode}
             onChange={(e) => setForm({ ...form, from_pincode: e.target.value })}
             maxLength={6}
             placeholder="560001"
-            className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-primary)]"
+            className="w-full px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-primary)]"
           />
         </label>
-        <label className="space-y-1">
-          <span className="text-[var(--text-secondary)]">To Pincode</span>
+        <label className="flex flex-col gap-1 min-w-0">
+          <span className="text-[var(--text-secondary)] font-medium">To Pincode</span>
           <input
             value={form.to_pincode}
             onChange={(e) => setForm({ ...form, to_pincode: e.target.value })}
             maxLength={6}
             placeholder="180001"
-            className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-primary)]"
+            className="w-full px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-primary)]"
           />
         </label>
-        <label className="space-y-1">
-          <span className="text-[var(--text-secondary)]">Vehicle No.</span>
+        <label className="flex flex-col gap-1 min-w-0">
+          <span className="text-[var(--text-secondary)] font-medium">Vehicle No.</span>
           <input
             value={form.vehicle_no}
             onChange={(e) => setForm({ ...form, vehicle_no: e.target.value.toUpperCase() })}
             placeholder="KA01AB1234"
-            className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-primary)]"
+            className="w-full px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-primary)]"
           />
         </label>
-        <label className="space-y-1">
-          <span className="text-[var(--text-secondary)]">Distance (km)</span>
+        <label className="flex flex-col gap-1 min-w-0">
+          <span className="text-[var(--text-secondary)] font-medium">Distance (km)</span>
           <input
             type="number"
             min="0"
             value={form.distance_km}
             onChange={(e) => setForm({ ...form, distance_km: e.target.value })}
             placeholder="120"
-            className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-primary)]"
+            className="w-full px-3 py-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-primary)]"
           />
         </label>
       </div>
