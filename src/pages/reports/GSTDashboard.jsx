@@ -15,7 +15,7 @@ import {
   ShieldCheckIcon,
 } from '@heroicons/react/24/outline';
 
-import EWayBillPreviewHub from '../../components/gst/EWayBillPreviewHub';
+import EWayBillRegister from './EWayBillRegister';
 
 export default function GSTDashboard() {
   // UAT P1 #13 rework (Rudra CA): GST returns hidden for Composition / Not registered.
@@ -87,8 +87,18 @@ export default function GSTDashboard() {
           <span className="p-1.5 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg group-hover:bg-[var(--bg-primary)] transition-colors"><ArrowLeftIcon className="w-4 h-4" /></span>
           <ChartBarIcon className="w-3.5 h-3.5" /> Back to Reports
         </Link>
-        <h1 className="text-3xl font-bold tracking-tight text-[var(--text-primary)] mb-2">GST Compliance</h1>
-        <p className="text-[var(--text-secondary)] mb-8">Manage GST returns, tax registers, e-invoicing, and e-way bills.</p>
+        <div className="flex items-start justify-between flex-wrap gap-3 mb-8">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight text-[var(--text-primary)] mb-2">GST Compliance</h1>
+            <p className="text-[var(--text-secondary)]">Manage GST returns, tax registers, e-invoicing, and e-way bills.</p>
+          </div>
+          <Link
+            to="/settings/compliance"
+            className="px-4 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-sm font-medium text-[var(--text-primary)] hover:border-[var(--accent-primary)]/40 transition"
+          >
+            e-Way Bill &amp; e-Invoice Settings →
+          </Link>
+        </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {features.filter((r) => gstReturnsOk || !isGstReturnLink(r.link)).map((feature, index) => {
@@ -121,7 +131,7 @@ export default function GSTDashboard() {
         </div>
 
         <div id="eway-sandbox-hub">
-          <EWayBillPreviewHub />
+          <EWayBillRegister />
         </div>
       </div>
     </>

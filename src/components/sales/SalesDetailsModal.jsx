@@ -1,5 +1,6 @@
 import { documentTitle } from '../../utils/gstStatus';
 import React, { useRef, useState, useEffect, useMemo } from "react";
+import CompliancePanel from "../compliance/CompliancePanel";
 import { FormSkeleton } from "../common/Skeletons";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -896,6 +897,14 @@ export default function SalesDetailsModal({ isOpen, onClose, invoice, businessIn
                 >
                   Create a template
                 </button>
+              </div>
+            )}
+            {!isQuotation && !isSalesOrder && invoice?.id && (
+              <div className="w-full max-w-3xl mt-4 print:hidden">
+                <CompliancePanel
+                  docType={isDeliveryChallan ? 'CHL' : 'INV'}
+                  docId={invoice.id}
+                />
               </div>
             )}
           </div>

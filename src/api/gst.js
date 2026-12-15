@@ -23,7 +23,7 @@ export const generateEInvoice = (invoiceId) =>
 export const generateEWayBill = (data) =>
   api.post('/billing/gst/e-way-bill/', data).then(res => res.data);
 
-// ==================== PERIONE COMPLIANCE & SANDBOX DEMO MODE ====================
+// ==================== PERIONE COMPLIANCE (ODOO/ZOHO-STYLE) ====================
 
 export const getPeriOneConfig = () =>
   api.get('/integration/compliance/config/').then(res => res.data);
@@ -31,12 +31,28 @@ export const getPeriOneConfig = () =>
 export const updatePeriOneConfig = (data) =>
   api.patch('/integration/compliance/config/', data).then(res => res.data);
 
+export const testPeriOneConnection = () =>
+  api.post('/integration/compliance/config/test-connection/').then(res => res.data);
+
+export const getDocumentComplianceStatus = (docType, docId) =>
+  api.get('/integration/compliance/document-status/', { params: { doc_type: docType, doc_id: docId } }).then(res => res.data);
+
 export const getEWayBills = (params = {}) =>
   api.get('/integration/compliance/eway-bills/', { params }).then(res => res.data);
+
+export const saveEWayBillDraft = (data) =>
+  api.put('/integration/compliance/eway-bills/draft/', data).then(res => res.data);
 
 export const generateComplianceEWayBill = (data, idempotencyKey) =>
   api.post(
     '/integration/compliance/eway-bills/generate/',
+    data,
+    idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined
+  ).then(res => res.data);
+
+export const generateInvoiceEDI = (invoiceId, data, idempotencyKey) =>
+  api.post(
+    `/integration/compliance/invoices/${invoiceId}/generate-edi/`,
     data,
     idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined
   ).then(res => res.data);
@@ -49,9 +65,6 @@ export const extendEWayBillValidity = (ewbId, data) =>
 
 export const cancelEWayBill = (ewbId, data) =>
   api.post(`/integration/compliance/eway-bills/${ewbId}/cancel/`, data).then(res => res.data);
-
-export const runEWayBillSampleWalkthrough = () =>
-  api.post('/integration/compliance/demo/sample-walkthrough/').then(res => res.data);
 
 export const clearComplianceDemoRecords = () =>
   api.post('/integration/compliance/demo/clear/').then(res => res.data);
