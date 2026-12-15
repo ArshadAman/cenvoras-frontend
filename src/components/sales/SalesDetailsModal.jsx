@@ -857,11 +857,11 @@ export default function SalesDetailsModal({ isOpen, onClose, invoice, businessIn
           </div>
 
           {/* Invoice Content */}
-          <div ref={previewContainerRef} className="flex-1 overflow-auto p-2 sm:p-8 bg-[var(--bg-primary)] flex justify-center items-start print:overflow-visible print:p-0 print:bg-white print:block">
+          <div ref={previewContainerRef} className="flex-1 overflow-auto p-2 sm:p-8 bg-[var(--bg-primary)] flex flex-col items-center gap-6 print:overflow-visible print:p-0 print:bg-white print:block">
             {isLoading ? (
               <div className="w-full max-w-3xl"><FormSkeleton fields={6} /></div>
             ) : previewTemplate ? (
-              <div className="w-full flex justify-center pb-10 print:block print:pb-0">
+              <div className="w-full flex justify-center print:block print:pb-0">
                 <style type="text/css" media="print" data-modal-print-style="true">{INVOICE_INLINE_PRINT_STYLE}</style>
                 <div 
                   data-print-wrapper="true"
@@ -900,7 +900,7 @@ export default function SalesDetailsModal({ isOpen, onClose, invoice, businessIn
               </div>
             )}
             {!isQuotation && !isSalesOrder && invoice?.id && (
-              <div className="w-full max-w-3xl mt-4 print:hidden">
+              <div className="w-full max-w-[210mm] shrink-0 pb-10 print:hidden">
                 <CompliancePanel
                   docType={isDeliveryChallan ? 'CHL' : 'INV'}
                   docId={invoice.id}
