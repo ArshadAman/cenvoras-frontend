@@ -124,6 +124,10 @@ export default function MetaAdsIntegrationPanel() {
   const connections = connectionsQuery.data?.results || connectionsQuery.data || [];
   const activeConnections = connections.filter((c) => c.status !== 'disconnected');
   const pages = pendingQuery.data?.pages || [];
+  const allPixels = pendingQuery.data?.pixels || [];
+  const filteredPixels = form.ad_account_id
+    ? allPixels.filter((px) => px.ad_account_id === form.ad_account_id)
+    : allPixels;
   const campaigns = campaignsQuery.data?.results || campaignsQuery.data || [];
   const pipelines = pipelinesQuery.data?.results || pipelinesQuery.data || [];
 
@@ -270,13 +274,28 @@ export default function MetaAdsIntegrationPanel() {
 
               <label className="space-y-1 text-xs sm:col-span-2">
                 <span className="font-semibold text-[var(--text-secondary)]">Dataset / Pixel ID (optional — for Conversions API)</span>
-                <input
-                  type="text"
-                  value={form.dataset_pixel_id}
-                  onChange={(e) => setForm((p) => ({ ...p, dataset_pixel_id: e.target.value }))}
-                  placeholder="e.g. 123456789012345"
-                  className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)] text-[var(--text-primary)] font-mono"
-                />
+                {filteredPixels.length > 0 ? (
+                  <select
+                    value={form.dataset_pixel_id}
+                    onChange={(e) => setForm((p) => ({ ...p, dataset_pixel_id: e.target.value }))}
+                    className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)] text-[var(--text-primary)]"
+                  >
+                    <option value="">Skip for now</option>
+                    {filteredPixels.map((px) => (
+                      <option key={px.id} value={px.id}>
+                        {px.name} ({px.id})
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={form.dataset_pixel_id}
+                    onChange={(e) => setForm((p) => ({ ...p, dataset_pixel_id: e.target.value }))}
+                    placeholder="No Dataset auto-found — paste ID manually (optional)"
+                    className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)] text-[var(--text-primary)] font-mono"
+                  />
+                )}
               </label>
 
               <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
