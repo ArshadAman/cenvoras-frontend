@@ -50,6 +50,7 @@ import {
   PhoneArrowUpRightIcon,
   UserGroupIcon,
   ArrowsRightLeftIcon,
+  CircleStackIcon,
 } from '@heroicons/react/24/outline';
 import { getUserRole } from "../utils/auth";
 import { performFullLogout, switchPortalSurface } from "../utils/appSurface";
@@ -315,6 +316,7 @@ export default function Layout({ children, onLogout }) {
       items: [
         { path: "/profile", label: "Profile", icon: UserIcon, roles: [] },
         { path: "/settings/team", label: "Team Settings", icon: UsersIcon, roles: ['admin'] },
+        { path: "/settings/migration", label: "Data Migration", icon: CircleStackIcon, roles: ['admin'] },
         { path: "/integrations", label: "Business Tools", icon: Cog6ToothIcon, roles: ['admin', 'manager'], featureKey: 'integrations', upgradePlan: 'Pro', upgradeText: 'Business tools and integrations unlock on Pro.' },
         { path: "/audit-logs", label: "Audit Logs", icon: DocumentTextIcon, roles: ['admin', 'manager'] },
       ]

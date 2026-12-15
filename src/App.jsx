@@ -47,6 +47,7 @@ import AIChatWidget from './components/AIChatWidget'
 import TeamSettings from './pages/settings/TeamSettings'
 import AIConnectorsSettings from './pages/settings/AIConnectorsSettings'
 import ComplianceSettings from './pages/settings/ComplianceSettings'
+import DataMigrationPage from './pages/settings/DataMigrationPage'
 import OAuthAuthorize from './pages/OAuthAuthorize'
 import Warranty from './pages/Warranty'
 
@@ -458,6 +459,16 @@ function App() {
             isAuthenticated ? (
               <ProtectedRoute allowedRoles={['admin']}>
                 <ComplianceSettings />
+              </ProtectedRoute>
+            ) : <Navigate to="/" replace />
+          }
+        />
+        <Route
+          path="/settings/migration"
+          element={
+            isAuthenticated ? (
+              <ProtectedRoute allowedRoles={['admin']}>
+                <DataMigrationPage />
               </ProtectedRoute>
             ) : <Navigate to="/" replace />
           }
