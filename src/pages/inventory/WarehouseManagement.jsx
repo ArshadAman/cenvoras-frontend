@@ -38,6 +38,9 @@ const EMPTY_FORM = {
   address: "",
   state: "",
   gstin: "",
+  dl_number_20b: "",
+  dl_number_21b: "",
+  dl_expiry_date: "",
   contact_person: "",
   phone: "",
   email: "",
@@ -246,6 +249,9 @@ export default function WarehouseManagement() {
       address: wh.address || "",
       state: wh.state || "",
       gstin: wh.gstin || "",
+      dl_number_20b: wh.dl_number_20b || "",
+      dl_number_21b: wh.dl_number_21b || "",
+      dl_expiry_date: wh.dl_expiry_date || "",
       contact_person: wh.contact_person || "",
       phone: wh.phone || "",
       email: wh.email || "",
@@ -263,10 +269,14 @@ export default function WarehouseManagement() {
       setError("Warehouse name is required.");
       return;
     }
+    const payload = {
+      ...formData,
+      dl_expiry_date: formData.dl_expiry_date || null,
+    };
     if (editingWarehouse) {
-      updateMutation.mutate({ id: editingWarehouse.id, data: formData });
+      updateMutation.mutate({ id: editingWarehouse.id, data: payload });
     } else {
-      createMutation.mutate(formData);
+      createMutation.mutate(payload);
     }
   };
 
@@ -409,6 +419,35 @@ export default function WarehouseManagement() {
                     onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                     placeholder="e.g. Plot 12, Industrial Area"
                     className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-2.5 text-[var(--text-primary)] text-sm placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Drug License 20B (Optional)</label>
+                  <input
+                    type="text"
+                    value={formData.dl_number_20b}
+                    onChange={(e) => setFormData({ ...formData, dl_number_20b: e.target.value })}
+                    placeholder="e.g. MH-MZ2-123456"
+                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-2.5 text-[var(--text-primary)] text-sm placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Drug License 21B (Optional)</label>
+                  <input
+                    type="text"
+                    value={formData.dl_number_21b}
+                    onChange={(e) => setFormData({ ...formData, dl_number_21b: e.target.value })}
+                    placeholder="e.g. MH-MZ2-654321"
+                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-2.5 text-[var(--text-primary)] text-sm placeholder-[var(--text-muted)] focus:border-[var(--accent-primary)] outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">DL Expiry Date</label>
+                  <input
+                    type="date"
+                    value={formData.dl_expiry_date}
+                    onChange={(e) => setFormData({ ...formData, dl_expiry_date: e.target.value })}
+                    className="w-full bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg px-4 py-2.5 text-[var(--text-primary)] text-sm focus:border-[var(--accent-primary)] outline-none"
                   />
                 </div>
                 <div>
@@ -585,6 +624,11 @@ export default function WarehouseManagement() {
                   {wh.gstin && (
                     <span className="px-2 py-0.5 rounded text-xs font-mono bg-[var(--bg-primary)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
                       {wh.gstin}
+                    </span>
+                  )}
+                  {(wh.dl_number_20b || wh.dl_number_21b) && (
+                    <span className="px-2 py-0.5 rounded text-xs font-mono bg-[var(--bg-primary)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
+                      DL: {[wh.dl_number_20b, wh.dl_number_21b].filter(Boolean).join(" / ")}
                     </span>
                   )}
                   {wh.state && (
