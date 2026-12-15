@@ -91,6 +91,20 @@ export const crmApi = {
   getRepLeaderboard: (range = '30d') =>
     api.get('/crm/analytics/leaderboard/', { params: { range } }).then((r) => r.data),
 
+  // Meta Ads Integration
+  getMetaAuthUrl: () => api.get('/crm/integrations/meta/auth-url/').then((r) => r.data),
+  getMetaPendingAssets: (sessionKey) =>
+    api.get('/crm/integrations/meta/pending-assets/', { params: { session_key: sessionKey } }).then((r) => r.data),
+  listMetaConnections: () => api.get('/crm/integrations/meta/connections/').then((r) => r.data),
+  createMetaConnection: (data) => api.post('/crm/integrations/meta/connections/', data).then((r) => r.data),
+  updateMetaConnection: (id, data) => api.patch(`/crm/integrations/meta/connections/${id}/`, data).then((r) => r.data),
+  deleteMetaConnection: (id) => api.delete(`/crm/integrations/meta/connections/${id}/`),
+  syncMetaInsights: (id) => api.post(`/crm/integrations/meta/connections/${id}/sync-insights/`).then((r) => r.data),
+  listMetaWebhookEvents: (params) => api.get('/crm/integrations/meta/events/', { params }).then((r) => r.data),
+  retryMetaWebhookEvent: (id) => api.post(`/crm/integrations/meta/events/${id}/retry/`).then((r) => r.data),
+  getMetaInsightsSummary: (days = 30) =>
+    api.get('/crm/integrations/meta/insights/', { params: { days } }).then((r) => r.data),
+
   // Cross-subdomain auth handoff
   exchangeHandoff: (code, targetSurface) =>
     api
