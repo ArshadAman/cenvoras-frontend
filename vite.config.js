@@ -67,7 +67,9 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 50000000, // 50MB
         cleanupOutdatedCaches: true,
         clientsClaim: true,
-        // skipWaiting is NOT automatic: the update banner calls updateSW(true).
+        skipWaiting: true,
+        // Never serve index.html for missing JS/CSS/asset chunks (prevents text/html MIME blank screen).
+        navigateFallbackDenylist: [/^\/assets\//, /^\/api\//, /\.[a-z0-9]+$/i],
       }
     })
   ],
