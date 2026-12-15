@@ -197,8 +197,10 @@ function App() {
           element={isAuthenticated ? <RoleBasedRedirect /> : <ForgotPassword />}
         />
         <Route path="/privacy" element={<PrivacyPolicy />} />
+        <Route path="/privacy-policy" element={<Navigate to="/privacy" replace />} />
         <Route path="/contact" element={<ContactUs />} />
         <Route path="/terms" element={<TermsOfService />} />
+        <Route path="/terms-of-service" element={<Navigate to="/terms" replace />} />
         <Route path="/sitemap" element={<Sitemap />} />
         <Route path="/ca-portal" element={<CAPortal />} />
         <Route

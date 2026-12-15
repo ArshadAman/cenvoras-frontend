@@ -43,7 +43,7 @@ export default function ContactUs() {
             Get in touch with our team
           </h1>
           <p className="mt-3 text-sm sm:text-base text-[var(--text-secondary)]">
-            Have questions about software features, perpetual pricing, or data migration? We are here to help.
+            Have questions about software features, subscription plans, custom deployments, or data migration? We are here to help.
           </p>
         </div>
 

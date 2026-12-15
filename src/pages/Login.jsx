@@ -457,10 +457,21 @@ export default function Login({ onLogin }) {
               </div>
             </div>
 
-            <div className="mt-8 text-center text-xs text-[var(--text-muted)]">
-              <Link to="/" className="hover:text-[var(--text-primary)] transition-colors">
-                &larr; Back to Cenvora homepage
-              </Link>
+            <div className="mt-8 text-center text-xs text-[var(--text-muted)] space-y-2">
+              <div>
+                <Link to="/" className="hover:text-[var(--text-primary)] transition-colors">
+                  &larr; Back to Cenvora homepage
+                </Link>
+              </div>
+              <div className="flex items-center justify-center gap-3">
+                <Link to="/privacy" className="hover:text-[var(--text-primary)] transition-colors">
+                  Privacy Policy
+                </Link>
+                <span aria-hidden="true">&middot;</span>
+                <Link to="/terms" className="hover:text-[var(--text-primary)] transition-colors">
+                  Terms of Service
+                </Link>
+              </div>
             </div>
           </div>
         </div>

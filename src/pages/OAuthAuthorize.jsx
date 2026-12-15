@@ -171,6 +171,16 @@ export default function OAuthAuthorize({ isAuthenticated }) {
             </div>
           </>
         )}
+
+        <div className="pt-3 border-t border-gray-200 dark:border-gray-800 flex items-center justify-center gap-3 text-xs text-gray-500 dark:text-gray-400">
+          <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="hover:underline">
+            Privacy Policy
+          </Link>
+          <span aria-hidden="true">&middot;</span>
+          <Link to="/terms" target="_blank" rel="noopener noreferrer" className="hover:underline">
+            Terms of Service
+          </Link>
+        </div>
       </div>
     </div>
   );
