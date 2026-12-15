@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { TableRowSkeleton } from '../../components/common/TableSkeleton';
 import { getTeamMembers, createTeamMember, deleteTeamMember, updateTeamMember } from '../../api/team';
+import { getWarehouses } from '../../api/inventory';
 import { getUserProfile } from '../../api/users';
 import { UserPlusIcon, TrashIcon, ShieldCheckIcon, AdjustmentsHorizontalIcon, CurrencyDollarIcon, PencilSquareIcon } from '@heroicons/react/24/outline';
 import { toast } from 'react-toastify';
@@ -59,6 +61,32 @@ export default function TeamSettings() {
   const teamMembersList = Array.isArray(teamMembers)
     ? teamMembers
     : teamMembers?.results || teamMembers?.data || [];
+
+  const { data: warehousesData } = useQuery({
+    queryKey: ['warehouses'],
+    queryFn: getWarehouses,
+  });
+  const warehouseList = Array.isArray(warehousesData)
+    ? warehousesData
+    : warehousesData?.results || warehousesData?.data || [];
+
+  const toggleAllowedWarehouse = (warehouseId) => {
+    setFormData((prev) => {
+      const current = Array.isArray(prev.permissions?.allowed_warehouses)
+        ? prev.permissions.allowed_warehouses
+        : [];
+      const next = current.includes(warehouseId)
+        ? current.filter((id) => id !== warehouseId)
+        : [...current, warehouseId];
+      return {
+        ...prev,
+        permissions: {
+          ...prev.permissions,
+          allowed_warehouses: next,
+        },
+      };
+    });
+  };
 
   const createMutation = useMutation({
     mutationFn: createTeamMember,
@@ -307,8 +335,8 @@ export default function TeamSettings() {
       </div>
 
       {/* Add Member Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      {showAddModal && createPortal(
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={closeModal}></div>
           <div className="relative bento-card !p-0 border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)] rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto custom-scrollbar">
             <div className="p-6 border-b border-[var(--border-subtle)] flex justify-between items-center sticky top-0 bg-[var(--bg-surface)]/95 backdrop-blur z-10">
@@ -394,6 +422,45 @@ export default function TeamSettings() {
                 </div>
               </div>
 
+              {/* Store / Warehouse Isolation */}
+              {warehouseList.length > 0 && (
+                <div className="mt-6 border-t border-[var(--border-subtle)] pt-5">
+                  <h3 className="text-sm font-bold text-[var(--text-primary)] mb-1">
+                    Allowed Warehouses / Stores (Optional)
+                  </h3>
+                  <p className="text-xs text-[var(--text-muted)] mb-3">
+                    Leave all unchecked to allow access to every warehouse/store, or select specific locations to lock billing, purchases, and outgoing transfers.
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {warehouseList.map((wh) => {
+                      const selected = Array.isArray(formData.permissions?.allowed_warehouses)
+                        && formData.permissions.allowed_warehouses.includes(wh.id);
+                      return (
+                        <label
+                          key={wh.id}
+                          className="flex items-center gap-2.5 p-2.5 rounded-lg bg-[var(--bg-primary)] border border-[var(--border-subtle)] cursor-pointer hover:border-[var(--accent-primary)]/50 transition-colors"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={selected}
+                            onChange={() => toggleAllowedWarehouse(wh.id)}
+                            className="w-4 h-4 rounded text-[var(--accent-primary)] bg-[var(--bg-surface)] border-[var(--border-subtle)] focus:ring-[var(--accent-primary)]"
+                          />
+                          <span className="text-sm text-[var(--text-primary)] truncate">
+                            {wh.name}
+                          </span>
+                          {wh.code && (
+                            <span className="text-[11px] font-mono text-[var(--text-muted)] ml-auto">
+                              {wh.code}
+                            </span>
+                          )}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div className="flex justify-end gap-3 pt-6 border-t border-[var(--border-subtle)]">
                 <button type="button" onClick={closeModal} className="px-5 py-2.5 rounded-lg text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-primary)] transition-colors">Cancel</button>
                 <button type="submit" disabled={isEditing ? updateMutation.isPending : createMutation.isPending} className="btn-primary">
@@ -406,7 +473,8 @@ export default function TeamSettings() {
 
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       <ConfirmDialog
