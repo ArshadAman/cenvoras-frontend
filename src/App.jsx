@@ -92,6 +92,10 @@ import CrmBilling from './pages/crm/CrmBilling'
 import CrmWebForms from './pages/crm/CrmWebForms'
 import CrmTemplatesAndScripts from './pages/crm/CrmTemplatesAndScripts'
 import CrmSettingsPage from './pages/crm/CrmSettingsPage'
+import MetaCampaignsPage from './pages/crm/ads/MetaCampaignsPage'
+import MetaFormsPage from './pages/crm/ads/MetaFormsPage'
+import MetaAudiencesPage from './pages/crm/ads/MetaAudiencesPage'
+import MetaEventsPage from './pages/crm/ads/MetaEventsPage'
 import PublicWebFormPage from './pages/crm/PublicWebFormPage'
 import PublicQuotePage from './pages/crm/PublicQuotePage'
 
@@ -521,6 +525,10 @@ function App() {
           <Route path="/crm/webforms" element={<CrmWebForms />} />
           <Route path="/crm/templates" element={<CrmTemplatesAndScripts />} />
           <Route path="/crm/settings" element={<CrmSettingsPage />} />
+          <Route path="/crm/ads/meta/campaigns" element={<MetaCampaignsPage />} />
+          <Route path="/crm/ads/meta/forms" element={<MetaFormsPage />} />
+          <Route path="/crm/ads/meta/audiences" element={<MetaAudiencesPage />} />
+          <Route path="/crm/ads/meta/events" element={<MetaEventsPage />} />
           <Route path="/lead-ops/dashboard" element={<ModuleProtectedRoute moduleKey="lead_ops"><LeadOpsDashboard /></ModuleProtectedRoute>} />
           <Route path="/lead-ops/groups" element={<ModuleProtectedRoute moduleKey="lead_ops"><EmployeeGroups /></ModuleProtectedRoute>} />
           <Route path="/crm/lead-groups" element={<Navigate to="/lead-ops/groups" replace />} />

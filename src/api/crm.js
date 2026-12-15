@@ -104,6 +104,20 @@ export const crmApi = {
   retryMetaWebhookEvent: (id) => api.post(`/crm/integrations/meta/events/${id}/retry/`).then((r) => r.data),
   getMetaInsightsSummary: (days = 30) =>
     api.get('/crm/integrations/meta/insights/', { params: { days } }).then((r) => r.data),
+  getMetaCampaignInsights: (days = 30) =>
+    api.get('/crm/integrations/meta/insights/campaigns/', { params: { days } }).then((r) => r.data),
+  getMetaConnectionForms: (connectionId) =>
+    api.get(`/crm/integrations/meta/connections/${connectionId}/forms/`).then((r) => r.data),
+  saveMetaConnectionForms: (connectionId, mappings) =>
+    api.put(`/crm/integrations/meta/connections/${connectionId}/forms/`, { mappings }).then((r) => r.data),
+  backfillMetaLeads: (connectionId, days = 30) =>
+    api.post(`/crm/integrations/meta/connections/${connectionId}/backfill/`, { days }).then((r) => r.data),
+  listMetaCapiEvents: (params) =>
+    api.get('/crm/integrations/meta/capi-events/', { params }).then((r) => r.data),
+  retryMetaCapiEvent: (id) =>
+    api.post(`/crm/integrations/meta/capi-events/${id}/retry/`).then((r) => r.data),
+  listMetaAudiences: () =>
+    api.get('/crm/integrations/meta/audiences/').then((r) => r.data),
 
   // Cross-subdomain auth handoff
   exchangeHandoff: (code, targetSurface) =>
