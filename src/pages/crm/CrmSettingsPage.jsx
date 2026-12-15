@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Cog6ToothIcon,
@@ -9,10 +9,12 @@ import {
 } from '@heroicons/react/24/outline';
 import { crmApi } from '../../api/crm';
 import api from '../../api/api';
+import MetaAdsIntegrationPanel from '../../components/crm/MetaAdsIntegrationPanel';
 
 const TABS = [
   { id: 'fields', label: 'Custom Fields' },
   { id: 'pipelines', label: 'Pipelines & Stages' },
+  { id: 'integrations', label: 'Ad Integrations' },
   { id: 'roles', label: 'Roles & Permissions' },
   { id: 'audit', label: 'Audit Logs' },
   { id: 'policies', label: 'Policies' },
@@ -20,7 +22,11 @@ const TABS = [
 
 export default function CrmSettingsPage() {
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState('fields');
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab');
+  const [tab, setTab] = useState(
+    TABS.some((t) => t.id === initialTab) ? initialTab : 'fields'
+  );
   const [cfForm, setCfForm] = useState({ entity_type: 'deal', key: '', label: '', field_type: 'text', is_required: false });
   const [policySaved, setPolicySaved] = useState(false);
 
@@ -227,6 +233,8 @@ export default function CrmSettingsPage() {
           )}
         </div>
       )}
+
+      {tab === 'integrations' && <MetaAdsIntegrationPanel />}
 
       {tab === 'policies' && (
         <div className="p-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] space-y-4">
