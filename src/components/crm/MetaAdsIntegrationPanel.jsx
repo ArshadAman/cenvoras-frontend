@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  ArrowPathIcon,
+  ArrowRightIcon,
   CheckCircleIcon,
   ExclamationTriangleIcon,
   LinkIcon,
@@ -30,22 +30,13 @@ export default function MetaAdsIntegrationPanel() {
     target_type: 'lead_campaign',
     target_campaign: '',
     target_pipeline: '',
+    dataset_pixel_id: '',
   });
   const [notice, setNotice] = useState('');
 
   const connectionsQuery = useQuery({
     queryKey: ['crm', 'meta', 'connections'],
     queryFn: crmApi.listMetaConnections,
-  });
-
-  const insightsQuery = useQuery({
-    queryKey: ['crm', 'meta', 'insights', 30],
-    queryFn: () => crmApi.getMetaInsightsSummary(30),
-  });
-
-  const eventsQuery = useQuery({
-    queryKey: ['crm', 'meta', 'events'],
-    queryFn: () => crmApi.listMetaWebhookEvents(),
   });
 
   const pendingQuery = useQuery({
@@ -100,9 +91,10 @@ export default function MetaAdsIntegrationPanel() {
         target_type: form.target_type,
         target_campaign: form.target_type === 'lead_campaign' && form.target_campaign ? form.target_campaign : null,
         target_pipeline: form.target_type === 'deal_pipeline' && form.target_pipeline ? form.target_pipeline : null,
+        dataset_pixel_id: form.dataset_pixel_id.trim(),
       }),
     onSuccess: () => {
-      setNotice('Meta Ads account connected successfully.');
+      setNotice('Meta Ads connected! The Ads & Growth section is now unlocked in your sidebar.');
       const next = new URLSearchParams(searchParams);
       next.delete('meta_session');
       next.delete('meta_error');
@@ -114,6 +106,14 @@ export default function MetaAdsIntegrationPanel() {
     },
   });
 
+  const updatePixelMutation = useMutation({
+    mutationFn: ({ id, dataset_pixel_id }) => crmApi.updateMetaConnection(id, { dataset_pixel_id }),
+    onSuccess: () => {
+      setNotice('Dataset / Pixel ID saved for Conversions API stage events.');
+      queryClient.invalidateQueries({ queryKey: ['crm', 'meta'] });
+    },
+  });
+
   const disconnectMutation = useMutation({
     mutationFn: (id) => crmApi.deleteMetaConnection(id),
     onSuccess: () => {
@@ -121,23 +121,9 @@ export default function MetaAdsIntegrationPanel() {
     },
   });
 
-  const syncMutation = useMutation({
-    mutationFn: (id) => crmApi.syncMetaInsights(id),
-    onSuccess: () => {
-      setNotice('Insights sync queued. Spend metrics will update shortly.');
-      queryClient.invalidateQueries({ queryKey: ['crm', 'meta', 'insights'] });
-    },
-  });
-
-  const retryEventMutation = useMutation({
-    mutationFn: (id) => crmApi.retryMetaWebhookEvent(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['crm', 'meta', 'events'] }),
-  });
-
   const connections = connectionsQuery.data?.results || connectionsQuery.data || [];
   const activeConnections = connections.filter((c) => c.status !== 'disconnected');
-  const events = eventsQuery.data?.results || eventsQuery.data || [];
-  const insights = insightsQuery.data || {};
+  const pages = pendingQuery.data?.pages || [];
   const campaigns = campaignsQuery.data?.results || campaignsQuery.data || [];
   const pipelines = pipelinesQuery.data?.results || pipelinesQuery.data || [];
 
@@ -146,9 +132,9 @@ export default function MetaAdsIntegrationPanel() {
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
         <div>
-          <h2 className="text-base font-bold text-[var(--text-primary)]">Meta Ads (Facebook &amp; Instagram)</h2>
+          <h2 className="text-base font-bold text-[var(--text-primary)]">Meta Ads Connection</h2>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            Capture Instant Lead Form submissions in real time and track ad spend vs. closed revenue (₹0 API cost).
+            Connect your Facebook Page &amp; Ad Account to unlock the <strong className="text-[var(--text-primary)]">Ads &amp; Growth</strong> sidebar workspace (₹0 API cost).
           </p>
         </div>
         <button
@@ -158,7 +144,7 @@ export default function MetaAdsIntegrationPanel() {
           className="min-h-[40px] px-4 rounded-xl bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 shrink-0"
         >
           <LinkIcon className="w-4 h-4" />
-          {connectMutation.isPending ? 'Opening Meta...' : 'Connect Meta Ads'}
+          {connectMutation.isPending ? 'Opening Meta...' : activeConnections.length ? 'Connect Another Page' : 'Connect Meta Ads'}
         </button>
       </div>
 
@@ -186,7 +172,7 @@ export default function MetaAdsIntegrationPanel() {
           <div>
             <h3 className="text-sm font-bold text-[var(--text-primary)]">Select Facebook Page &amp; Routing</h3>
             <p className="text-xs text-[var(--text-muted)]">
-              Choose which Page should send Instant Leads into Cenvora CRM.
+              Choose the Page, Ad Account, and default destination for Instant Lead Forms.
             </p>
           </div>
           {pendingQuery.isLoading ? (
@@ -195,6 +181,14 @@ export default function MetaAdsIntegrationPanel() {
             <p className="text-xs text-[var(--status-danger-text)]">
               Your Meta authorization session expired. Click &ldquo;Connect Meta Ads&rdquo; to reconnect.
             </p>
+          ) : pages.length === 0 ? (
+            <div className="p-4 rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning-text)] text-xs space-y-1.5">
+              <p className="font-bold">No Facebook Pages were returned for this account.</p>
+              <p>
+                Either create a Facebook Page at <strong>facebook.com/pages/create</strong>, or click{' '}
+                <strong>Connect Meta Ads → Edit settings</strong> in the Facebook popup and tick your Page(s).
+              </p>
+            </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="space-y-1 text-xs">
@@ -204,7 +198,7 @@ export default function MetaAdsIntegrationPanel() {
                   onChange={(e) => setForm((p) => ({ ...p, page_id: e.target.value }))}
                   className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)] text-[var(--text-primary)]"
                 >
-                  {(pendingQuery.data?.pages || []).map((p) => (
+                  {pages.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
                     </option>
@@ -213,7 +207,7 @@ export default function MetaAdsIntegrationPanel() {
               </label>
 
               <label className="space-y-1 text-xs">
-                <span className="font-semibold text-[var(--text-secondary)]">Ad Account (for spend &amp; ROAS)</span>
+                <span className="font-semibold text-[var(--text-secondary)]">Ad Account (spend, ROAS &amp; audiences)</span>
                 <select
                   value={form.ad_account_id}
                   onChange={(e) => setForm((p) => ({ ...p, ad_account_id: e.target.value }))}
@@ -229,7 +223,7 @@ export default function MetaAdsIntegrationPanel() {
               </label>
 
               <label className="space-y-1 text-xs">
-                <span className="font-semibold text-[var(--text-secondary)]">Send New Leads To</span>
+                <span className="font-semibold text-[var(--text-secondary)]">Default Lead Destination</span>
                 <select
                   value={form.target_type}
                   onChange={(e) => setForm((p) => ({ ...p, target_type: e.target.value }))}
@@ -274,6 +268,17 @@ export default function MetaAdsIntegrationPanel() {
                 </label>
               )}
 
+              <label className="space-y-1 text-xs sm:col-span-2">
+                <span className="font-semibold text-[var(--text-secondary)]">Dataset / Pixel ID (optional — for Conversions API)</span>
+                <input
+                  type="text"
+                  value={form.dataset_pixel_id}
+                  onChange={(e) => setForm((p) => ({ ...p, dataset_pixel_id: e.target.value }))}
+                  placeholder="e.g. 123456789012345"
+                  className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)] text-[var(--text-primary)] font-mono"
+                />
+              </label>
+
               <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -300,36 +305,25 @@ export default function MetaAdsIntegrationPanel() {
         </div>
       )}
 
-      {/* 30-Day Metrics Strip (No Card-on-Card) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        {[
-          { label: '30D Ad Spend', value: `₹${Number(insights.total_spend || 0).toLocaleString('en-IN')}` },
-          { label: 'Meta Leads', value: String(insights.total_leads || 0) },
-          { label: 'Cost / Lead', value: `₹${Number(insights.cost_per_lead || 0).toLocaleString('en-IN')}` },
-          { label: 'Attributed ROAS', value: `${Number(insights.roas || 0).toFixed(2)}x` },
-        ].map((item) => (
-          <div
-            key={item.label}
-            className="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]"
-          >
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              {item.label}
-            </div>
-            <div className="text-lg font-extrabold font-mono tabular-nums text-[var(--text-primary)] mt-1">
-              {item.value}
-            </div>
-          </div>
-        ))}
-      </div>
-
       {/* Connected Accounts List */}
       <div className="space-y-2.5">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-          Connected Pages ({activeConnections.length})
-        </h3>
+        <div className="flex items-center justify-between">
+          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            Connected Pages ({activeConnections.length})
+          </h3>
+          {activeConnections.length > 0 && (
+            <Link
+              to="/crm/ads/meta/campaigns"
+              className="text-xs font-semibold text-[var(--accent-primary)] inline-flex items-center gap-1 hover:underline"
+            >
+              Open Ads &amp; Growth <ArrowRightIcon className="w-3.5 h-3.5" />
+            </Link>
+          )}
+        </div>
+
         {activeConnections.length === 0 ? (
           <div className="py-8 px-4 text-center rounded-xl border border-dashed border-[var(--border-default)] text-xs text-[var(--text-muted)]">
-            No Meta Pages connected yet. Click <strong className="text-[var(--text-primary)]">Connect Meta Ads</strong> above to link your first Page.
+            No Meta Pages connected yet. Once connected, the <strong className="text-[var(--text-primary)]">Ads &amp; Growth</strong> section will appear automatically in your CRM sidebar.
           </div>
         ) : (
           <div className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
@@ -340,7 +334,7 @@ export default function MetaAdsIntegrationPanel() {
                   key={conn.id}
                   className="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
                 >
-                  <div className="min-w-0 space-y-1">
+                  <div className="min-w-0 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-bold text-[var(--text-primary)] truncate">
                         {conn.page_name || conn.page_id}
@@ -350,21 +344,25 @@ export default function MetaAdsIntegrationPanel() {
                       </span>
                     </div>
                     <p className="text-xs text-[var(--text-muted)]">
-                      Routing: {conn.target_campaign_name || conn.target_pipeline_name || 'Not set'}
+                      Default: {conn.target_campaign_name || conn.target_pipeline_name || 'Not set'}
                       {conn.ad_account_name ? ` · Ad Account: ${conn.ad_account_name}` : ''}
                     </p>
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <input
+                        type="text"
+                        defaultValue={conn.dataset_pixel_id || ''}
+                        placeholder="Dataset / Pixel ID"
+                        onBlur={(e) => {
+                          const val = e.target.value.trim();
+                          if (val !== (conn.dataset_pixel_id || '')) {
+                            updatePixelMutation.mutate({ id: conn.id, dataset_pixel_id: val });
+                          }
+                        }}
+                        className="w-48 min-h-[32px] px-2.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-primary)] text-[11px] font-mono text-[var(--text-primary)]"
+                      />
+                    </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    {conn.ad_account_id && (
-                      <button
-                        type="button"
-                        onClick={() => syncMutation.mutate(conn.id)}
-                        className="min-h-[34px] px-3 rounded-lg border border-[var(--border-default)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer hover:bg-[var(--bg-primary)]"
-                      >
-                        <ArrowPathIcon className="w-3.5 h-3.5" />
-                        Sync Spend
-                      </button>
-                    )}
                     <button
                       type="button"
                       onClick={() => disconnectMutation.mutate(conn.id)}
@@ -380,49 +378,6 @@ export default function MetaAdsIntegrationPanel() {
           </div>
         )}
       </div>
-
-      {/* Recent Webhook Delivery Log */}
-      {events.length > 0 && (
-        <div className="space-y-2.5">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-            Recent Lead Webhook Events ({events.length})
-          </h3>
-          <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-[var(--bg-primary)] text-[var(--text-muted)] uppercase text-[10px]">
-                <tr>
-                  <th className="py-2.5 px-3">Page</th>
-                  <th className="py-2.5 px-3">Lead ID</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3">Attempts</th>
-                  <th className="py-2.5 px-3 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
-                {events.slice(0, 10).map((evt) => (
-                  <tr key={evt.id}>
-                    <td className="py-2.5 px-3 text-[var(--text-primary)]">{evt.page_name || evt.page_id}</td>
-                    <td className="py-2.5 px-3 font-mono text-[var(--text-secondary)]">{evt.leadgen_id}</td>
-                    <td className="py-2.5 px-3 capitalize">{evt.status}</td>
-                    <td className="py-2.5 px-3 font-mono">{evt.attempts}</td>
-                    <td className="py-2.5 px-3 text-right">
-                      {evt.status === 'failed' && (
-                        <button
-                          type="button"
-                          onClick={() => retryEventMutation.mutate(evt.id)}
-                          className="px-2.5 py-1 rounded-lg bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] font-semibold cursor-pointer"
-                        >
-                          Retry
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

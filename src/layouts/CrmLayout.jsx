@@ -9,6 +9,7 @@ import {
   ArrowsRightLeftIcon,
   BanknotesIcon,
   Bars3Icon,
+  BoltIcon,
   BriefcaseIcon,
   BuildingOffice2Icon,
   BuildingOfficeIcon,
@@ -20,10 +21,12 @@ import {
   ClipboardDocumentCheckIcon,
   ClockIcon,
   Cog6ToothIcon,
+  DocumentDuplicateIcon,
   DocumentTextIcon,
   FolderOpenIcon,
   GlobeAltIcon,
   MagnifyingGlassIcon,
+  MegaphoneIcon,
   PhoneArrowUpRightIcon,
   UserGroupIcon,
   UsersIcon,
@@ -33,6 +36,7 @@ import BrandLogo from '../components/common/BrandLogo';
 import ThemeToggle from '../components/common/ThemeToggle';
 import { LiveBeacon } from '../components/common/BrandMarks';
 import { getSubscriptionEntitlements } from '../api/subscription';
+import { crmApi } from '../api/crm';
 import { CRM_MOTION, SHEET_BOTTOM_VARIANTS, TAP_FEEDBACK } from '../styles/crmMotionTokens';
 import { performFullLogout, switchPortalSurface } from '../utils/appSurface';
 
@@ -82,6 +86,16 @@ const CRM_NAV_GROUPS = [
   },
 ];
 
+const ADS_AND_GROWTH_GROUP = {
+  title: 'Ads & Growth',
+  items: [
+    { to: '/crm/ads/meta/campaigns', label: 'Campaigns & ROAS', shortLabel: 'Ads', icon: MegaphoneIcon },
+    { to: '/crm/ads/meta/forms', label: 'Lead Forms & Backfill', shortLabel: 'Forms', icon: DocumentDuplicateIcon },
+    { to: '/crm/ads/meta/audiences', label: 'Custom Audiences', shortLabel: 'Audiences', icon: UserGroupIcon },
+    { to: '/crm/ads/meta/events', label: 'Conversions & Webhooks', shortLabel: 'Events', icon: BoltIcon },
+  ],
+};
+
 const FLAT_NAV_ITEMS = CRM_NAV_GROUPS.flatMap((g) => g.items);
 
 const MOBILE_PRIMARY_TABS = [
@@ -113,6 +127,27 @@ export default function CrmLayout({ onLogout }) {
       return {};
     }
   });
+  const metaConnsQuery = useQuery({
+    queryKey: ['crm', 'meta', 'connections'],
+    queryFn: crmApi.listMetaConnections,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const metaConns = metaConnsQuery.data?.results || metaConnsQuery.data || [];
+  const hasConnectedMetaAds = Array.isArray(metaConns) && metaConns.some((c) => c.status !== 'disconnected');
+
+  const navGroups = useMemo(() => {
+    if (!hasConnectedMetaAds) return CRM_NAV_GROUPS;
+    const out = [];
+    for (const g of CRM_NAV_GROUPS) {
+      out.push(g);
+      if (g.title === 'Lead Ops & Outreach') {
+        out.push(ADS_AND_GROWTH_GROUP);
+      }
+    }
+    return out;
+  }, [hasConnectedMetaAds]);
+
   const [moreOpen, setMoreOpen] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
   const [quickQuery, setQuickQuery] = useState('');
@@ -287,7 +322,7 @@ export default function CrmLayout({ onLogout }) {
 
           {/* Grouped Navigation */}
           <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-5">
-            {CRM_NAV_GROUPS.map((group) => {
+            {navGroups.map((group) => {
               const groupCollapsed = Boolean(collapsedGroups[group.title]);
               return (
                 <div key={group.title} className="space-y-1">
@@ -566,7 +601,7 @@ export default function CrmLayout({ onLogout }) {
                   </button>
                 </div>
 
-                {CRM_NAV_GROUPS.map((group) => (
+                {navGroups.map((group) => (
                   <div key={group.title} className="space-y-2">
                     <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
                       {group.title}
