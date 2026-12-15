@@ -4,6 +4,7 @@ import { ArrowDownTrayIcon, DocumentDuplicateIcon } from '@heroicons/react/24/ou
 import { toast } from 'react-toastify';
 import { crmApi } from '../../../api/crm';
 import api from '../../../api/api';
+import MetaDevBanner, { UnderDevBadge } from '../../../components/crm/MetaDevBanner';
 
 export default function MetaFormsPage() {
   const queryClient = useQueryClient();
@@ -69,11 +70,13 @@ export default function MetaFormsPage() {
 
   return (
     <div className="space-y-6">
+      <MetaDevBanner />
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="font-display font-extrabold text-[var(--text-primary)] text-[clamp(1.25rem,2.2vw,1.75rem)] flex items-center gap-2">
             <DocumentDuplicateIcon className="w-6 h-6 text-[var(--accent-primary)]" />
             Lead Forms &amp; Backfill
+            <UnderDevBadge />
           </h1>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
             Route each Meta Instant Lead Form to its own campaign or pipeline and safely backfill past leads

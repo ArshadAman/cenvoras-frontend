@@ -10,6 +10,7 @@ import {
 import { crmApi } from '../../api/crm';
 import api from '../../api/api';
 import MetaAdsIntegrationPanel from '../../components/crm/MetaAdsIntegrationPanel';
+import { UnderDevBadge } from '../../components/crm/MetaDevBanner';
 
 const TABS = [
   { id: 'fields', label: 'Custom Fields' },
@@ -90,7 +91,10 @@ export default function CrmSettingsPage() {
                 : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
-            {t.label}
+            <span className="inline-flex items-center gap-1.5">
+              {t.label}
+              {t.id === 'integrations' && <UnderDevBadge />}
+            </span>
           </button>
         ))}
       </div>

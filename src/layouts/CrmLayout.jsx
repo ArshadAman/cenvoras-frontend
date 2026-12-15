@@ -37,6 +37,7 @@ import ThemeToggle from '../components/common/ThemeToggle';
 import { LiveBeacon } from '../components/common/BrandMarks';
 import { getSubscriptionEntitlements } from '../api/subscription';
 import { crmApi } from '../api/crm';
+import { UnderDevBadge } from '../components/crm/MetaDevBanner';
 import { CRM_MOTION, SHEET_BOTTOM_VARIANTS, TAP_FEEDBACK } from '../styles/crmMotionTokens';
 import { performFullLogout, switchPortalSurface } from '../utils/appSurface';
 
@@ -88,6 +89,7 @@ const CRM_NAV_GROUPS = [
 
 const ADS_AND_GROWTH_GROUP = {
   title: 'Ads & Growth',
+  isUnderDev: true,
   items: [
     { to: '/crm/ads/meta/campaigns', label: 'Campaigns & ROAS', shortLabel: 'Ads', icon: MegaphoneIcon },
     { to: '/crm/ads/meta/forms', label: 'Lead Forms & Backfill', shortLabel: 'Forms', icon: DocumentDuplicateIcon },
@@ -332,7 +334,10 @@ export default function CrmLayout({ onLogout }) {
                       onClick={() => toggleGroup(group.title)}
                       className="w-full flex items-center justify-between px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                     >
-                      <span>{group.title}</span>
+                      <span className="inline-flex items-center gap-1.5">
+                        {group.title}
+                        {group.isUnderDev && <UnderDevBadge />}
+                      </span>
                       <ChevronDownIcon
                         className={`w-3.5 h-3.5 transition-transform duration-200 ${groupCollapsed ? '-rotate-90' : ''}`}
                       />
@@ -603,8 +608,9 @@ export default function CrmLayout({ onLogout }) {
 
                 {navGroups.map((group) => (
                   <div key={group.title} className="space-y-2">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] inline-flex items-center gap-1.5">
                       {group.title}
+                      {group.isUnderDev && <UnderDevBadge />}
                     </p>
                     <div className="grid grid-cols-2 gap-2">
                       {group.items.map((item) => {

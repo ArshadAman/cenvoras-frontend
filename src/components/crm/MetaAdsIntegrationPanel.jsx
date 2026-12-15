@@ -10,6 +10,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { crmApi } from '../../api/crm';
 import api from '../../api/api';
+import MetaDevBanner, { UnderDevBadge } from './MetaDevBanner';
 
 const STATUS_BADGES = {
   active: { label: 'Active', cls: 'bg-[var(--status-success-bg)] text-[var(--status-success-text)] border-[var(--status-success-border)]' },
@@ -133,10 +134,14 @@ export default function MetaAdsIntegrationPanel() {
 
   return (
     <div className="space-y-6">
+      <MetaDevBanner />
       {/* Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
         <div>
-          <h2 className="text-base font-bold text-[var(--text-primary)]">Meta Ads Connection</h2>
+          <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+            Meta Ads Connection
+            <UnderDevBadge />
+          </h2>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
             Connect your Facebook Page &amp; Ad Account to unlock the <strong className="text-[var(--text-primary)]">Ads &amp; Growth</strong> sidebar workspace (₹0 API cost).
           </p>

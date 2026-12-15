@@ -2,6 +2,7 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { UserGroupIcon } from '@heroicons/react/24/outline';
 import { crmApi } from '../../../api/crm';
+import MetaDevBanner, { UnderDevBadge } from '../../../components/crm/MetaDevBanner';
 
 export default function MetaAudiencesPage() {
   const audiencesQuery = useQuery({
@@ -13,10 +14,12 @@ export default function MetaAudiencesPage() {
 
   return (
     <div className="space-y-6">
+      <MetaDevBanner />
       <div>
         <h1 className="font-display font-extrabold text-[var(--text-primary)] text-[clamp(1.25rem,2.2vw,1.75rem)] flex items-center gap-2">
           <UserGroupIcon className="w-6 h-6 text-[var(--accent-primary)]" />
           Custom Audiences
+          <UnderDevBadge />
         </h1>
         <p className="text-xs text-[var(--text-muted)] mt-0.5">
           Real-time SHA-256 hashed retargeting audiences updated automatically whenever a Deal moves stages
