@@ -6,6 +6,7 @@ import { toast } from 'react-toastify';
 import { crmApi } from '../../../api/crm';
 import api from '../../../api/api';
 import MetaDevBanner, { UnderDevBadge } from '../../../components/crm/MetaDevBanner';
+import MetaLeadTosAlert, { showMetaErrorToast } from '../../../components/crm/MetaLeadTosAlert';
 import CrmModal from '../../../components/crm/CrmModal';
 
 export default function MetaFormsPage() {
@@ -14,6 +15,7 @@ export default function MetaFormsPage() {
   const [rows, setRows] = useState([]);
   const [newModalOpen, setNewModalOpen] = useState(false);
   const [newFormName, setNewFormName] = useState('');
+  const [leadTosError, setLeadTosError] = useState('');
 
   const connectionsQuery = useQuery({
     queryKey: ['crm', 'meta', 'connections'],
@@ -73,7 +75,7 @@ export default function MetaFormsPage() {
       setNewModalOpen(false);
       queryClient.invalidateQueries({ queryKey: ['crm', 'meta', 'forms', selectedConnId] });
     },
-    onError: (err) => toast.error(err?.response?.data?.detail || 'Could not create Lead Form.'),
+    onError: (err) => showMetaErrorToast(err, 'Could not create Lead Form.', setLeadTosError),
   });
 
   const campaigns = campaignsQuery.data?.results || campaignsQuery.data || [];
@@ -86,6 +88,7 @@ export default function MetaFormsPage() {
   return (
     <div className="space-y-6">
       <MetaDevBanner />
+      <MetaLeadTosAlert message={leadTosError} onDismiss={() => setLeadTosError('')} />
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="font-display font-extrabold text-[var(--text-primary)] text-[clamp(1.25rem,2.2vw,1.75rem)] flex items-center gap-2">

@@ -34,6 +34,17 @@ export function getMetaLeadFormUrl(pageId) {
     : 'https://business.facebook.com/latest/instant_forms/forms';
 }
 
+export const META_LEAD_ADS_TOS_URL = 'https://www.facebook.com/ads/leadgen/tos';
+
+export function isLeadAdsTosError(message = '') {
+  const text = String(message || '').toLowerCase();
+  return (
+    text.includes('lead generation terms') ||
+    text.includes('leadgen/tos') ||
+    text.includes('lead ads until your facebook page accepts')
+  );
+}
+
 export function getMetaPixelUrl(pixelId) {
   return pixelId
     ? `https://business.facebook.com/events_manager2/list/dataset/${pixelId}`
