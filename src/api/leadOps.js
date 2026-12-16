@@ -32,6 +32,8 @@ export const leadOpsApi = {
     api.get(`/lead-ops/campaigns/${campaignId}/caller-stats/`),
   manualDistributeLeads: (campaignId, data) =>
     api.post(`/lead-ops/campaigns/${campaignId}/manual-distribute/`, data),
+  fetchMetaLeads: (campaignId, data) =>
+    api.post(`/lead-ops/campaigns/${campaignId}/fetch-meta-leads/`, data),
 
   // Excel / CSV Import
   downloadImportTemplate: (campaignId) =>
