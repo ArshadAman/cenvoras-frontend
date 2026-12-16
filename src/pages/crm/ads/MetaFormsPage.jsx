@@ -5,11 +5,15 @@ import { toast } from 'react-toastify';
 import { crmApi } from '../../../api/crm';
 import api from '../../../api/api';
 import MetaDevBanner, { UnderDevBadge } from '../../../components/crm/MetaDevBanner';
+import CrmModal from '../../../components/crm/CrmModal';
+import { PlusIcon } from '@heroicons/react/24/outline';
 
 export default function MetaFormsPage() {
   const queryClient = useQueryClient();
   const [selectedConnId, setSelectedConnId] = useState('');
   const [rows, setRows] = useState([]);
+  const [newModalOpen, setNewModalOpen] = useState(false);
+  const [newFormName, setNewFormName] = useState('');
 
   const connectionsQuery = useQuery({
     queryKey: ['crm', 'meta', 'connections'],
@@ -59,6 +63,17 @@ export default function MetaFormsPage() {
     mutationFn: (days) => crmApi.backfillMetaLeads(selectedConnId, days),
     onSuccess: (data) => toast.success(`Historical backfill queued (${data.days} days).`),
     onError: (err) => toast.error(err?.response?.data?.detail || 'Backfill failed to queue.'),
+  });
+
+  const createFormMutation = useMutation({
+    mutationFn: () => crmApi.createMetaLeadForm(selectedConnId, { name: newFormName.trim() }),
+    onSuccess: () => {
+      toast.success('Instant Lead Form created on Facebook!');
+      setNewFormName('');
+      setNewModalOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['crm', 'meta', 'forms', selectedConnId] });
+    },
+    onError: (err) => toast.error(err?.response?.data?.detail || 'Could not create Lead Form.'),
   });
 
   const campaigns = campaignsQuery.data?.results || campaignsQuery.data || [];
@@ -112,6 +127,15 @@ export default function MetaFormsPage() {
           >
             <ArrowDownTrayIcon className="w-4 h-4" />
             Backfill 90D
+          </button>
+          <button
+            type="button"
+            disabled={!selectedConnId}
+            onClick={() => setNewModalOpen(true)}
+            className="min-h-[38px] px-4 rounded-xl bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <PlusIcon className="w-4 h-4" />
+            New Lead Form
           </button>
         </div>
       </div>
@@ -198,6 +222,44 @@ export default function MetaFormsPage() {
           </>
         )}
       </div>
+
+      <CrmModal
+        isOpen={newModalOpen}
+        onClose={() => setNewModalOpen(false)}
+        title="New Instant Lead Form"
+        subtitle="Publishes directly to your connected Facebook Page with Name, Phone & Email fields."
+        maxWidth="max-w-md"
+      >
+        <div className="space-y-4 text-xs">
+          <label className="block space-y-1">
+            <span className="font-semibold text-[var(--text-secondary)]">Form Name *</span>
+            <input
+              type="text"
+              value={newFormName}
+              onChange={(e) => setNewFormName(e.target.value)}
+              placeholder="e.g. Free Consultation Lead Form"
+              className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)] text-[var(--text-primary)]"
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setNewModalOpen(false)}
+              className="min-h-[38px] px-4 rounded-xl border border-[var(--border-default)] font-semibold cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={!newFormName.trim() || createFormMutation.isPending}
+              onClick={() => createFormMutation.mutate()}
+              className="min-h-[38px] px-4 rounded-xl bg-[var(--accent-primary)] text-[var(--text-on-accent)] font-bold cursor-pointer disabled:opacity-50"
+            >
+              {createFormMutation.isPending ? 'Creating...' : 'Publish Lead Form'}
+            </button>
+          </div>
+        </div>
+      </CrmModal>
     </div>
   );
 }

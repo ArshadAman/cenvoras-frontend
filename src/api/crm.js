@@ -120,6 +120,24 @@ export const crmApi = {
     api.post(`/crm/integrations/meta/capi-events/${id}/retry/`).then((r) => r.data),
   listMetaAudiences: () =>
     api.get('/crm/integrations/meta/audiences/').then((r) => r.data),
+  createLookalikeAudience: (audienceId, payload) =>
+    api.post(`/crm/integrations/meta/audiences/${audienceId}/lookalike/`, payload).then((r) => r.data),
+  listManagedMetaCampaigns: () =>
+    api.get('/crm/integrations/meta/managed-campaigns/').then((r) => r.data),
+  launchMetaCampaign: (connectionId, formData) =>
+    api.post(`/crm/integrations/meta/connections/${connectionId}/launch-campaign/`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }).then((r) => r.data),
+  updateMetaCampaign: (metaCampaignId, data) =>
+    api.patch(`/crm/integrations/meta/campaigns/${metaCampaignId}/`, data).then((r) => r.data),
+  duplicateMetaCampaign: (metaCampaignId) =>
+    api.post(`/crm/integrations/meta/campaigns/${metaCampaignId}/duplicate/`).then((r) => r.data),
+  createMetaLeadForm: (connectionId, data) =>
+    api.post(`/crm/integrations/meta/connections/${connectionId}/forms/create/`, data).then((r) => r.data),
+  getMetaAdInsights: (metaCampaignId, days = 30) =>
+    api.get('/crm/integrations/meta/insights/ads/', { params: { meta_campaign_id: metaCampaignId, days } }).then((r) => r.data),
+  searchMetaTargeting: (type, q) =>
+    api.get('/crm/integrations/meta/targeting/search/', { params: { type, q } }).then((r) => r.data),
 
   // Cross-subdomain auth handoff
   exchangeHandoff: (code, targetSurface) =>
