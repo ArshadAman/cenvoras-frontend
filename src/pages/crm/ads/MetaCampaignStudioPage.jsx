@@ -3,33 +3,45 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeftIcon,
+  ArrowRightIcon,
   ArrowTopRightOnSquareIcon,
   CheckCircleIcon,
+  ChevronDownIcon,
   FolderPlusIcon,
   PhotoIcon,
   PlusIcon,
   RocketLaunchIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
   TrashIcon,
 } from '@heroicons/react/24/outline';
 import { toast } from 'react-toastify';
 import { crmApi } from '../../../api/crm';
 import MetaDevBanner, { UnderDevBadge } from '../../../components/crm/MetaDevBanner';
 import MetaLeadTosAlert, { showMetaErrorToast } from '../../../components/crm/MetaLeadTosAlert';
-import { getMetaCampaignUrl } from '../../../utils/metaDeepLinks';
+import { getMetaCampaignUrl, isLeadAdsTosError, META_LEAD_ADS_TOS_URL } from '../../../utils/metaDeepLinks';
 
 const OBJECTIVES = [
-  { id: 'leads', label: 'Leads (Instant Form)', cta: 'GET_QUOTE' },
-  { id: 'sales', label: 'Sales / Conversions (Pixel)', cta: 'SHOP_NOW' },
-  { id: 'traffic', label: 'Website Traffic', cta: 'LEARN_MORE' },
-  { id: 'whatsapp', label: 'WhatsApp Messages', cta: 'WHATSAPP_MESSAGE' },
-  { id: 'awareness', label: 'Brand Awareness', cta: 'LEARN_MORE' },
+  { id: 'leads', label: 'Leads (Instant Form)', hint: 'Collect name, phone & email inside Facebook/Instagram', cta: 'GET_QUOTE' },
+  { id: 'sales', label: 'Sales / Conversions', hint: 'Optimize for Pixel events & website purchases', cta: 'SHOP_NOW' },
+  { id: 'traffic', label: 'Website Traffic', hint: 'Send high-intent clicks to your landing page', cta: 'LEARN_MORE' },
+  { id: 'whatsapp', label: 'WhatsApp Messages', hint: 'Start direct WhatsApp chats with prospects', cta: 'WHATSAPP_MESSAGE' },
+  { id: 'awareness', label: 'Brand Awareness', hint: 'Maximize local reach & impressions', cta: 'LEARN_MORE' },
 ];
+
+const STEPS = [
+  { id: 1, title: 'Goal & Budget', short: 'Goal' },
+  { id: 2, title: 'Audience & Schedule', short: 'Audience' },
+  { id: 3, title: 'Ad Creative & Preview', short: 'Creative' },
+];
+
+const BUDGET_PRESETS = ['300', '500', '1000', '2500'];
 
 function makeDefaultAd(idx = 1) {
   return {
     id: `ad_${Date.now()}_${idx}`,
     name: `Ad ${idx}`,
-    format: 'image', // image | video | carousel
+    format: 'image',
     headline: '',
     message: '',
     cta_type: 'GET_QUOTE',
@@ -70,19 +82,23 @@ export default function MetaCampaignStudioPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
-  const [proMode, setProMode] = useState(false);
-  const [previewSurface, setPreviewSurface] = useState('fb_feed'); // fb_feed | ig_feed | reels
-  const [selectedNode, setSelectedNode] = useState({ type: 'campaign' }); // campaign | adset | ad
+
+  const [step, setStep] = useState(1);
+  const [showAdvancedStep1, setShowAdvancedStep1] = useState(false);
+  const [showAdvancedStep2, setShowAdvancedStep2] = useState(false);
+  const [activeAdSetIdx, setActiveAdSetIdx] = useState(0);
+  const [activeAdIdx, setActiveAdIdx] = useState(0);
+  const [previewSurface, setPreviewSurface] = useState('fb_feed');
   const [idemKey] = useState(() => `studio_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
   const [launched, setLaunched] = useState(null);
-  const [leadTosError, setLeadTosError] = useState('');
+  const [tosAlertMsg, setTosAlertMsg] = useState('');
 
   const [campaign, setCampaign] = useState({
     connectionId: '',
     name: '',
     goal: 'leads',
     budget_mode: 'ABO',
-    daily_budget: '1000',
+    daily_budget: '500',
     special_ad_categories: [],
     adsets: [makeDefaultAdSet(1)],
   });
@@ -139,21 +155,37 @@ export default function MetaCampaignStudioPage() {
         ),
       };
     });
-    setSelectedNode({ type: 'adset', adsetIdx: 0 });
   }, [audiencesQuery.data, searchParams]);
+
+  const currentAdSet = campaign.adsets[activeAdSetIdx] || campaign.adsets[0];
+  const currentAd = currentAdSet?.ads[activeAdIdx] || currentAdSet?.ads[0];
+
+  const updateAdSet = (idx, patch) => {
+    setCampaign((prev) => ({
+      ...prev,
+      adsets: prev.adsets.map((a, i) => (i === idx ? { ...a, ...patch } : a)),
+    }));
+  };
+
+  const updateAd = (adsetIdx, adIdx, patch) => {
+    setCampaign((prev) => ({
+      ...prev,
+      adsets: prev.adsets.map((a, i) =>
+        i === adsetIdx ? { ...a, ads: a.ads.map((ad, j) => (j === adIdx ? { ...ad, ...patch } : ad)) } : a
+      ),
+    }));
+  };
 
   const uploadMediaMutation = useMutation({
     mutationFn: ({ file }) => crmApi.uploadMetaMedia(activeConn.id, file),
     onSuccess: (asset) => {
       toast.success(`Uploaded ${asset.filename} to Media Library!`);
       queryClient.invalidateQueries({ queryKey: ['crm', 'meta', 'media', activeConn?.id] });
-      if (selectedNode.type === 'ad') {
-        updateSelectedAd(selectedNode.adsetIdx, selectedNode.adIdx, {
-          image_hash: asset.meta_image_hash || '',
-          video_id: asset.meta_video_id || '',
-          format: asset.media_type === 'video' ? 'video' : 'image',
-        });
-      }
+      updateAd(activeAdSetIdx, activeAdIdx, {
+        image_hash: asset.meta_image_hash || '',
+        video_id: asset.meta_video_id || '',
+        format: asset.media_type === 'video' ? 'video' : 'image',
+      });
     },
     onError: (err) => toast.error(err?.response?.data?.detail || 'Media upload failed.'),
   });
@@ -172,15 +204,17 @@ export default function MetaCampaignStudioPage() {
     },
     onSuccess: (res) => {
       toast.success('Instant Lead Form created!');
-      if (res?.form_id && selectedNode.type === 'ad') {
-        updateSelectedAd(selectedNode.adsetIdx, selectedNode.adIdx, { lead_form_id: res.form_id });
+      if (res?.form_id) {
+        updateAd(activeAdSetIdx, activeAdIdx, { lead_form_id: res.form_id });
       }
       setInlineFormName('');
       setInlineCustomQuestion('');
       setInlineFormOpen(false);
       queryClient.invalidateQueries({ queryKey: ['crm', 'meta', 'forms', activeConn?.id] });
     },
-    onError: (err) => showMetaErrorToast(err, 'Could not create Lead Form.', setLeadTosError),
+    onError: (err) => {
+      showMetaErrorToast(err, 'Could not create Lead Form.', (msg) => setTosAlertMsg(msg));
+    },
   });
 
   const launchMutation = useMutation({
@@ -194,7 +228,7 @@ export default function MetaCampaignStudioPage() {
         special_ad_categories: campaign.special_ad_categories,
         adsets: campaign.adsets.map((a) => ({
           name: a.name,
-          daily_budget: a.daily_budget,
+          daily_budget: campaign.budget_mode === 'ABO' ? a.daily_budget : campaign.daily_budget,
           geo_locations: {
             countries: a.countries.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean),
           },
@@ -225,369 +259,872 @@ export default function MetaCampaignStudioPage() {
       return crmApi.launchMetaStudio(activeConn.id, payload);
     },
     onSuccess: (data) => {
+      setTosAlertMsg('');
       setLaunched(data);
-      toast.success('Campaign created safely (PAUSED)!');
+      toast.success('Campaign created safely on Meta (PAUSED)!');
       queryClient.invalidateQueries({ queryKey: ['crm', 'meta'] });
     },
-    onError: (err) => showMetaErrorToast(err, 'Launch failed.', setLeadTosError),
+    onError: (err) => {
+      const detail = err?.response?.data?.detail || '';
+      if (isLeadAdsTosError(detail)) {
+        setTosAlertMsg(detail);
+      }
+      showMetaErrorToast(err, 'Launch failed. Review the error details.', (msg) => setTosAlertMsg(msg));
+    },
   });
 
   const activateMutation = useMutation({
     mutationFn: () => crmApi.updateMetaCampaign(launched.meta_campaign_id, { status: 'ACTIVE' }),
     onSuccess: () => {
-      toast.success('Campaign is now LIVE!');
+      toast.success('Campaign is now LIVE on Meta!');
       navigate('/crm/ads/meta/campaigns');
     },
-    onError: (err) => showMetaErrorToast(err, 'Could not activate campaign.', setLeadTosError),
+    onError: (err) => {
+      showMetaErrorToast(err, 'Could not activate campaign on Meta.', (msg) => setTosAlertMsg(msg));
+    },
   });
 
-  const updateAdSet = (idx, patch) => {
-    setCampaign((prev) => ({
-      ...prev,
-      adsets: prev.adsets.map((a, i) => (i === idx ? { ...a, ...patch } : a)),
-    }));
-  };
+  const combinedBudget = useMemo(() => {
+    if (campaign.budget_mode === 'CBO') return Number(campaign.daily_budget || 0);
+    return campaign.adsets.reduce((s, a) => s + Number(a.daily_budget || 0), 0);
+  }, [campaign]);
 
-  const updateSelectedAd = (asetIdx, adIdx, patch) => {
-    setCampaign((prev) => ({
-      ...prev,
-      adsets: prev.adsets.map((a, i) =>
-        i !== asetIdx
-          ? a
-          : { ...a, ads: a.ads.map((ad, j) => (j === adIdx ? { ...ad, ...patch } : ad)) }
-      ),
-    }));
-  };
-
-  const activeAdSet = campaign.adsets[selectedNode.adsetIdx ?? 0] || campaign.adsets[0];
-  const activeAd = activeAdSet?.ads[selectedNode.adIdx ?? 0] || activeAdSet?.ads[0];
   const forms = formsQuery.data?.forms || [];
   const mediaAssets = mediaQuery.data?.assets || [];
-  const audiences = audiencesQuery.data?.results || audiencesQuery.data || [];
+  const audiences = audiencesQuery.data?.audiences || audiencesQuery.data?.results || [];
+  const maxCap = Number(activeConn?.max_daily_budget || 10000);
+  const budgetOverCap = combinedBudget > maxCap || combinedBudget <= 0;
+
+  if (!connectionsQuery.isLoading && adConnections.length === 0) {
+    return (
+      <div className="space-y-5 max-w-2xl mx-auto py-8">
+        <MetaDevBanner />
+        <div className="p-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-center space-y-4">
+          <RocketLaunchIcon className="w-10 h-10 mx-auto text-[#1877F2]" />
+          <h1 className="text-xl font-bold text-[var(--text-primary)]">Connect a Meta Ad Account First</h1>
+          <p className="text-xs text-[var(--text-muted)] max-w-md mx-auto">
+            Your Facebook Page is connected, or no Ad Account is linked yet. Link an Ad Account in CRM Settings to launch campaigns directly into Meta Ads Manager.
+          </p>
+          <Link
+            to="/crm/settings?tab=integrations"
+            className="inline-flex items-center justify-center min-h-[44px] px-5 rounded-xl bg-[#1877F2] text-white text-xs font-semibold"
+          >
+            Go to Ad Integrations
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   if (launched) {
     return (
-      <div className="max-w-lg mx-auto py-12 text-center space-y-4">
-        <CheckCircleIcon className="w-12 h-12 text-emerald-500 mx-auto" />
-        <h1 className="font-display text-xl font-extrabold text-[var(--text-primary)]">
-          Campaign Studio Launched (PAUSED)
-        </h1>
-        <p className="text-xs text-[var(--text-secondary)]">
-          <strong>{launched.name}</strong> ({launched.budget_mode}) is created on Meta at ₹{launched.daily_budget}/day.
-        </p>
-        <div className="flex flex-wrap justify-center gap-2.5 pt-2">
-          <Link to="/crm/ads/meta/campaigns" className="min-h-[40px] px-4 rounded-xl border border-[var(--border-default)] text-xs font-semibold inline-flex items-center">
-            Back to Ads Manager
-          </Link>
-          <a href={getMetaCampaignUrl(activeConn?.ad_account_id, launched.meta_campaign_id)} target="_blank" rel="noreferrer" className="min-h-[40px] px-4 rounded-xl border border-[var(--border-default)] text-xs font-semibold inline-flex items-center gap-1">
-            Open in Meta <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
-          </a>
-          <button type="button" onClick={() => activateMutation.mutate()} className="min-h-[40px] px-4 rounded-xl bg-emerald-600 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer">
-            <RocketLaunchIcon className="w-4 h-4" /> Turn Ad Live
-          </button>
+      <div className="max-w-xl mx-auto py-10 space-y-5">
+        <MetaLeadTosAlert message={tosAlertMsg} onDismiss={() => setTosAlertMsg('')} />
+        <div className="p-7 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-center space-y-4">
+          <CheckCircleIcon className="w-12 h-12 text-[var(--status-success)] mx-auto" />
+          <div className="space-y-1">
+            <h1 className="text-xl font-bold text-[var(--text-primary)]">Campaign Saved Safely (PAUSED)</h1>
+            <p className="text-xs text-[var(--text-muted)]">
+              <strong className="text-[var(--text-primary)]">{launched.name}</strong> is live inside Meta Ads Manager as{' '}
+              <span className="font-mono font-semibold">PAUSED</span> at{' '}
+              <span className="font-mono font-bold tabular-nums">₹{Number(launched.daily_budget || 0).toLocaleString('en-IN')}/day</span>.
+              Zero rupees are spent until you turn it live.
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row justify-center gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => activateMutation.mutate()}
+              disabled={activateMutation.isPending}
+              className="min-h-[44px] px-5 rounded-xl bg-[var(--status-success)] text-white text-xs font-semibold cursor-pointer inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
+            >
+              <RocketLaunchIcon className="w-4 h-4" />
+              <span>{activateMutation.isPending ? 'Turning Live...' : `Turn Ad Live (₹${Number(launched.daily_budget || 0).toLocaleString('en-IN')}/day)`}</span>
+            </button>
+            {launched.meta_campaign_id && (
+              <a
+                href={getMetaCampaignUrl(activeConn?.ad_account_id, launched.meta_campaign_id)}
+                target="_blank"
+                rel="noreferrer"
+                className="min-h-[44px] px-4 rounded-xl border border-[var(--border-subtle)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 text-[var(--text-primary)]"
+              >
+                <span>Open in Meta Ads Manager</span>
+                <ArrowTopRightOnSquareIcon className="w-4 h-4" />
+              </a>
+            )}
+            <Link
+              to="/crm/ads/meta/campaigns"
+              className="min-h-[44px] px-4 rounded-xl border border-[var(--border-subtle)] text-xs font-semibold inline-flex items-center justify-center text-[var(--text-secondary)]"
+            >
+              Keep Paused & Close
+            </Link>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 max-w-6xl mx-auto pb-10">
       <MetaDevBanner />
-      <MetaLeadTosAlert message={leadTosError} onDismiss={() => setLeadTosError('')} />
+      <MetaLeadTosAlert message={tosAlertMsg} onDismiss={() => setTosAlertMsg('')} />
 
-      {/* Top Bar */}
+      {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-3">
-          <Link to="/crm/ads/meta/campaigns" className="p-2 rounded-xl border border-[var(--border-default)] text-[var(--text-primary)]">
+          <Link
+            to="/crm/ads/meta/campaigns"
+            aria-label="Back to Meta Campaigns"
+            className="min-h-[44px] min-w-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center justify-center hover:border-[var(--border-default)]"
+          >
             <ArrowLeftIcon className="w-4 h-4" />
           </Link>
           <div>
-            <h1 className="font-display font-extrabold text-[var(--text-primary)] text-[clamp(1.15rem,2vw,1.5rem)] flex items-center gap-2">
-              Campaign Studio <UnderDevBadge />
-            </h1>
-            <p className="text-xs text-[var(--text-muted)]">3-Tier Meta Ads Builder — Simple defaults on top, full Pro controls one toggle away</p>
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg sm:text-xl font-bold text-[var(--text-primary)]">Create Meta Ad Campaign</h1>
+              <UnderDevBadge />
+            </div>
+            <p className="text-xs text-[var(--text-muted)]">
+              3 simple steps · Created safely as PAUSED so you never spend by accident
+            </p>
           </div>
         </div>
-
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
-            <button type="button" onClick={() => setProMode(false)} className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold cursor-pointer ${!proMode ? 'bg-[var(--accent-primary)] text-[var(--text-on-accent)]' : 'text-[var(--text-muted)]'}`}>
-              Simple Mode
-            </button>
-            <button type="button" onClick={() => setProMode(true)} className={`min-h-[34px] px-3 rounded-lg text-xs font-semibold cursor-pointer ${proMode ? 'bg-[var(--accent-primary)] text-[var(--text-on-accent)]' : 'text-[var(--text-muted)]'}`}>
-              Pro Mode
-            </button>
-          </div>
-          <button
-            type="button"
-            disabled={!activeConn || !campaign.name.trim() || launchMutation.isPending}
-            onClick={() => launchMutation.mutate()}
-            className="min-h-[38px] px-4 rounded-xl bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-          >
-            <RocketLaunchIcon className="w-4 h-4" />
-            {launchMutation.isPending ? 'Launching...' : 'Publish (Paused)'}
-          </button>
+        <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+          <ShieldCheckIcon className="w-4 h-4 text-[var(--status-success)] shrink-0" />
+          <span className="font-mono tabular-nums">
+            Daily total: <strong className={budgetOverCap ? 'text-[var(--status-danger)]' : 'text-[var(--text-primary)]'}>₹{combinedBudget.toLocaleString('en-IN')}</strong> / ₹{maxCap.toLocaleString('en-IN')} cap
+          </span>
         </div>
       </div>
 
-      {/* 3-Column Studio Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Left: 3-Tier Tree */}
-        <div className="lg:col-span-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 space-y-2 text-xs">
-          <button
-            type="button"
-            onClick={() => setSelectedNode({ type: 'campaign' })}
-            className={`w-full text-left px-3 py-2 rounded-xl font-bold cursor-pointer ${selectedNode.type === 'campaign' ? 'bg-[var(--accent-primary)] text-[var(--text-on-accent)]' : 'text-[var(--text-primary)] hover:bg-[var(--bg-primary)]'}`}
-          >
-            Campaign: {campaign.name || 'Untitled'}
-          </button>
+      {/* 3-Step Progress Stepper */}
+      <div className="grid grid-cols-3 gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1.5">
+        {STEPS.map((s) => {
+          const active = step === s.id;
+          const completed = step > s.id;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setStep(s.id)}
+              className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                active
+                  ? 'bg-[#1877F2] text-white'
+                  : completed
+                  ? 'bg-[var(--bg-primary)] text-[var(--text-primary)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <span
+                className={`w-5 h-5 rounded-full text-[11px] font-mono font-bold flex items-center justify-center shrink-0 ${
+                  active
+                    ? 'bg-white/20 text-white'
+                    : completed
+                    ? 'bg-[var(--status-success)]/15 text-[var(--status-success)]'
+                    : 'bg-[var(--bg-primary)] text-[var(--text-muted)]'
+                }`}
+              >
+                {completed ? '✓' : s.id}
+              </span>
+              <span className="hidden sm:inline">{s.title}</span>
+              <span className="sm:hidden">{s.short}</span>
+            </button>
+          );
+        })}
+      </div>
 
-          <div className="pl-2 space-y-2">
-            {campaign.adsets.map((aset, aIdx) => (
-              <div key={aset.id} className="space-y-1">
-                <button
-                  type="button"
-                  onClick={() => setSelectedNode({ type: 'adset', adsetIdx: aIdx })}
-                  className={`w-full text-left px-3 py-1.5 rounded-lg font-semibold cursor-pointer ${selectedNode.type === 'adset' && selectedNode.adsetIdx === aIdx ? 'bg-[var(--accent-primary)]/15 text-[var(--accent-primary)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-primary)]'}`}
-                >
-                  ↳ {aset.name}
-                </button>
-                <div className="pl-3 space-y-1">
-                  {aset.ads.map((ad, adIdx) => (
-                    <button
-                      key={ad.id}
-                      type="button"
-                      onClick={() => setSelectedNode({ type: 'ad', adsetIdx: aIdx, adIdx })}
-                      className={`w-full text-left px-2.5 py-1 rounded-lg text-[11px] cursor-pointer ${selectedNode.type === 'ad' && selectedNode.adsetIdx === aIdx && selectedNode.adIdx === adIdx ? 'bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] font-bold' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}
-                    >
-                      • {ad.name} ({ad.format})
-                    </button>
-                  ))}
+      {/* STEP 1: GOAL & BUDGET */}
+      {step === 1 && (
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="form-label">Campaign Name *</label>
+              <input
+                className="form-input min-h-[44px] text-sm"
+                placeholder="e.g. Q4 Festive Lead Drive"
+                value={campaign.name}
+                onChange={(e) => setCampaign((p) => ({ ...p, name: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="form-label">Daily Budget (INR) *</label>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  max={maxCap}
+                  className="form-input min-h-[44px] w-36 text-sm font-mono tabular-nums"
+                  value={campaign.budget_mode === 'CBO' ? campaign.daily_budget : currentAdSet.daily_budget}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (campaign.budget_mode === 'CBO') {
+                      setCampaign((p) => ({ ...p, daily_budget: val }));
+                    } else {
+                      updateAdSet(activeAdSetIdx, { daily_budget: val });
+                    }
+                  }}
+                />
+                {BUDGET_PRESETS.map((preset) => (
                   <button
+                    key={preset}
                     type="button"
                     onClick={() => {
-                      const nextAds = [...aset.ads, makeDefaultAd(aset.ads.length + 1)];
-                      updateAdSet(aIdx, { ads: nextAds });
-                      setSelectedNode({ type: 'ad', adsetIdx: aIdx, adIdx: nextAds.length - 1 });
+                      if (campaign.budget_mode === 'CBO') {
+                        setCampaign((p) => ({ ...p, daily_budget: preset }));
+                      } else {
+                        updateAdSet(activeAdSetIdx, { daily_budget: preset });
+                      }
                     }}
-                    className="text-[11px] font-semibold text-[var(--accent-primary)] px-2 py-1 inline-flex items-center gap-1 cursor-pointer"
+                    className="min-h-[44px] px-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-xs font-mono font-semibold hover:border-[#1877F2]/60 cursor-pointer"
                   >
-                    <PlusIcon className="w-3 h-3" /> Add Ad (A/B)
+                    ₹{Number(preset).toLocaleString('en-IN')}
                   </button>
-                </div>
+                ))}
               </div>
-            ))}
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            <label className="form-label">What outcome do you want from Meta?</label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {OBJECTIVES.map((obj) => {
+                const selected = campaign.goal === obj.id;
+                return (
+                  <button
+                    key={obj.id}
+                    type="button"
+                    onClick={() => {
+                      setCampaign((p) => ({ ...p, goal: obj.id }));
+                      updateAd(activeAdSetIdx, activeAdIdx, { cta_type: obj.cta });
+                    }}
+                    className={`p-4 rounded-xl border text-left transition-colors cursor-pointer min-h-[76px] ${
+                      selected
+                        ? 'border-[#1877F2] bg-[#1877F2]/5'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-primary)] hover:border-[var(--border-default)]'
+                    }`}
+                  >
+                    <div className="text-xs font-bold text-[var(--text-primary)]">{obj.label}</div>
+                    <div className="text-[11px] text-[var(--text-muted)] mt-1 leading-snug">{obj.hint}</div>
+                  </button>
+                );
+              })}
+            </div>
+            {campaign.goal === 'leads' && (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-muted)]">
+                <span>
+                  Running Lead Ads for the first time on <strong className="text-[var(--text-primary)]">{activeConn?.page_name || 'your Page'}</strong>? Meta requires a one-time Terms acceptance.
+                </span>
+                <a
+                  href={META_LEAD_ADS_TOS_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[#1877F2] font-semibold inline-flex items-center gap-1 hover:underline"
+                >
+                  <span>Verify Lead Ads Terms</span>
+                  <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
+                </a>
+              </div>
+            )}
+          </div>
+
+          {/* Collapsible Advanced Controls */}
+          <div className="border-t border-[var(--border-subtle)] pt-4">
             <button
               type="button"
-              onClick={() => {
-                const nextSets = [...campaign.adsets, makeDefaultAdSet(campaign.adsets.length + 1)];
-                setCampaign((p) => ({ ...p, adsets: nextSets }));
-                setSelectedNode({ type: 'adset', adsetIdx: nextSets.length - 1 });
-              }}
-              className="w-full min-h-[34px] rounded-xl border border-dashed border-[var(--border-default)] text-[11px] font-semibold text-[var(--text-secondary)] inline-flex items-center justify-center gap-1 cursor-pointer"
+              onClick={() => setShowAdvancedStep1((v) => !v)}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             >
-              <FolderPlusIcon className="w-3.5 h-3.5" /> Add Ad Set
+              <ChevronDownIcon className={`w-4 h-4 transition-transform ${showAdvancedStep1 ? 'rotate-180' : ''}`} />
+              <span>Advanced Controls (Ad Account, CBO/ABO, Special Ad Categories)</span>
             </button>
+            {showAdvancedStep1 && (
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="form-label">Ad Account</label>
+                  <select
+                    className="form-input min-h-[44px] text-xs"
+                    value={activeConn?.id || ''}
+                    onChange={(e) => setCampaign((p) => ({ ...p, connectionId: e.target.value }))}
+                  >
+                    {adConnections.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.ad_account_name || c.ad_account_id} ({c.page_name})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="form-label">Budget Optimization</label>
+                  <select
+                    className="form-input min-h-[44px] text-xs"
+                    value={campaign.budget_mode}
+                    onChange={(e) => setCampaign((p) => ({ ...p, budget_mode: e.target.value }))}
+                  >
+                    <option value="ABO">ABO — Per Ad Set Budget</option>
+                    <option value="CBO">CBO — Campaign Budget Optimization</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="form-label">Special Ad Category</label>
+                  <select
+                    className="form-input min-h-[44px] text-xs"
+                    value={campaign.special_ad_categories[0] || ''}
+                    onChange={(e) =>
+                      setCampaign((p) => ({
+                        ...p,
+                        special_ad_categories: e.target.value ? [e.target.value] : [],
+                      }))
+                    }
+                  >
+                    <option value="">None (Standard Business)</option>
+                    <option value="HOUSING">Housing / Real Estate</option>
+                    <option value="EMPLOYMENT">Employment / Jobs</option>
+                    <option value="CREDIT">Credit / Finance</option>
+                  </select>
+                </div>
+              </div>
+            )}
           </div>
         </div>
+      )}
 
-        {/* Center: Editor */}
-        <div className="lg:col-span-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4 text-xs">
-          {selectedNode.type === 'campaign' && (
-            <div className="space-y-4">
-              <h2 className="text-sm font-bold text-[var(--text-primary)]">1. Campaign Settings</h2>
-              <label className="block space-y-1">
-                <span className="font-semibold text-[var(--text-secondary)]">Campaign Name *</span>
-                <input type="text" value={campaign.name} onChange={(e) => setCampaign((p) => ({ ...p, name: e.target.value }))} placeholder="e.g. Q4 Festive Lead Generation" className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)] text-[var(--text-primary)]" />
-              </label>
-              <label className="block space-y-1">
-                <span className="font-semibold text-[var(--text-secondary)]">Objective</span>
-                <select value={campaign.goal} onChange={(e) => setCampaign((p) => ({ ...p, goal: e.target.value }))} className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)] text-[var(--text-primary)]">
-                  {OBJECTIVES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-                </select>
-              </label>
-              {proMode && (
-                <>
-                  <label className="block space-y-1">
-                    <span className="font-semibold text-[var(--text-secondary)]">Budget Mode (ABO vs CBO)</span>
-                    <select value={campaign.budget_mode} onChange={(e) => setCampaign((p) => ({ ...p, budget_mode: e.target.value }))} className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)] text-[var(--text-primary)]">
-                      <option value="ABO">Ad Set Budget (ABO — control ₹/day per Ad Set)</option>
-                      <option value="CBO">Advantage+ Campaign Budget (CBO)</option>
-                    </select>
-                  </label>
-                  {campaign.budget_mode === 'CBO' && (
-                    <label className="block space-y-1">
-                      <span className="font-semibold text-[var(--text-secondary)]">Campaign Daily Budget (₹/day)</span>
-                      <input type="number" value={campaign.daily_budget} onChange={(e) => setCampaign((p) => ({ ...p, daily_budget: e.target.value }))} className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)] font-mono" />
-                    </label>
-                  )}
-                </>
-              )}
+      {/* STEP 2: AUDIENCE & SCHEDULE */}
+      {step === 2 && (
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-6">
+          {campaign.adsets.length > 1 && (
+            <div className="flex flex-wrap items-center gap-2">
+              {campaign.adsets.map((as, idx) => (
+                <button
+                  key={as.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveAdSetIdx(idx);
+                    setActiveAdIdx(0);
+                  }}
+                  className={`min-h-[38px] px-3 rounded-xl text-xs font-semibold border cursor-pointer ${
+                    activeAdSetIdx === idx
+                      ? 'border-[#1877F2] bg-[#1877F2]/10 text-[#1877F2]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-muted)]'
+                  }`}
+                >
+                  {as.name}
+                </button>
+              ))}
             </div>
           )}
 
-          {selectedNode.type === 'adset' && activeAdSet && (
-            <div className="space-y-4">
-              <h2 className="text-sm font-bold text-[var(--text-primary)]">2. Ad Set — Audience &amp; Budget</h2>
-              <label className="block space-y-1">
-                <span className="font-semibold text-[var(--text-secondary)]">Ad Set Name</span>
-                <input type="text" value={activeAdSet.name} onChange={(e) => updateAdSet(selectedNode.adsetIdx, { name: e.target.value })} className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)]" />
-              </label>
-              {campaign.budget_mode === 'ABO' && (
-                <label className="block space-y-1">
-                  <span className="font-semibold text-[var(--text-secondary)]">Daily Budget (₹/day)</span>
-                  <input type="number" value={activeAdSet.daily_budget} onChange={(e) => updateAdSet(selectedNode.adsetIdx, { daily_budget: e.target.value })} className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)] font-mono" />
-                </label>
-              )}
-              <div className="grid grid-cols-2 gap-3">
-                <label className="space-y-1">
-                  <span className="font-semibold text-[var(--text-secondary)]">Countries</span>
-                  <input type="text" value={activeAdSet.countries} onChange={(e) => updateAdSet(selectedNode.adsetIdx, { countries: e.target.value })} className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)] font-mono" />
-                </label>
-                <label className="space-y-1">
-                  <span className="font-semibold text-[var(--text-secondary)]">Gender</span>
-                  <select value={activeAdSet.gender} onChange={(e) => updateAdSet(selectedNode.adsetIdx, { gender: e.target.value })} className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)]">
-                    <option value="all">All Genders</option>
-                    <option value="men">Men</option>
-                    <option value="women">Women</option>
-                  </select>
-                </label>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+              <label className="form-label">Countries (ISO)</label>
+              <input
+                className="form-input min-h-[44px] text-xs font-mono uppercase"
+                value={currentAdSet.countries}
+                onChange={(e) => updateAdSet(activeAdSetIdx, { countries: e.target.value })}
+                placeholder="IN, AE, US"
+              />
+            </div>
+            <div>
+              <label className="form-label">Gender</label>
+              <select
+                className="form-input min-h-[44px] text-xs"
+                value={currentAdSet.gender}
+                onChange={(e) => updateAdSet(activeAdSetIdx, { gender: e.target.value })}
+              >
+                <option value="all">All Genders</option>
+                <option value="men">Men Only</option>
+                <option value="women">Women Only</option>
+              </select>
+            </div>
+            <div>
+              <label className="form-label">Min Age</label>
+              <input
+                type="number"
+                min={18}
+                max={65}
+                className="form-input min-h-[44px] text-xs font-mono"
+                value={currentAdSet.age_min}
+                onChange={(e) => updateAdSet(activeAdSetIdx, { age_min: Number(e.target.value || 18) })}
+              />
+            </div>
+            <div>
+              <label className="form-label">Max Age</label>
+              <input
+                type="number"
+                min={18}
+                max={65}
+                className="form-input min-h-[44px] text-xs font-mono"
+                value={currentAdSet.age_max}
+                onChange={(e) => updateAdSet(activeAdSetIdx, { age_max: Number(e.target.value || 65) })}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="form-label">Retargeting / Lookalike Audiences (Optional)</label>
+            {audiences.length === 0 ? (
+              <p className="text-xs text-[var(--text-muted)]">
+                No custom audiences synced yet — Meta will target broad users in your selected countries & age range.{' '}
+                <Link to="/crm/ads/meta/audiences" className="text-[#1877F2] font-semibold hover:underline">
+                  Create CRM Audience →
+                </Link>
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                {audiences.map((aud) => {
+                  const selected = currentAdSet.custom_audiences.includes(aud.meta_audience_id);
+                  return (
+                    <button
+                      key={aud.id}
+                      type="button"
+                      onClick={() => {
+                        const next = selected
+                          ? currentAdSet.custom_audiences.filter((id) => id !== aud.meta_audience_id)
+                          : [...currentAdSet.custom_audiences, aud.meta_audience_id];
+                        updateAdSet(activeAdSetIdx, { custom_audiences: next });
+                      }}
+                      className={`min-h-[40px] px-3.5 rounded-xl text-xs font-semibold border cursor-pointer transition-colors ${
+                        selected
+                          ? 'bg-[#1877F2] text-white border-[#1877F2]'
+                          : 'bg-[var(--bg-primary)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:border-[var(--border-default)]'
+                      }`}
+                    >
+                      {aud.name}
+                    </button>
+                  );
+                })}
               </div>
-              {proMode && (
-                <>
-                  <label className="block space-y-1">
-                    <span className="font-semibold text-[var(--text-secondary)]">Placements</span>
-                    <select value={activeAdSet.placements_mode} onChange={(e) => updateAdSet(selectedNode.adsetIdx, { placements_mode: e.target.value })} className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)]">
-                      <option value="automatic">Advantage+ Automatic Placements</option>
-                      <option value="manual">Manual (Facebook &amp; Instagram Feeds/Reels)</option>
-                    </select>
-                  </label>
-                  <label className="block space-y-1">
-                    <span className="font-semibold text-[var(--text-secondary)]">Include CRM Custom / Lookalike Audience</span>
-                    <select value={activeAdSet.custom_audiences[0] || ''} onChange={(e) => updateAdSet(selectedNode.adsetIdx, { custom_audiences: e.target.value ? [e.target.value] : [] })} className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)]">
-                      <option value="">None (Broad)</option>
-                      {audiences.map((a) => <option key={a.id} value={a.meta_audience_id}>{a.audience_name}</option>)}
-                    </select>
-                  </label>
-                  <label className="block space-y-1">
-                    <span className="font-semibold text-[var(--text-secondary)]">Cost Cap (optional ₹/result)</span>
-                    <input type="number" value={activeAdSet.cost_cap} onChange={(e) => updateAdSet(selectedNode.adsetIdx, { cost_cap: e.target.value })} placeholder="Leave blank for Lowest Cost" className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)] font-mono" />
-                  </label>
-                </>
-              )}
-            </div>
-          )}
+            )}
+          </div>
 
-          {selectedNode.type === 'ad' && activeAd && (
-            <div className="space-y-4">
-              <h2 className="text-sm font-bold text-[var(--text-primary)]">3. Ad Creative ({activeAd.name})</h2>
-              <div className="flex gap-1.5">
+          {/* Collapsible Advanced Controls */}
+          <div className="border-t border-[var(--border-subtle)] pt-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAdvancedStep2((v) => !v)}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <ChevronDownIcon className={`w-4 h-4 transition-transform ${showAdvancedStep2 ? 'rotate-180' : ''}`} />
+                <span>Advanced Controls (Placements, Schedule, Cost Cap, Multi-Ad-Set)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextIdx = campaign.adsets.length;
+                  setCampaign((p) => ({ ...p, adsets: [...p.adsets, makeDefaultAdSet(nextIdx + 1)] }));
+                  setActiveAdSetIdx(nextIdx);
+                  setShowAdvancedStep2(true);
+                }}
+                className="min-h-[36px] px-3 rounded-xl border border-[var(--border-subtle)] text-xs font-semibold inline-flex items-center gap-1 cursor-pointer hover:border-[var(--border-default)]"
+              >
+                <PlusIcon className="w-3.5 h-3.5" />
+                <span>Add A/B Audience Set</span>
+              </button>
+            </div>
+
+            {showAdvancedStep2 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div>
+                  <label className="form-label">Placements</label>
+                  <select
+                    className="form-input min-h-[44px] text-xs"
+                    value={currentAdSet.placements_mode}
+                    onChange={(e) => updateAdSet(activeAdSetIdx, { placements_mode: e.target.value })}
+                  >
+                    <option value="automatic">Advantage+ (Automatic)</option>
+                    <option value="manual">Manual (Facebook + Instagram)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="form-label">Cost Cap (₹ Optional)</label>
+                  <input
+                    type="number"
+                    className="form-input min-h-[44px] text-xs font-mono"
+                    placeholder="Auto lowest cost"
+                    value={currentAdSet.cost_cap}
+                    onChange={(e) => updateAdSet(activeAdSetIdx, { cost_cap: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="form-label">Start Date</label>
+                  <input
+                    type="date"
+                    className="form-input min-h-[44px] text-xs"
+                    value={currentAdSet.start_date}
+                    onChange={(e) => updateAdSet(activeAdSetIdx, { start_date: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="form-label">End Date</label>
+                  <input
+                    type="date"
+                    className="form-input min-h-[44px] text-xs"
+                    value={currentAdSet.end_date}
+                    onChange={(e) => updateAdSet(activeAdSetIdx, { end_date: e.target.value })}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* STEP 3: AD CREATIVE + LIVE PREVIEW */}
+      {step === 3 && currentAd && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left: Creative Form */}
+          <div className="lg:col-span-7 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-0.5">
                 {['image', 'video', 'carousel'].map((fmt) => (
-                  <button key={fmt} type="button" onClick={() => updateSelectedAd(selectedNode.adsetIdx, selectedNode.adIdx, { format: fmt })} className={`min-h-[34px] px-3 rounded-lg capitalize font-semibold cursor-pointer ${activeAd.format === fmt ? 'bg-[var(--accent-primary)] text-[var(--text-on-accent)]' : 'bg-[var(--bg-primary)] text-[var(--text-muted)]'}`}>
+                  <button
+                    key={fmt}
+                    type="button"
+                    onClick={() => updateAd(activeAdSetIdx, activeAdIdx, { format: fmt })}
+                    className={`min-h-[38px] px-3.5 rounded-lg text-xs font-semibold capitalize cursor-pointer transition-colors ${
+                      currentAd.format === fmt
+                        ? 'bg-[#1877F2] text-white'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
                     {fmt}
                   </button>
                 ))}
               </div>
 
-              <label className="flex items-center justify-center gap-2 min-h-[48px] px-3 rounded-xl border border-dashed border-[var(--border-default)] bg-[var(--bg-primary)] cursor-pointer">
-                <PhotoIcon className="w-4 h-4 text-[var(--accent-primary)]" />
-                <span>{uploadMediaMutation.isPending ? 'Uploading to Meta...' : 'Upload Image (<=8MB) or Video (MP4 <=100MB)'}</span>
-                <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime" className="hidden" onChange={(e) => e.target.files?.[0] && uploadMediaMutation.mutate({ file: e.target.files[0] })} />
-              </label>
-
-              {mediaAssets.length > 0 && (
-                <select
-                  value=""
-                  onChange={(e) => {
-                    const asset = mediaAssets.find((m) => m.id === e.target.value);
-                    if (asset) {
-                      updateSelectedAd(selectedNode.adsetIdx, selectedNode.adIdx, {
-                        image_hash: asset.meta_image_hash || '',
-                        video_id: asset.meta_video_id || '',
-                        format: asset.media_type === 'video' ? 'video' : 'image',
-                      });
-                    }
+              <div className="flex items-center gap-1.5">
+                {currentAdSet.ads.map((ad, idx) => (
+                  <button
+                    key={ad.id}
+                    type="button"
+                    onClick={() => setActiveAdIdx(idx)}
+                    className={`min-h-[36px] px-2.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+                      activeAdIdx === idx
+                        ? 'border-[#1877F2] text-[#1877F2] bg-[#1877F2]/5'
+                        : 'border-[var(--border-subtle)] text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {ad.name}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextIdx = currentAdSet.ads.length;
+                    updateAdSet(activeAdSetIdx, { ads: [...currentAdSet.ads, makeDefaultAd(nextIdx + 1)] });
+                    setActiveAdIdx(nextIdx);
                   }}
-                  className="w-full min-h-[38px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)]"
+                  className="min-h-[36px] px-2.5 rounded-lg border border-[var(--border-subtle)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <option value="">Or pick from Ad Media Library ({mediaAssets.length})...</option>
-                  {mediaAssets.map((m) => <option key={m.id} value={m.id}>{m.filename} ({m.media_type})</option>)}
-                </select>
-              )}
-
-              <label className="block space-y-1">
-                <span className="font-semibold text-[var(--text-secondary)]">Headline</span>
-                <input type="text" value={activeAd.headline} onChange={(e) => updateSelectedAd(selectedNode.adsetIdx, selectedNode.adIdx, { headline: e.target.value })} className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)]" />
-              </label>
-              <label className="block space-y-1">
-                <span className="font-semibold text-[var(--text-secondary)]">Primary Ad Text *</span>
-                <textarea rows={3} value={activeAd.message} onChange={(e) => updateSelectedAd(selectedNode.adsetIdx, selectedNode.adIdx, { message: e.target.value })} className="w-full p-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)]" />
-              </label>
-
-              {campaign.goal === 'leads' && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-[var(--text-secondary)]">Instant Lead Form</span>
-                    <button type="button" onClick={() => setInlineFormOpen((v) => !v)} className="text-[11px] font-bold text-[var(--accent-primary)] cursor-pointer">+ New Custom Form</button>
-                  </div>
-                  {inlineFormOpen && (
-                    <div className="p-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)] space-y-2">
-                      <input type="text" value={inlineFormName} onChange={(e) => setInlineFormName(e.target.value)} placeholder="Form name..." className="w-full min-h-[36px] px-2.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)]" />
-                      <input type="text" value={inlineCustomQuestion} onChange={(e) => setInlineCustomQuestion(e.target.value)} placeholder="Optional custom question (e.g. Monthly budget?)" className="w-full min-h-[36px] px-2.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-surface)]" />
-                      <button type="button" disabled={!inlineFormName.trim() || createFormMutation.isPending} onClick={() => createFormMutation.mutate()} className="min-h-[34px] px-3 rounded-lg bg-[var(--accent-primary)] text-[var(--text-on-accent)] font-bold cursor-pointer">
-                        {createFormMutation.isPending ? 'Creating...' : 'Create Form'}
-                      </button>
-                    </div>
-                  )}
-                  <select value={activeAd.lead_form_id} onChange={(e) => updateSelectedAd(selectedNode.adsetIdx, selectedNode.adIdx, { lead_form_id: e.target.value })} className="w-full min-h-[40px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-primary)]">
-                    <option value="">Select Lead Form...</option>
-                    {forms.map((f) => <option key={f.meta_form_id} value={f.meta_form_id}>{f.meta_form_name || f.meta_form_id}</option>)}
-                  </select>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Right: Sticky Live Multi-Placement Preview */}
-        <div className="lg:col-span-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">Live Preview</span>
-            <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-0.5 text-[10px] font-semibold">
-              {[
-                { id: 'fb_feed', label: 'FB Feed' },
-                { id: 'ig_feed', label: 'IG Feed' },
-                { id: 'reels', label: 'Reels 9:16' },
-              ].map((s) => (
-                <button key={s.id} type="button" onClick={() => setPreviewSurface(s.id)} className={`px-2 py-1 rounded-md cursor-pointer ${previewSurface === s.id ? 'bg-[var(--accent-primary)] text-[var(--text-on-accent)]' : 'text-[var(--text-muted)]'}`}>
-                  {s.label}
+                  <PlusIcon className="w-3.5 h-3.5" />
+                  <span>A/B Ad</span>
                 </button>
-              ))}
+              </div>
             </div>
-          </div>
 
-          <div className={`rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-3 space-y-2.5 ${previewSurface === 'reels' ? 'max-w-[260px] mx-auto' : ''}`}>
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-full bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-xs font-bold flex items-center justify-center">
-                {(activeConn?.page_name || 'C').charAt(0).toUpperCase()}
+            <div>
+              <label className="form-label">Primary Ad Copy</label>
+              <textarea
+                rows={3}
+                className="form-input text-xs"
+                placeholder="Write a clear hook that stops the scroll..."
+                value={currentAd.message}
+                onChange={(e) => updateAd(activeAdSetIdx, activeAdIdx, { message: e.target.value })}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="form-label">Headline</label>
+                <input
+                  className="form-input min-h-[44px] text-xs"
+                  placeholder={campaign.name || 'Book Your Free Consultation'}
+                  value={currentAd.headline}
+                  onChange={(e) => updateAd(activeAdSetIdx, activeAdIdx, { headline: e.target.value })}
+                />
               </div>
               <div>
-                <div className="text-xs font-bold text-[var(--text-primary)]">{activeConn?.page_name || 'Your Page'}</div>
-                <div className="text-[10px] text-[var(--text-muted)]">Sponsored · {previewSurface.replace('_', ' ').toUpperCase()}</div>
+                <label className="form-label">Call To Action</label>
+                <select
+                  className="form-input min-h-[44px] text-xs"
+                  value={currentAd.cta_type}
+                  onChange={(e) => updateAd(activeAdSetIdx, activeAdIdx, { cta_type: e.target.value })}
+                >
+                  <option value="GET_QUOTE">Get Quote</option>
+                  <option value="SIGN_UP">Sign Up</option>
+                  <option value="LEARN_MORE">Learn More</option>
+                  <option value="SHOP_NOW">Shop Now</option>
+                  <option value="WHATSAPP_MESSAGE">Send WhatsApp Message</option>
+                </select>
               </div>
             </div>
-            <p className="text-xs text-[var(--text-primary)]">{activeAd?.message || 'Your ad copy appears here...'}</p>
-            <div className={`${previewSurface === 'reels' ? 'aspect-[9/16]' : 'aspect-video'} rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex items-center justify-center text-[11px] text-[var(--text-muted)]`}>
-              {activeAd?.video_id ? `Video Ready (${activeAd.video_id})` : activeAd?.image_hash ? `Image Ready (${activeAd.image_hash.slice(0, 8)}...)` : `${activeAd?.format || 'image'} preview`}
+
+            {campaign.goal === 'leads' ? (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="form-label">Instant Lead Form</label>
+                  <button
+                    type="button"
+                    onClick={() => setInlineFormOpen((v) => !v)}
+                    className="text-xs font-semibold text-[#1877F2] inline-flex items-center gap-1 cursor-pointer hover:underline"
+                  >
+                    <FolderPlusIcon className="w-3.5 h-3.5" />
+                    <span>{inlineFormOpen ? 'Cancel' : '+ Create Instant Form'}</span>
+                  </button>
+                </div>
+                <select
+                  className="form-input min-h-[44px] text-xs"
+                  value={currentAd.lead_form_id}
+                  onChange={(e) => updateAd(activeAdSetIdx, activeAdIdx, { lead_form_id: e.target.value })}
+                >
+                  <option value="">Select Instant Lead Form...</option>
+                  {forms.map((f) => (
+                    <option key={f.id} value={f.id}>{f.name} ({f.status})</option>
+                  ))}
+                </select>
+                {inlineFormOpen && (
+                  <div className="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] space-y-2.5">
+                    <input
+                      className="form-input min-h-[40px] text-xs"
+                      placeholder="Form name (e.g. Demo Request Form)"
+                      value={inlineFormName}
+                      onChange={(e) => setInlineFormName(e.target.value)}
+                    />
+                    <input
+                      className="form-input min-h-[40px] text-xs"
+                      placeholder="Optional custom question (e.g. Monthly Budget?)"
+                      value={inlineCustomQuestion}
+                      onChange={(e) => setInlineCustomQuestion(e.target.value)}
+                    />
+                    <button
+                      type="button"
+                      disabled={!inlineFormName.trim() || createFormMutation.isPending}
+                      onClick={() => createFormMutation.mutate()}
+                      className="min-h-[40px] px-4 rounded-xl bg-[#1877F2] text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      {createFormMutation.isPending ? 'Creating...' : 'Save Instant Form on Meta'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div>
+                <label className="form-label">Destination URL</label>
+                <input
+                  type="url"
+                  className="form-input min-h-[44px] text-xs"
+                  value={currentAd.link_url}
+                  onChange={(e) => updateAd(activeAdSetIdx, activeAdIdx, { link_url: e.target.value })}
+                />
+              </div>
+            )}
+
+            {/* Media Picker / Upload */}
+            {currentAd.format !== 'carousel' ? (
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="form-label">Creative Media</label>
+                  <label className="text-xs font-semibold text-[#1877F2] cursor-pointer hover:underline inline-flex items-center gap-1">
+                    <PhotoIcon className="w-3.5 h-3.5" />
+                    <span>{uploadMediaMutation.isPending ? 'Uploading...' : 'Upload Image/Video'}</span>
+                    <input
+                      type="file"
+                      accept="image/*,video/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) uploadMediaMutation.mutate({ file });
+                      }}
+                    />
+                  </label>
+                </div>
+                <select
+                  className="form-input min-h-[44px] text-xs"
+                  value={currentAd.format === 'video' ? currentAd.video_id : currentAd.image_hash}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    const found = mediaAssets.find((m) => m.meta_image_hash === val || m.meta_video_id === val);
+                    updateAd(activeAdSetIdx, activeAdIdx, {
+                      image_hash: currentAd.format === 'image' ? val : '',
+                      video_id: currentAd.format === 'video' ? val : '',
+                      preview_url: found?.thumbnail_url || '',
+                    });
+                  }}
+                >
+                  <option value="">Choose from Media Library (or upload above)...</option>
+                  {mediaAssets
+                    .filter((m) => (currentAd.format === 'video' ? m.media_type === 'video' : m.media_type === 'image'))
+                    .map((m) => (
+                      <option key={m.id} value={m.meta_image_hash || m.meta_video_id}>
+                        {m.filename}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="form-label">Carousel Cards ({currentAd.carousel_cards.length})</label>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateAd(activeAdSetIdx, activeAdIdx, {
+                        carousel_cards: [
+                          ...currentAd.carousel_cards,
+                          { headline: `Card ${currentAd.carousel_cards.length + 1}`, link: 'https://cenvora.co.in', image_hash: '' },
+                        ],
+                      })
+                    }
+                    className="text-xs font-semibold text-[#1877F2] cursor-pointer"
+                  >
+                    + Add Card
+                  </button>
+                </div>
+                {currentAd.carousel_cards.map((card, cIdx) => (
+                  <div key={cIdx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+                    <input
+                      className="form-input min-h-[40px] text-xs sm:col-span-6"
+                      placeholder="Card headline"
+                      value={card.headline}
+                      onChange={(e) => {
+                        const next = currentAd.carousel_cards.map((c, j) => (j === cIdx ? { ...c, headline: e.target.value } : c));
+                        updateAd(activeAdSetIdx, activeAdIdx, { carousel_cards: next });
+                      }}
+                    />
+                    <select
+                      className="form-input min-h-[40px] text-xs sm:col-span-5"
+                      value={card.image_hash}
+                      onChange={(e) => {
+                        const next = currentAd.carousel_cards.map((c, j) => (j === cIdx ? { ...c, image_hash: e.target.value } : c));
+                        updateAd(activeAdSetIdx, activeAdIdx, { carousel_cards: next });
+                      }}
+                    >
+                      <option value="">Image...</option>
+                      {mediaAssets.filter((m) => m.media_type === 'image').map((m) => (
+                        <option key={m.id} value={m.meta_image_hash}>{m.filename}</option>
+                      ))}
+                    </select>
+                    {currentAd.carousel_cards.length > 2 && (
+                      <button
+                        type="button"
+                        aria-label="Remove card"
+                        onClick={() =>
+                          updateAd(activeAdSetIdx, activeAdIdx, {
+                            carousel_cards: currentAd.carousel_cards.filter((_, j) => j !== cIdx),
+                          })
+                        }
+                        className="min-h-[40px] flex items-center justify-center text-[var(--status-danger)] sm:col-span-1 cursor-pointer"
+                      >
+                        <TrashIcon className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Right: Sticky Live Preview */}
+          <div className="lg:col-span-5 lg:sticky lg:top-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
+                <SparklesIcon className="w-4 h-4 text-[#1877F2]" />
+                <span>Live Ad Preview</span>
+              </div>
+              <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-0.5 text-[11px]">
+                {[
+                  { id: 'fb_feed', label: 'FB Feed' },
+                  { id: 'ig_feed', label: 'IG Feed' },
+                  { id: 'reels', label: 'Reels' },
+                ].map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setPreviewSurface(s.id)}
+                    className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${
+                      previewSurface === s.id
+                        ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs'
+                        : 'text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <span className="text-xs font-bold text-[var(--text-primary)] truncate">{activeAd?.headline || campaign.name || 'Your Headline'}</span>
-              <span className="shrink-0 px-2.5 py-1 rounded-lg bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-[10px] font-bold">
-                {(activeAd?.cta_type || 'GET_QUOTE').replace(/_/g, ' ')}
-              </span>
+
+            <div className={`mx-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] overflow-hidden ${previewSurface === 'reels' ? 'max-w-[260px]' : 'w-full'}`}>
+              <div className="px-3.5 py-2.5 flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-[#1877F2] text-white font-bold text-xs flex items-center justify-center shrink-0">
+                  {(activeConn?.page_name || 'C').slice(0, 1).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                    {activeConn?.page_name || 'Your Facebook Page'}
+                  </div>
+                  <div className="text-[10px] text-[var(--text-muted)]">Sponsored · {previewSurface.replace('_', ' ').toUpperCase()}</div>
+                </div>
+              </div>
+              <div className="px-3.5 pb-2.5 text-xs text-[var(--text-primary)] whitespace-pre-line">
+                {currentAd.message || 'Your primary ad copy appears here...'}
+              </div>
+              <div className={`${previewSurface === 'reels' ? 'aspect-[9/14]' : 'aspect-video'} bg-[var(--bg-surface)] border-y border-[var(--border-subtle)] flex items-center justify-center text-xs text-[var(--text-muted)]`}>
+                {currentAd.preview_url ? (
+                  <img src={currentAd.preview_url} alt="Ad preview" className="w-full h-full object-cover" />
+                ) : (
+                  <span className="capitalize">{currentAd.format} creative preview</span>
+                )}
+              </div>
+              <div className="p-3 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[10px] text-[var(--text-muted)] uppercase truncate">
+                    {campaign.goal === 'leads' ? 'Instant Lead Form' : 'cenvora.co.in'}
+                  </div>
+                  <div className="text-xs font-bold text-[var(--text-primary)] truncate">
+                    {currentAd.headline || campaign.name || 'Your Headline'}
+                  </div>
+                </div>
+                <span className="px-3 py-1.5 rounded-lg bg-[#1877F2] text-white text-[11px] font-bold shrink-0">
+                  {currentAd.cta_type.replace('_', ' ')}
+                </span>
+              </div>
             </div>
           </div>
         </div>
+      )}
+
+      {/* Bottom Wizard Navigation Bar */}
+      <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => (step > 1 ? setStep(step - 1) : navigate('/crm/ads/meta/campaigns'))}
+          className="min-h-[44px] px-4 rounded-xl border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)] inline-flex items-center gap-1.5 cursor-pointer hover:text-[var(--text-primary)]"
+        >
+          <ArrowLeftIcon className="w-4 h-4" />
+          <span>{step > 1 ? 'Back' : 'Cancel'}</span>
+        </button>
+
+        {step < 3 ? (
+          <button
+            type="button"
+            disabled={step === 1 && (!campaign.name.trim() || budgetOverCap)}
+            onClick={() => setStep(step + 1)}
+            className="min-h-[44px] px-5 rounded-xl bg-[#1877F2] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+          >
+            <span>Continue to {STEPS[step].short}</span>
+            <ArrowRightIcon className="w-4 h-4" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={!campaign.name.trim() || budgetOverCap || launchMutation.isPending}
+            onClick={() => launchMutation.mutate()}
+            className="min-h-[44px] px-5 rounded-xl bg-[#1877F2] text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            <RocketLaunchIcon className="w-4 h-4" />
+            <span>{launchMutation.isPending ? 'Saving to Meta...' : 'Create Campaign Safely (PAUSED)'}</span>
+          </button>
+        )}
       </div>
     </div>
   );
