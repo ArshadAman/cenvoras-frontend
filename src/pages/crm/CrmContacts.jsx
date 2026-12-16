@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowsRightLeftIcon,
+  ArrowTopRightOnSquareIcon,
   ChatBubbleLeftRightIcon,
   MagnifyingGlassIcon,
   PhoneIcon,
@@ -11,6 +13,7 @@ import {
   XMarkIcon,
 } from '@heroicons/react/24/outline';
 import { crmApi } from '../../api/crm';
+import { getMetaAdUrl } from '../../utils/metaDeepLinks';
 import { CRM_MOTION, DRAWER_RIGHT_VARIANTS, TAP_FEEDBACK } from '../../styles/crmMotionTokens';
 import DynamicCustomFields from '../../components/crm/DynamicCustomFields';
 import CrmPageHeader from '../../components/crm/CrmPageHeader';
@@ -155,7 +158,14 @@ export default function CrmContacts() {
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className="font-bold text-sm text-[var(--text-primary)]">{c.first_name} {c.last_name}</div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-bold text-sm text-[var(--text-primary)]">{c.first_name} {c.last_name}</span>
+                    {(c.custom_data?.meta_ads || c.source === 'meta_lead_ad') && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[#1877F2]/10 text-[#1877F2]">
+                        Meta Ads
+                      </span>
+                    )}
+                  </div>
                   <div className="text-xs text-[var(--text-muted)]">{c.account_name || c.designation || c.email || 'Contact'}</div>
                 </div>
                 <span className="text-[11px] font-mono font-bold text-[var(--accent-primary)]">
@@ -208,7 +218,16 @@ export default function CrmContacts() {
                 onClick={() => setActiveContact(c)}
                 className="hover:bg-[var(--bg-primary)]/60 cursor-pointer transition-colors"
               >
-                <td className="p-4 font-semibold text-[var(--text-primary)]">{c.first_name} {c.last_name}</td>
+                <td className="p-4 font-semibold text-[var(--text-primary)]">
+                  <div className="flex items-center gap-2">
+                    <span>{c.first_name} {c.last_name}</span>
+                    {(c.custom_data?.meta_ads || c.source === 'meta_lead_ad') && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[#1877F2]/10 text-[#1877F2]">
+                        Meta Ads
+                      </span>
+                    )}
+                  </div>
+                </td>
                 <td className="p-4 text-[var(--text-muted)]">{c.account_name || '—'}</td>
                 <td className="p-4 font-mono">{c.phone || '—'}</td>
                 <td className="p-4 text-[var(--text-muted)]">{c.email || '—'}</td>
@@ -326,6 +345,39 @@ export default function CrmContacts() {
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                {(activeContact.custom_data?.meta_ads || activeContact.source === 'meta_lead_ad') && (
+                  <div className="p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#1877F2]/10 text-[#1877F2]">
+                        Meta · {activeContact.custom_data?.meta_ads?.campaign_name || 'Meta Lead Ad'}
+                      </span>
+                      {activeContact.custom_data?.meta_ads?.ad_name && (
+                        <div className="text-[11px] text-[var(--text-muted)] mt-1 truncate">
+                          Ad: {activeContact.custom_data.meta_ads.ad_name}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {activeContact.custom_data?.meta_ads?.ad_id && (
+                        <a
+                          href={getMetaAdUrl('', activeContact.custom_data.meta_ads.ad_id)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="min-h-[36px] px-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] font-semibold inline-flex items-center gap-1"
+                        >
+                          <span>Open Ad in Meta</span>
+                          <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
+                        </a>
+                      )}
+                      <Link
+                        to="/crm/ads/meta/studio?audience_stage=contacts"
+                        className="min-h-[36px] px-2.5 rounded-lg bg-[#1877F2] text-white text-[11px] font-semibold inline-flex items-center"
+                      >
+                        Launch Retargeting Ad
+                      </Link>
+                    </div>
+                  </div>
+                )}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();

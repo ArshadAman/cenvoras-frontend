@@ -304,6 +304,11 @@ export default function CrmDealsKanban() {
               <div className="font-semibold text-sm text-[var(--text-primary)]">{deal.title}</div>
               {deal.is_rotten && <ExclamationTriangleIcon className="w-4 h-4 text-[var(--status-warning)] shrink-0" />}
             </div>
+            {deal.custom_data?.meta_ads?.campaign_name && (
+              <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[#1877F2]/10 text-[#1877F2] truncate max-w-full">
+                Meta · {deal.custom_data.meta_ads.campaign_name}
+              </span>
+            )}
             <div className="text-xs text-[var(--text-muted)]">
               {deal.account_name || deal.contact_name || 'Direct Deal'}
             </div>
@@ -394,6 +399,13 @@ export default function CrmDealsKanban() {
                     <div className="text-[11px] text-[var(--text-muted)] truncate">
                       {deal.account_name || deal.contact_name || 'Direct Deal'}
                     </div>
+                    {deal.custom_data?.meta_ads?.campaign_name && (
+                      <div className="truncate">
+                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[#1877F2]/10 text-[#1877F2] truncate max-w-full">
+                          Meta · {deal.custom_data.meta_ads.campaign_name}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between pt-1 border-t border-[var(--border-subtle)]/60">
                       <span className="font-mono font-bold text-xs text-[var(--text-primary)]">
                         {formatInr(deal.value)}

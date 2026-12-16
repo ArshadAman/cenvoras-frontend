@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownTrayIcon, DocumentDuplicateIcon } from '@heroicons/react/24/outline';
+import { ArrowDownTrayIcon, ArrowTopRightOnSquareIcon, DocumentDuplicateIcon, PlusIcon } from '@heroicons/react/24/outline';
+import { getMetaLeadFormUrl } from '../../../utils/metaDeepLinks';
 import { toast } from 'react-toastify';
 import { crmApi } from '../../../api/crm';
 import api from '../../../api/api';
 import MetaDevBanner, { UnderDevBadge } from '../../../components/crm/MetaDevBanner';
 import CrmModal from '../../../components/crm/CrmModal';
-import { PlusIcon } from '@heroicons/react/24/outline';
 
 export default function MetaFormsPage() {
   const queryClient = useQueryClient();
@@ -137,6 +137,16 @@ export default function MetaFormsPage() {
             <PlusIcon className="w-4 h-4" />
             New Lead Form
           </button>
+          {selectedConnId && (
+            <a
+              href={getMetaLeadFormUrl(connections.find((c) => c.id === selectedConnId)?.page_id)}
+              target="_blank"
+              rel="noreferrer"
+              className="min-h-[38px] px-3 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1"
+            >
+              Open in Meta <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
+            </a>
+          )}
         </div>
       </div>
 

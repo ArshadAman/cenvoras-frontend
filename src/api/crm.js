@@ -138,6 +138,23 @@ export const crmApi = {
     api.get('/crm/integrations/meta/insights/ads/', { params: { meta_campaign_id: metaCampaignId, days } }).then((r) => r.data),
   searchMetaTargeting: (type, q) =>
     api.get('/crm/integrations/meta/targeting/search/', { params: { type, q } }).then((r) => r.data),
+  listMetaAdSets: () => api.get('/crm/integrations/meta/adsets/').then((r) => r.data),
+  listMetaAds: () => api.get('/crm/integrations/meta/ads/').then((r) => r.data),
+  listMetaMedia: (connectionId) =>
+    api.get(`/crm/integrations/meta/connections/${connectionId}/media/`).then((r) => r.data),
+  uploadMetaMedia: (connectionId, file) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return api.post(`/crm/integrations/meta/connections/${connectionId}/media/`, fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }).then((r) => r.data);
+  },
+  launchMetaStudio: (connectionId, payload) =>
+    api.post(`/crm/integrations/meta/connections/${connectionId}/launch-studio/`, payload).then((r) => r.data),
+  listMetaRules: () => api.get('/crm/integrations/meta/rules/').then((r) => r.data),
+  createMetaRule: (data) => api.post('/crm/integrations/meta/rules/', data).then((r) => r.data),
+  updateMetaRule: (id, data) => api.patch(`/crm/integrations/meta/rules/${id}/`, data).then((r) => r.data),
+  deleteMetaRule: (id) => api.delete(`/crm/integrations/meta/rules/${id}/`),
 
   // Cross-subdomain auth handoff
   exchangeHandoff: (code, targetSurface) =>

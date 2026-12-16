@@ -93,9 +93,12 @@ import CrmWebForms from './pages/crm/CrmWebForms'
 import CrmTemplatesAndScripts from './pages/crm/CrmTemplatesAndScripts'
 import CrmSettingsPage from './pages/crm/CrmSettingsPage'
 import MetaCampaignsPage from './pages/crm/ads/MetaCampaignsPage'
+import MetaCampaignStudioPage from './pages/crm/ads/MetaCampaignStudioPage'
 import MetaFormsPage from './pages/crm/ads/MetaFormsPage'
 import MetaAudiencesPage from './pages/crm/ads/MetaAudiencesPage'
 import MetaEventsPage from './pages/crm/ads/MetaEventsPage'
+import MetaMediaLibraryPage from './pages/crm/ads/MetaMediaLibraryPage'
+import MetaRulesPage from './pages/crm/ads/MetaRulesPage'
 import PublicWebFormPage from './pages/crm/PublicWebFormPage'
 import PublicQuotePage from './pages/crm/PublicQuotePage'
 
@@ -526,6 +529,9 @@ function App() {
           <Route path="/crm/templates" element={<CrmTemplatesAndScripts />} />
           <Route path="/crm/settings" element={<CrmSettingsPage />} />
           <Route path="/crm/ads/meta/campaigns" element={<MetaCampaignsPage />} />
+          <Route path="/crm/ads/meta/campaigns/new" element={<MetaCampaignStudioPage />} />
+          <Route path="/crm/ads/meta/media" element={<MetaMediaLibraryPage />} />
+          <Route path="/crm/ads/meta/rules" element={<MetaRulesPage />} />
           <Route path="/crm/ads/meta/forms" element={<MetaFormsPage />} />
           <Route path="/crm/ads/meta/audiences" element={<MetaAudiencesPage />} />
           <Route path="/crm/ads/meta/events" element={<MetaEventsPage />} />

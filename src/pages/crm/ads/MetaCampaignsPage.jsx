@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowPathIcon,
+  ArrowTopRightOnSquareIcon,
   ChevronDownIcon,
   DocumentDuplicateIcon,
   MegaphoneIcon,
@@ -13,15 +14,20 @@ import {
 import { toast } from 'react-toastify';
 import { crmApi } from '../../../api/crm';
 import MetaDevBanner, { UnderDevBadge } from '../../../components/crm/MetaDevBanner';
-import CreateAdCampaignModal from '../../../components/crm/CreateAdCampaignModal';
+import { getMetaAdSetUrl, getMetaAdUrl, getMetaCampaignUrl } from '../../../utils/metaDeepLinks';
 
 const RANGES = [7, 30, 90];
+const LEVEL_TABS = [
+  { id: 'campaigns', label: 'Campaigns' },
+  { id: 'adsets', label: 'Ad Sets' },
+  { id: 'ads', label: 'Ads & Creatives' },
+];
 
 export default function MetaCampaignsPage() {
   const queryClient = useQueryClient();
+  const [levelTab, setLevelTab] = useState('campaigns');
   const [days, setDays] = useState(30);
   const [sortBy, setSortBy] = useState('spend');
-  const [createOpen, setCreateOpen] = useState(false);
   const [expandedCampaignId, setExpandedCampaignId] = useState(null);
   const [editingBudgetId, setEditingBudgetId] = useState(null);
   const [budgetDraft, setBudgetDraft] = useState('');
@@ -33,6 +39,17 @@ export default function MetaCampaignsPage() {
   const campaignsQuery = useQuery({
     queryKey: ['crm', 'meta', 'insights', 'campaigns', days],
     queryFn: () => crmApi.getMetaCampaignInsights(days),
+    enabled: levelTab === 'campaigns',
+  });
+  const adSetsQuery = useQuery({
+    queryKey: ['crm', 'meta', 'adsets'],
+    queryFn: crmApi.listMetaAdSets,
+    enabled: levelTab === 'adsets',
+  });
+  const adsQuery = useQuery({
+    queryKey: ['crm', 'meta', 'ads'],
+    queryFn: crmApi.listMetaAds,
+    enabled: levelTab === 'ads',
   });
   const managedQuery = useQuery({
     queryKey: ['crm', 'meta', 'managed-campaigns'],
@@ -52,6 +69,7 @@ export default function MetaCampaignsPage() {
     (c) => c.status === 'active'
   );
   const adConnections = allConnections.filter((c) => c.ad_account_id);
+  const primaryActId = adConnections[0]?.ad_account_id || '';
 
   const syncMutation = useMutation({
     mutationFn: async () => {
@@ -63,11 +81,11 @@ export default function MetaCampaignsPage() {
   const updateCampaignMutation = useMutation({
     mutationFn: ({ metaCampaignId, payload }) => crmApi.updateMetaCampaign(metaCampaignId, payload),
     onSuccess: () => {
-      toast.success('Campaign updated on Meta.');
+      toast.success('Updated on Meta.');
       setEditingBudgetId(null);
       queryClient.invalidateQueries({ queryKey: ['crm', 'meta'] });
     },
-    onError: (err) => toast.error(err?.response?.data?.detail || 'Could not update campaign.'),
+    onError: (err) => toast.error(err?.response?.data?.detail || 'Could not update.'),
   });
 
   const duplicateMutation = useMutation({
@@ -110,6 +128,9 @@ export default function MetaCampaignsPage() {
     return merged.sort((a, b) => Number(b[sortBy] || 0) - Number(a[sortBy] || 0));
   }, [campaignsQuery.data, managedList, sortBy]);
 
+  const adSets = adSetsQuery.data?.adsets || [];
+  const ads = adsQuery.data?.ads || [];
+
   return (
     <div className="space-y-6">
       <MetaDevBanner />
@@ -118,11 +139,11 @@ export default function MetaCampaignsPage() {
         <div>
           <h1 className="font-display font-extrabold text-[var(--text-primary)] text-[clamp(1.25rem,2.2vw,1.75rem)] flex items-center gap-2">
             <MegaphoneIcon className="w-6 h-6 text-[var(--accent-primary)]" />
-            Meta Campaigns &amp; ROAS
+            Meta Ads Manager
             <UnderDevBadge />
           </h1>
           <p className="text-xs text-[var(--text-muted)] mt-0.5">
-            Create, pause, adjust daily budgets, and track real ROAS without leaving Cenvora
+            Campaigns, Ad Sets &amp; Ads — manage spend, pause/resume, or jump straight to Meta Ads Manager
           </p>
         </div>
 
@@ -149,19 +170,26 @@ export default function MetaCampaignsPage() {
                 type="button"
                 onClick={() => syncMutation.mutate()}
                 disabled={syncMutation.isPending}
-                className="min-h-[38px] px-3.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer hover:bg-[var(--bg-primary)] disabled:opacity-60"
+                className="min-h-[38px] px-3.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <ArrowPathIcon className={`w-4 h-4 ${syncMutation.isPending ? 'animate-spin' : ''}`} />
-                Sync Spend
+                Sync
               </button>
-              <button
-                type="button"
-                onClick={() => setCreateOpen(true)}
-                className="min-h-[38px] px-4 rounded-xl bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              <a
+                href={getMetaCampaignUrl(primaryActId)}
+                target="_blank"
+                rel="noreferrer"
+                className="min-h-[38px] px-3.5 rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5"
+              >
+                Open in Meta <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
+              </a>
+              <Link
+                to="/crm/ads/meta/campaigns/new"
+                className="min-h-[38px] px-4 rounded-xl bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-xs font-bold inline-flex items-center gap-1.5"
               >
                 <PlusIcon className="w-4 h-4" />
-                Create Ad Campaign
-              </button>
+                Campaign Studio
+              </Link>
             </>
           )}
         </div>
@@ -173,7 +201,7 @@ export default function MetaCampaignsPage() {
           <div className="space-y-1">
             <h2 className="text-sm font-bold text-[var(--text-primary)]">No Meta Ad Account Linked Yet</h2>
             <p className="text-xs text-[var(--text-muted)]">
-              You connected a Facebook Page, so Instant Lead Forms &amp; Webhooks already work. To launch paid ads and track spend, create a free Ad Account with a payment method in Meta Business and reconnect.
+              Lead Forms &amp; Webhooks already work. To launch paid ads and track spend, create a free Ad Account with a payment method in Meta Business and reconnect.
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -204,206 +232,233 @@ export default function MetaCampaignsPage() {
           { label: 'Attributed ROAS', value: `${Number(summary.roas || 0).toFixed(2)}x` },
         ].map((item) => (
           <div key={item.label} className="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-              {item.label}
-            </div>
-            <div className="text-xl font-extrabold font-mono tabular-nums text-[var(--text-primary)] mt-1">
-              {item.value}
-            </div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">{item.label}</div>
+            <div className="text-xl font-extrabold font-mono tabular-nums text-[var(--text-primary)] mt-1">{item.value}</div>
           </div>
         ))}
       </div>
 
-      {/* Campaign Breakdown + Controls Table */}
+      {/* 3-Tab Hierarchy Grid */}
       <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
-        <div className="px-4 py-3 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">
-            Campaigns ({campaigns.length})
-          </h2>
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-            className="min-h-[32px] px-2.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-primary)] text-xs text-[var(--text-primary)]"
-          >
-            <option value="spend">Sort: Highest Spend</option>
-            <option value="leads_count">Sort: Most Leads</option>
-            <option value="cost_per_lead">Sort: Highest CPL</option>
-            <option value="clicks">Sort: Most Clicks</option>
-          </select>
+        <div className="px-4 py-3 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] p-0.5">
+            {LEVEL_TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setLevelTab(t.id)}
+                className={`min-h-[32px] px-3 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                  levelTab === t.id
+                    ? 'bg-[var(--accent-primary)] text-[var(--text-on-accent)]'
+                    : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          {levelTab === 'campaigns' && (
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="min-h-[32px] px-2.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-primary)] text-xs text-[var(--text-primary)]"
+            >
+              <option value="spend">Sort: Highest Spend</option>
+              <option value="leads_count">Sort: Most Leads</option>
+              <option value="cost_per_lead">Sort: Highest CPL</option>
+              <option value="clicks">Sort: Most Clicks</option>
+            </select>
+          )}
         </div>
 
-        {campaignsQuery.isLoading ? (
-          <div className="p-8 text-center text-xs text-[var(--text-muted)]">Loading campaign metrics...</div>
-        ) : campaigns.length === 0 ? (
-          <div className="p-10 text-center text-xs text-[var(--text-muted)]">
-            No campaigns synced yet. Click <strong className="text-[var(--text-primary)]">+ Create Ad Campaign</strong> to launch your first ad safely.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-[var(--bg-primary)] text-[var(--text-muted)] uppercase text-[10px]">
-                <tr>
-                  <th className="py-3 px-4">Campaign</th>
-                  <th className="py-3 px-4">Status / Budget</th>
-                  <th className="py-3 px-4 text-right">Spend</th>
-                  <th className="py-3 px-4 text-right">CTR</th>
-                  <th className="py-3 px-4 text-right">Leads</th>
-                  <th className="py-3 px-4 text-right">CPL</th>
-                  <th className="py-3 px-4 text-right">Controls</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
-                {campaigns.map((c) => {
-                  const mgd = managedByMetaId[c.meta_campaign_id];
-                  const isExpanded = expandedCampaignId === c.meta_campaign_id;
-                  return (
-                    <React.Fragment key={c.meta_campaign_id}>
-                      <tr className="hover:bg-[var(--bg-primary)]/40 transition-colors">
-                        <td className="py-3 px-4">
-                          <button
-                            type="button"
-                            onClick={() => setExpandedCampaignId(isExpanded ? null : c.meta_campaign_id)}
-                            className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-primary)] cursor-pointer text-left"
-                          >
-                            <ChevronDownIcon className={`w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
-                            <span>{c.meta_campaign_name}</span>
-                          </button>
-                        </td>
-                        <td className="py-3 px-4 whitespace-nowrap">
-                          {mgd ? (
-                            <div className="flex items-center gap-2">
-                              <span
-                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
-                                  mgd.status === 'ACTIVE'
-                                    ? 'bg-[var(--status-success-bg)] text-[var(--status-success-text)] border-[var(--status-success-border)]'
-                                    : 'bg-[var(--bg-primary)] text-[var(--text-muted)] border-[var(--border-subtle)]'
-                                }`}
-                              >
-                                {mgd.status}
-                              </span>
-                              {editingBudgetId === c.meta_campaign_id ? (
-                                <span className="inline-flex items-center gap-1">
-                                  <input
-                                    type="number"
-                                    value={budgetDraft}
-                                    onChange={(e) => setBudgetDraft(e.target.value)}
-                                    className="w-20 px-1.5 py-0.5 rounded border border-[var(--border-default)] bg-[var(--bg-primary)] font-mono"
-                                  />
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      updateCampaignMutation.mutate({
-                                        metaCampaignId: c.meta_campaign_id,
-                                        payload: { daily_budget: budgetDraft },
-                                      })
-                                    }
-                                    className="text-[11px] font-bold text-[var(--accent-primary)] cursor-pointer"
-                                  >
-                                    Save
-                                  </button>
+        {levelTab === 'campaigns' && (
+          campaignsQuery.isLoading ? (
+            <div className="p-8 text-center text-xs text-[var(--text-muted)]">Loading campaigns...</div>
+          ) : campaigns.length === 0 ? (
+            <div className="p-10 text-center text-xs text-[var(--text-muted)]">
+              No campaigns synced yet. Open <strong className="text-[var(--text-primary)]">Campaign Studio</strong> to launch your first ad safely.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-[var(--bg-primary)] text-[var(--text-muted)] uppercase text-[10px]">
+                  <tr>
+                    <th className="py-3 px-4">Campaign</th>
+                    <th className="py-3 px-4">Status / Budget</th>
+                    <th className="py-3 px-4 text-right">Spend</th>
+                    <th className="py-3 px-4 text-right">CTR</th>
+                    <th className="py-3 px-4 text-right">Leads</th>
+                    <th className="py-3 px-4 text-right">CPL</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {campaigns.map((c) => {
+                    const mgd = managedByMetaId[c.meta_campaign_id];
+                    const isExpanded = expandedCampaignId === c.meta_campaign_id;
+                    return (
+                      <React.Fragment key={c.meta_campaign_id}>
+                        <tr className="hover:bg-[var(--bg-primary)]/40 transition-colors">
+                          <td className="py-3 px-4">
+                            <button
+                              type="button"
+                              onClick={() => setExpandedCampaignId(isExpanded ? null : c.meta_campaign_id)}
+                              className="inline-flex items-center gap-1.5 font-semibold text-[var(--text-primary)] cursor-pointer text-left"
+                            >
+                              <ChevronDownIcon className={`w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                              <span>{c.meta_campaign_name}</span>
+                            </button>
+                          </td>
+                          <td className="py-3 px-4 whitespace-nowrap">
+                            {mgd ? (
+                              <div className="flex items-center gap-2">
+                                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${mgd.status === 'ACTIVE' ? 'bg-[var(--status-success-bg)] text-[var(--status-success-text)] border-[var(--status-success-border)]' : 'bg-[var(--bg-primary)] text-[var(--text-muted)] border-[var(--border-subtle)]'}`}>
+                                  {mgd.status}
                                 </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingBudgetId(c.meta_campaign_id);
-                                    setBudgetDraft(String(mgd.daily_budget));
-                                  }}
-                                  className="font-mono text-[11px] text-[var(--text-secondary)] hover:underline cursor-pointer"
-                                >
-                                  ₹{Number(mgd.daily_budget).toLocaleString('en-IN')}/d
-                                </button>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="text-[11px] text-[var(--text-muted)]">External</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums text-[var(--text-primary)] whitespace-nowrap">
-                          ₹{Number(c.spend).toLocaleString('en-IN')}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums text-[var(--text-secondary)]">
-                          {Number(c.ctr).toFixed(2)}%
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-[var(--text-primary)]">
-                          {c.leads_count}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono tabular-nums text-[var(--text-primary)] whitespace-nowrap">
-                          ₹{Number(c.cost_per_lead).toLocaleString('en-IN')}
-                        </td>
-                        <td className="py-3 px-4 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
-                            {mgd && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    updateCampaignMutation.mutate({
-                                      metaCampaignId: c.meta_campaign_id,
-                                      payload: { status: mgd.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE' },
-                                    })
-                                  }
-                                  className="min-h-[30px] px-2 rounded-lg border border-[var(--border-default)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-                                  title={mgd.status === 'ACTIVE' ? 'Pause Campaign' : 'Resume Campaign'}
-                                >
-                                  {mgd.status === 'ACTIVE' ? <PauseIcon className="w-3.5 h-3.5" /> : <PlayIcon className="w-3.5 h-3.5" />}
-                                  {mgd.status === 'ACTIVE' ? 'Pause' : 'Resume'}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => duplicateMutation.mutate(c.meta_campaign_id)}
-                                  className="min-h-[30px] px-2 rounded-lg border border-[var(--border-default)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-                                  title="Duplicate Campaign"
-                                >
-                                  <DocumentDuplicateIcon className="w-3.5 h-3.5" />
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                      {isExpanded && (
-                        <tr className="bg-[var(--bg-primary)]/60">
-                          <td colSpan={7} className="px-6 py-3">
-                            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                              Ad / Creative Breakdown
-                            </div>
-                            {adInsightsQuery.isLoading ? (
-                              <span className="text-xs text-[var(--text-muted)]">Loading ads...</span>
-                            ) : (adInsightsQuery.data?.ads || []).length === 0 ? (
-                              <span className="text-xs text-[var(--text-muted)]">No ad-level insights yet for this campaign.</span>
-                            ) : (
-                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                                {(adInsightsQuery.data?.ads || []).map((ad) => (
-                                  <div key={ad.ad_id} className="p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs space-y-1">
-                                    <div className="font-semibold text-[var(--text-primary)] truncate">{ad.ad_name}</div>
-                                    <div className="flex justify-between font-mono text-[11px] text-[var(--text-secondary)]">
-                                      <span>Spend: ₹{Number(ad.spend || 0).toLocaleString('en-IN')}</span>
-                                      <span>Clicks: {ad.clicks || 0}</span>
-                                    </div>
-                                  </div>
-                                ))}
+                                {editingBudgetId === c.meta_campaign_id ? (
+                                  <span className="inline-flex items-center gap-1">
+                                    <input type="number" value={budgetDraft} onChange={(e) => setBudgetDraft(e.target.value)} className="w-20 px-1.5 py-0.5 rounded border border-[var(--border-default)] bg-[var(--bg-primary)] font-mono" />
+                                    <button type="button" onClick={() => updateCampaignMutation.mutate({ metaCampaignId: c.meta_campaign_id, payload: { daily_budget: budgetDraft } })} className="text-[11px] font-bold text-[var(--accent-primary)] cursor-pointer">Save</button>
+                                  </span>
+                                ) : (
+                                  <button type="button" onClick={() => { setEditingBudgetId(c.meta_campaign_id); setBudgetDraft(String(mgd.daily_budget)); }} className="font-mono text-[11px] text-[var(--text-secondary)] hover:underline cursor-pointer">
+                                    ₹{Number(mgd.daily_budget).toLocaleString('en-IN')}/d
+                                  </button>
+                                )}
                               </div>
-                            )}
+                            ) : <span className="text-[11px] text-[var(--text-muted)]">External</span>}
+                          </td>
+                          <td className="py-3 px-4 text-right font-mono tabular-nums">₹{Number(c.spend).toLocaleString('en-IN')}</td>
+                          <td className="py-3 px-4 text-right font-mono tabular-nums">{Number(c.ctr).toFixed(2)}%</td>
+                          <td className="py-3 px-4 text-right font-mono tabular-nums font-bold">{c.leads_count}</td>
+                          <td className="py-3 px-4 text-right font-mono tabular-nums">₹{Number(c.cost_per_lead).toLocaleString('en-IN')}</td>
+                          <td className="py-3 px-4 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1.5">
+                              {mgd && (
+                                <>
+                                  <button type="button" onClick={() => updateCampaignMutation.mutate({ metaCampaignId: c.meta_campaign_id, payload: { status: mgd.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE' } })} className="min-h-[30px] px-2 rounded-lg border border-[var(--border-default)] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer">
+                                    {mgd.status === 'ACTIVE' ? <PauseIcon className="w-3.5 h-3.5" /> : <PlayIcon className="w-3.5 h-3.5" />}
+                                    {mgd.status === 'ACTIVE' ? 'Pause' : 'Resume'}
+                                  </button>
+                                  <button type="button" onClick={() => duplicateMutation.mutate(c.meta_campaign_id)} className="min-h-[30px] px-2 rounded-lg border border-[var(--border-default)] text-[11px] font-semibold inline-flex items-center cursor-pointer" title="Duplicate">
+                                    <DocumentDuplicateIcon className="w-3.5 h-3.5" />
+                                  </button>
+                                </>
+                              )}
+                              <a href={getMetaCampaignUrl(mgd?.ad_account_id || primaryActId, c.meta_campaign_id)} target="_blank" rel="noreferrer" className="min-h-[30px] px-2 rounded-lg border border-[var(--border-default)] text-[11px] font-semibold inline-flex items-center gap-1" title="Open in Meta Ads Manager">
+                                <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
+                              </a>
+                            </div>
                           </td>
                         </tr>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        {isExpanded && (
+                          <tr className="bg-[var(--bg-primary)]/60">
+                            <td colSpan={7} className="px-6 py-3">
+                              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-muted)] mb-2">Ad / Creative Breakdown</div>
+                              {adInsightsQuery.isLoading ? (
+                                <span className="text-xs text-[var(--text-muted)]">Loading ads...</span>
+                              ) : (adInsightsQuery.data?.ads || []).length === 0 ? (
+                                <span className="text-xs text-[var(--text-muted)]">No ad-level insights yet.</span>
+                              ) : (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                                  {(adInsightsQuery.data?.ads || []).map((ad) => (
+                                    <div key={ad.ad_id} className="p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs flex items-center justify-between gap-2">
+                                      <div className="min-w-0">
+                                        <div className="font-semibold text-[var(--text-primary)] truncate">{ad.ad_name}</div>
+                                        <div className="font-mono text-[11px] text-[var(--text-secondary)]">₹{Number(ad.spend || 0).toLocaleString('en-IN')} · {ad.clicks || 0} clicks</div>
+                                      </div>
+                                      <a href={getMetaAdUrl(primaryActId, ad.ad_id)} target="_blank" rel="noreferrer" className="shrink-0 p-1.5 rounded-lg border border-[var(--border-default)]" title="Open Ad in Meta">
+                                        <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
+                                      </a>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )
+        )}
+
+        {levelTab === 'adsets' && (
+          adSetsQuery.isLoading ? (
+            <div className="p-8 text-center text-xs text-[var(--text-muted)]">Loading Ad Sets...</div>
+          ) : adSets.length === 0 ? (
+            <div className="p-10 text-center text-xs text-[var(--text-muted)]">No Ad Sets found on this Ad Account yet.</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-[var(--bg-primary)] text-[var(--text-muted)] uppercase text-[10px]">
+                  <tr>
+                    <th className="py-3 px-4">Ad Set Name</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4">Goal</th>
+                    <th className="py-3 px-4 text-right">Daily Budget</th>
+                    <th className="py-3 px-4 text-right">Open in Meta</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {adSets.map((a) => (
+                    <tr key={a.id}>
+                      <td className="py-3 px-4 font-semibold text-[var(--text-primary)]">{a.name}</td>
+                      <td className="py-3 px-4">{a.effective_status || a.status}</td>
+                      <td className="py-3 px-4 font-mono text-[var(--text-secondary)]">{a.optimization_goal}</td>
+                      <td className="py-3 px-4 text-right font-mono tabular-nums">{a.daily_budget ? `₹${(Number(a.daily_budget) / 100).toLocaleString('en-IN')}` : 'CBO'}</td>
+                      <td className="py-3 px-4 text-right">
+                        <a href={getMetaAdSetUrl(adSetsQuery.data?.ad_account_id || primaryActId, a.id)} target="_blank" rel="noreferrer" className="min-h-[30px] px-2.5 rounded-lg border border-[var(--border-default)] inline-flex items-center gap-1 text-[11px] font-semibold">
+                          Meta <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        )}
+
+        {levelTab === 'ads' && (
+          adsQuery.isLoading ? (
+            <div className="p-8 text-center text-xs text-[var(--text-muted)]">Loading Ads &amp; Creatives...</div>
+          ) : ads.length === 0 ? (
+            <div className="p-10 text-center text-xs text-[var(--text-muted)]">No Ads found on this Ad Account yet.</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-[var(--bg-primary)] text-[var(--text-muted)] uppercase text-[10px]">
+                  <tr>
+                    <th className="py-3 px-4">Ad &amp; Creative</th>
+                    <th className="py-3 px-4">Headline</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">Open in Meta</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {ads.map((ad) => (
+                    <tr key={ad.id}>
+                      <td className="py-3 px-4 font-semibold text-[var(--text-primary)]">{ad.name}</td>
+                      <td className="py-3 px-4 text-[var(--text-secondary)] truncate max-w-[260px]">{ad.creative?.title || ad.creative?.body || '—'}</td>
+                      <td className="py-3 px-4">{ad.effective_status || ad.status}</td>
+                      <td className="py-3 px-4 text-right">
+                        <a href={getMetaAdUrl(adsQuery.data?.ad_account_id || primaryActId, ad.id)} target="_blank" rel="noreferrer" className="min-h-[30px] px-2.5 rounded-lg border border-[var(--border-default)] inline-flex items-center gap-1 text-[11px] font-semibold">
+                          Meta <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
         )}
       </div>
-
-      {createOpen && (
-        <CreateAdCampaignModal
-          isOpen={createOpen}
-          onClose={() => setCreateOpen(false)}
-          connections={allConnections}
-        />
-      )}
     </div>
   );
 }

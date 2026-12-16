@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  ArrowTopRightOnSquareIcon,
   ExclamationTriangleIcon,
   LockClosedIcon,
   PencilSquareIcon,
@@ -11,6 +12,7 @@ import {
   XMarkIcon,
 } from '@heroicons/react/24/outline';
 import { crmApi } from '../../api/crm';
+import { getMetaAdUrl } from '../../utils/metaDeepLinks';
 import {
   CRM_MOTION,
   TAP_FEEDBACK,
@@ -234,6 +236,39 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
                   );
                 })}
               </div>
+              {deal.custom_data?.meta_ads && (
+                <div className="mt-3 p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-[#1877F2]/10 text-[#1877F2]">
+                      Meta · {deal.custom_data.meta_ads.campaign_name || 'Meta Lead Ad'}
+                    </span>
+                    {deal.custom_data.meta_ads.ad_name && (
+                      <div className="text-[11px] text-[var(--text-muted)] mt-1 truncate">
+                        Ad: {deal.custom_data.meta_ads.ad_name}
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {deal.custom_data.meta_ads.ad_id && (
+                      <a
+                        href={getMetaAdUrl('', deal.custom_data.meta_ads.ad_id)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="min-h-[36px] px-2.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] font-semibold inline-flex items-center gap-1 hover:border-[var(--accent-primary)]/60"
+                      >
+                        <span>Open Ad in Meta</span>
+                        <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                    <Link
+                      to={`/crm/ads/meta/studio?audience_stage=${encodeURIComponent(deal.stage_name || '')}`}
+                      className="min-h-[36px] px-2.5 rounded-lg bg-[#1877F2] text-white text-[11px] font-semibold inline-flex items-center"
+                    >
+                      Retarget This Stage
+                    </Link>
+                  </div>
+                </div>
+              )}
             </div>
 
             {editing && (
