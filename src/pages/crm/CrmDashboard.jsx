@@ -76,6 +76,7 @@ export default function CrmDashboard() {
   const uniqueLeadDispositions = overviewQuery.data?.unique_lead_dispositions || [];
   const metricDefs = overviewQuery.data?.metric_definitions || {};
   const dispositions = dispositionMode === 'unique' ? uniqueLeadDispositions : callDispositions;
+  const metaRoi = overviewQuery.data?.meta_ads_roi || {};
   const forecast = forecastQuery.data || {};
   const leaderboard = leaderboardQuery.data?.leaderboard || [];
 
@@ -228,6 +229,46 @@ export default function CrmDashboard() {
           </div>
         </motion.div>
       </div>
+
+      {/* Meta Ads ROI Strip (only shown when Meta spend or attributed deals exist) */}
+      {metaRoi.has_data && (
+        <div className="p-4 sm:p-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-[#1877F2]/10 text-[#1877F2] shrink-0">
+              Meta Ads ROI
+            </span>
+            <span className="text-xs text-[var(--text-muted)] truncate">
+              {metaRoi.meta_deals_count || 0} attributed deals · {metaRoi.meta_won_count || 0} won
+            </span>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 text-xs">
+            <div>
+              <div className="text-[11px] text-[var(--text-muted)]">Ad Spend (30D)</div>
+              <div className="font-mono font-tabular font-bold text-sm text-[var(--text-primary)]">{formatInr(metaRoi.spend)}</div>
+            </div>
+            <div>
+              <div className="text-[11px] text-[var(--text-muted)]">Won Pipeline</div>
+              <div className="font-mono font-tabular font-bold text-sm text-[var(--text-primary)]">
+                {formatInr(metaRoi.won_revenue)} <span className="text-[11px] text-[var(--status-success)]">({metaRoi.won_roas ?? 0}x)</span>
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] text-[var(--text-muted)]">Cash Collected</div>
+              <div className="font-mono font-tabular font-bold text-sm text-[var(--text-primary)]">
+                {formatInr(metaRoi.cash_collected)} <span className="text-[11px] text-[var(--accent-primary)]">({metaRoi.cash_roas ?? 0}x)</span>
+              </div>
+            </div>
+            <div className="flex items-center sm:justify-end">
+              <Link
+                to="/crm/ads/meta/campaigns"
+                className="min-h-[44px] px-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-xs font-semibold text-[var(--accent-primary)] inline-flex items-center gap-1.5 hover:border-[var(--accent-primary)]/60 transition-colors"
+              >
+                <span>Open Meta Ads</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ML Forecast & Stage Funnel */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">

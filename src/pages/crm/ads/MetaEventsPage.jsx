@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BoltIcon } from '@heroicons/react/24/outline';
+import { ArrowTopRightOnSquareIcon, BoltIcon } from '@heroicons/react/24/outline';
 import { crmApi } from '../../../api/crm';
 import MetaDevBanner, { UnderDevBadge } from '../../../components/crm/MetaDevBanner';
+import { getMetaPixelUrl } from '../../../utils/metaDeepLinks';
 
 export default function MetaEventsPage() {
   const queryClient = useQueryClient();
@@ -63,6 +64,14 @@ export default function MetaEventsPage() {
               {t.label}
             </button>
           ))}
+          <a
+            href={getMetaPixelUrl()}
+            target="_blank"
+            rel="noreferrer"
+            className="min-h-[34px] px-3 rounded-lg text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1"
+          >
+            Events Manager <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
+          </a>
         </div>
       </div>
 
