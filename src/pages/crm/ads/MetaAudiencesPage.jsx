@@ -1,13 +1,24 @@
 import React from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { UserGroupIcon } from '@heroicons/react/24/outline';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { SparklesIcon, UserGroupIcon } from '@heroicons/react/24/outline';
+import { toast } from 'react-toastify';
 import { crmApi } from '../../../api/crm';
 import MetaDevBanner, { UnderDevBadge } from '../../../components/crm/MetaDevBanner';
 
 export default function MetaAudiencesPage() {
+  const queryClient = useQueryClient();
   const audiencesQuery = useQuery({
     queryKey: ['crm', 'meta', 'audiences'],
     queryFn: crmApi.listMetaAudiences,
+  });
+
+  const lookalikeMutation = useMutation({
+    mutationFn: (audId) => crmApi.createLookalikeAudience(audId, { ratio: 0.01, country: 'IN' }),
+    onSuccess: () => {
+      toast.success('1% Lookalike Audience created on Meta!');
+      queryClient.invalidateQueries({ queryKey: ['crm', 'meta', 'audiences'] });
+    },
+    onError: (err) => toast.error(err?.response?.data?.detail || 'Could not create Lookalike Audience.'),
   });
 
   const audiences = audiencesQuery.data?.results || audiencesQuery.data || [];
@@ -43,6 +54,7 @@ export default function MetaAudiencesPage() {
                   <th className="py-3 px-4">Meta Audience ID</th>
                   <th className="py-3 px-4 text-right">Synced Members</th>
                   <th className="py-3 px-4 text-right">Last Updated</th>
+                  <th className="py-3 px-4 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
@@ -56,6 +68,19 @@ export default function MetaAudiencesPage() {
                     </td>
                     <td className="py-3 px-4 text-right text-[var(--text-muted)] whitespace-nowrap">
                       {aud.last_synced_at ? new Date(aud.last_synced_at).toLocaleString('en-IN') : '—'}
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      {!String(aud.stage_key || '').startsWith('lal_') && (
+                        <button
+                          type="button"
+                          disabled={lookalikeMutation.isPending}
+                          onClick={() => lookalikeMutation.mutate(aud.id)}
+                          className="min-h-[30px] px-2.5 rounded-lg bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <SparklesIcon className="w-3.5 h-3.5" />
+                          1% Lookalike
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}

@@ -108,9 +108,9 @@ export default function MetaAdsIntegrationPanel() {
   });
 
   const updatePixelMutation = useMutation({
-    mutationFn: ({ id, dataset_pixel_id }) => crmApi.updateMetaConnection(id, { dataset_pixel_id }),
+    mutationFn: ({ id, payload }) => crmApi.updateMetaConnection(id, payload),
     onSuccess: () => {
-      setNotice('Dataset / Pixel ID saved for Conversions API stage events.');
+      setNotice('Connection safety settings saved.');
       queryClient.invalidateQueries({ queryKey: ['crm', 'meta'] });
     },
   });
@@ -371,7 +371,7 @@ export default function MetaAdsIntegrationPanel() {
                       Default: {conn.target_campaign_name || conn.target_pipeline_name || 'Not set'}
                       {conn.ad_account_name ? ` · Ad Account: ${conn.ad_account_name}` : ''}
                     </p>
-                    <div className="flex items-center gap-2 pt-0.5">
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
                       <input
                         type="text"
                         defaultValue={conn.dataset_pixel_id || ''}
@@ -379,10 +379,23 @@ export default function MetaAdsIntegrationPanel() {
                         onBlur={(e) => {
                           const val = e.target.value.trim();
                           if (val !== (conn.dataset_pixel_id || '')) {
-                            updatePixelMutation.mutate({ id: conn.id, dataset_pixel_id: val });
+                            updatePixelMutation.mutate({ id: conn.id, payload: { dataset_pixel_id: val } });
                           }
                         }}
-                        className="w-48 min-h-[32px] px-2.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-primary)] text-[11px] font-mono text-[var(--text-primary)]"
+                        className="w-44 min-h-[32px] px-2.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-primary)] text-[11px] font-mono text-[var(--text-primary)]"
+                      />
+                      <input
+                        type="number"
+                        defaultValue={conn.max_daily_budget || 10000}
+                        placeholder="Max ₹/day cap"
+                        onBlur={(e) => {
+                          const val = e.target.value.trim();
+                          if (val && Number(val) !== Number(conn.max_daily_budget || 10000)) {
+                            updatePixelMutation.mutate({ id: conn.id, payload: { max_daily_budget: val } });
+                          }
+                        }}
+                        className="w-32 min-h-[32px] px-2.5 rounded-lg border border-[var(--border-default)] bg-[var(--bg-primary)] text-[11px] font-mono text-[var(--text-primary)]"
+                        title="Max daily budget safety cap (₹/day)"
                       />
                     </div>
                   </div>
