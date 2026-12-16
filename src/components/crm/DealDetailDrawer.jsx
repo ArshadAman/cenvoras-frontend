@@ -261,7 +261,7 @@ export default function DealDetailDrawer({ deal, stages = [], onClose, onMoveSta
                       </a>
                     )}
                     <Link
-                      to={`/crm/ads/meta/studio?audience_stage=${encodeURIComponent(deal.stage_name || '')}`}
+                      to={`/crm/ads/meta/campaigns/new?audience_stage=${encodeURIComponent(deal.stage_name || '')}`}
                       className="min-h-[36px] px-2.5 rounded-lg bg-[#1877F2] text-white text-[11px] font-semibold inline-flex items-center"
                     >
                       Retarget This Stage

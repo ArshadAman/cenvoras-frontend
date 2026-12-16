@@ -370,7 +370,7 @@ export default function CrmContacts() {
                         </a>
                       )}
                       <Link
-                        to="/crm/ads/meta/studio?audience_stage=contacts"
+                        to="/crm/ads/meta/campaigns/new?audience_stage=contacts"
                         className="min-h-[36px] px-2.5 rounded-lg bg-[#1877F2] text-white text-[11px] font-semibold inline-flex items-center"
                       >
                         Launch Retargeting Ad

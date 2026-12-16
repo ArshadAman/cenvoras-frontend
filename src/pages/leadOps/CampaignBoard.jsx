@@ -11,6 +11,7 @@ import {
   CheckCircleIcon,
   ChevronDownIcon,
   ChevronUpIcon,
+  CloudArrowDownIcon,
   CloudArrowUpIcon,
   Cog6ToothIcon,
   ExclamationTriangleIcon,
@@ -26,6 +27,7 @@ import {
   XCircleIcon,
 } from '@heroicons/react/24/outline';
 import { leadOpsApi } from '../../api/leadOps';
+import { crmApi } from '../../api/crm';
 import { getUserRole } from '../../utils/auth';
 import { getStaggerRowTransition, LEAD_OPS_SPRING } from '../../utils/motion';
 import { ListRowSkeleton } from '../../components/common/Skeletons';
@@ -162,6 +164,15 @@ export default function CampaignBoard() {
   const [manualDistMode, setManualDistMode] = useState('split');
   const [manualSingleEmpId, setManualSingleEmpId] = useState('');
   const [manualSplitCounts, setManualSplitCounts] = useState({});
+  const [sourceFilter, setSourceFilter] = useState('all');
+  const [showMetaFetchModal, setShowMetaFetchModal] = useState(false);
+  const [metaFetchForm, setMetaFetchForm] = useState({
+    connection_id: '',
+    form_id: '',
+    days: 30,
+    assignment_mode: 'round_robin',
+    assign_to_employee_id: '',
+  });
 
   const { data: campaign, isLoading: campLoading } = useQuery({
     queryKey: ['lead-ops-campaign', campaignId],
@@ -180,6 +191,7 @@ export default function CampaignBoard() {
       statusFilter,
       callbackOnly,
       callerFilter,
+      sourceFilter,
     ],
     queryFn: () =>
       leadOpsApi
@@ -191,9 +203,42 @@ export default function CampaignBoard() {
           ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
           ...(callbackOnly ? { outcome: 'callback' } : {}),
           ...(callerFilter ? { assigned_caller: callerFilter } : {}),
+          ...(sourceFilter !== 'all' ? { source: sourceFilter } : {}),
         })
         .then((r) => r.data),
     enabled: Boolean(campaignId),
+  });
+
+  const metaConnectionsQuery = useQuery({
+    queryKey: ['crm', 'meta', 'connections'],
+    queryFn: crmApi.listMetaConnections,
+    enabled: showMetaFetchModal,
+  });
+  const activeMetaConnections = (metaConnectionsQuery.data?.results || metaConnectionsQuery.data || []).filter(
+    (c) => c.status === 'active'
+  );
+  const selectedMetaConnId = metaFetchForm.connection_id || activeMetaConnections[0]?.id || '';
+  const metaFormsQuery = useQuery({
+    queryKey: ['crm', 'meta', 'forms', selectedMetaConnId],
+    queryFn: () => crmApi.getMetaConnectionForms(selectedMetaConnId),
+    enabled: showMetaFetchModal && Boolean(selectedMetaConnId),
+  });
+  const fetchMetaLeadsMutation = useMutation({
+    mutationFn: () =>
+      leadOpsApi.fetchMetaLeads(campaignId, {
+        connection_id: selectedMetaConnId,
+        form_id: metaFetchForm.form_id || '',
+        days: Number(metaFetchForm.days || 30),
+        assignment_mode: metaFetchForm.assignment_mode,
+        assign_to_employee_id:
+          metaFetchForm.assignment_mode === 'specific_rep' ? metaFetchForm.assign_to_employee_id : '',
+      }),
+    onSuccess: () => {
+      toast.success('Meta lead fetch queued! New leads will appear shortly.');
+      setShowMetaFetchModal(false);
+      queryClient.invalidateQueries({ queryKey: ['lead-ops-leads', campaignId] });
+    },
+    onError: (err) => toast.error(err?.response?.data?.error || 'Could not queue Meta lead fetch.'),
   });
 
   const { data: approvalsRaw } = useQuery({
@@ -547,6 +592,17 @@ export default function CampaignBoard() {
               </button>
             )}
 
+            {canDistribute && (
+              <button
+                type="button"
+                onClick={() => setShowMetaFetchModal(true)}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-full border border-[#1877F2]/40 bg-[#1877F2]/10 text-xs font-semibold text-[#1877F2] hover:bg-[#1877F2]/15 cursor-pointer"
+              >
+                <CloudArrowDownIcon className="w-4 h-4" />
+                <span>Fetch Meta Leads</span>
+              </button>
+            )}
+
             <PillCtaButton icon={CloudArrowUpIcon} onClick={() => setShowUploadModal(true)}>
               Upload Leads
             </PillCtaButton>
@@ -829,6 +885,28 @@ export default function CampaignBoard() {
                   >
                     Callbacks
                   </button>
+                  {[
+                    { id: 'all', label: 'All Sources' },
+                    { id: 'meta_ads', label: 'Meta Ads' },
+                    { id: 'Web Form', label: 'Web Forms' },
+                    { id: 'Excel Import', label: 'CSV' },
+                  ].map((src) => (
+                    <button
+                      key={src.id}
+                      type="button"
+                      onClick={() => {
+                        setSourceFilter(src.id);
+                        setPage(1);
+                      }}
+                      className={`min-h-[44px] px-3 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                        sourceFilter === src.id
+                          ? 'bg-[#1877F2]/15 text-[#1877F2] border-[#1877F2]/40'
+                          : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-default)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {src.label}
+                    </button>
+                  ))}
                 </div>
 
                 {/* Bulk Assign, Distribute Manually & Auto-Distribute */}
@@ -951,8 +1029,13 @@ export default function CampaignBoard() {
                               />
                             </td>
                             <td className="px-4 py-3 font-medium text-[var(--text-primary)]">
-                              <div className="flex items-center gap-2">
+                              <div className="flex items-center gap-2 flex-wrap">
                                 <span>{lead.name}</span>
+                                {(lead.source === 'meta_ads' || lead.metadata?.source === 'meta_ads') && (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[#1877F2]/10 text-[#1877F2]">
+                                    Meta · {lead.metadata?.campaign_name || lead.metadata?.ad_name || 'Lead Ad'}
+                                  </span>
+                                )}
                                 {lead.locked_by_manager && (
                                   <LockClosedIcon
                                     className="w-3.5 h-3.5 text-[var(--status-warning-text)]"
@@ -1968,6 +2051,112 @@ export default function CampaignBoard() {
               {manualDistributeMutation.isPending ? 'Distributing...' : 'Distribute Leads'}
             </button>
           </div>
+        </div>
+      </AppleModal>
+
+      <AppleModal
+        open={showMetaFetchModal}
+        onClose={() => setShowMetaFetchModal(false)}
+        title="Fetch Meta Instant Form Leads"
+        subtitle="Pull leads directly from your connected Facebook Page into this campaign with automatic deduplication"
+      >
+        <div className="space-y-4">
+          {activeMetaConnections.length === 0 ? (
+            <div className="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-xs text-[var(--text-muted)] space-y-2">
+              <p>No active Meta Page is connected yet.</p>
+              <Link to="/crm/settings?tab=integrations" className="text-[var(--accent-primary)] font-semibold hover:underline inline-block">
+                Connect Meta Ads in CRM Settings →
+              </Link>
+            </div>
+          ) : (
+            <>
+              <div>
+                <label className="form-label">Connected Facebook Page</label>
+                <select
+                  value={selectedMetaConnId}
+                  onChange={(e) => setMetaFetchForm((p) => ({ ...p, connection_id: e.target.value, form_id: '' }))}
+                  className="form-input min-h-[44px] text-xs"
+                >
+                  {activeMetaConnections.map((c) => (
+                    <option key={c.id} value={c.id}>{c.page_name || c.page_id}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="form-label">Instant Lead Form (Optional)</label>
+                <select
+                  value={metaFetchForm.form_id}
+                  onChange={(e) => setMetaFetchForm((p) => ({ ...p, form_id: e.target.value }))}
+                  className="form-input min-h-[44px] text-xs"
+                >
+                  <option value="">All Active Forms on Page</option>
+                  {(metaFormsQuery.data?.forms || metaFormsQuery.data?.results || []).map((f) => (
+                    <option key={f.id} value={f.id}>{f.name || f.id}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="form-label">Timeframe</label>
+                  <select
+                    value={metaFetchForm.days}
+                    onChange={(e) => setMetaFetchForm((p) => ({ ...p, days: Number(e.target.value) }))}
+                    className="form-input min-h-[44px] text-xs"
+                  >
+                    <option value={30}>Last 30 Days</option>
+                    <option value={90}>Last 90 Days</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="form-label">Auto-Assignment</label>
+                  <select
+                    value={metaFetchForm.assignment_mode}
+                    onChange={(e) => setMetaFetchForm((p) => ({ ...p, assignment_mode: e.target.value }))}
+                    className="form-input min-h-[44px] text-xs"
+                  >
+                    <option value="round_robin">Round-Robin Group</option>
+                    <option value="specific_rep">Specific Rep</option>
+                    <option value="unassigned">Leave Unassigned</option>
+                  </select>
+                </div>
+              </div>
+              {metaFetchForm.assignment_mode === 'specific_rep' && (
+                <div>
+                  <label className="form-label">Assign Leads To</label>
+                  <select
+                    value={metaFetchForm.assign_to_employee_id}
+                    onChange={(e) => setMetaFetchForm((p) => ({ ...p, assign_to_employee_id: e.target.value }))}
+                    className="form-input min-h-[44px] text-xs"
+                  >
+                    <option value="">Select rep...</option>
+                    {groupMembers.map((m) => (
+                      <option key={m.id} value={m.id}>{m.full_name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div className="flex justify-end gap-2 pt-3 border-t border-[var(--border-subtle)]">
+                <button
+                  type="button"
+                  onClick={() => setShowMetaFetchModal(false)}
+                  className="min-h-[44px] px-4 rounded-xl border border-[var(--border-default)] text-sm font-semibold text-[var(--text-secondary)] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    fetchMetaLeadsMutation.isPending ||
+                    (metaFetchForm.assignment_mode === 'specific_rep' && !metaFetchForm.assign_to_employee_id)
+                  }
+                  onClick={() => fetchMetaLeadsMutation.mutate()}
+                  className="min-h-[44px] px-5 rounded-xl bg-[#1877F2] text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
+                >
+                  {fetchMetaLeadsMutation.isPending ? 'Fetching...' : 'Fetch Meta Leads'}
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </AppleModal>
 
