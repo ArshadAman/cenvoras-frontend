@@ -14,6 +14,7 @@ import {
 import { toast } from 'react-toastify';
 import { crmApi } from '../../../api/crm';
 import MetaDevBanner, { UnderDevBadge } from '../../../components/crm/MetaDevBanner';
+import MetaLeadTosAlert, { showMetaErrorToast } from '../../../components/crm/MetaLeadTosAlert';
 import { getMetaCampaignUrl } from '../../../utils/metaDeepLinks';
 
 const OBJECTIVES = [
@@ -74,6 +75,7 @@ export default function MetaCampaignStudioPage() {
   const [selectedNode, setSelectedNode] = useState({ type: 'campaign' }); // campaign | adset | ad
   const [idemKey] = useState(() => `studio_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
   const [launched, setLaunched] = useState(null);
+  const [leadTosError, setLeadTosError] = useState('');
 
   const [campaign, setCampaign] = useState({
     connectionId: '',
@@ -178,7 +180,7 @@ export default function MetaCampaignStudioPage() {
       setInlineFormOpen(false);
       queryClient.invalidateQueries({ queryKey: ['crm', 'meta', 'forms', activeConn?.id] });
     },
-    onError: (err) => toast.error(err?.response?.data?.detail || 'Could not create Lead Form.'),
+    onError: (err) => showMetaErrorToast(err, 'Could not create Lead Form.', setLeadTosError),
   });
 
   const launchMutation = useMutation({
@@ -227,7 +229,7 @@ export default function MetaCampaignStudioPage() {
       toast.success('Campaign created safely (PAUSED)!');
       queryClient.invalidateQueries({ queryKey: ['crm', 'meta'] });
     },
-    onError: (err) => toast.error(err?.response?.data?.detail || 'Launch failed.'),
+    onError: (err) => showMetaErrorToast(err, 'Launch failed.', setLeadTosError),
   });
 
   const activateMutation = useMutation({
@@ -236,7 +238,7 @@ export default function MetaCampaignStudioPage() {
       toast.success('Campaign is now LIVE!');
       navigate('/crm/ads/meta/campaigns');
     },
-    onError: (err) => toast.error(err?.response?.data?.detail || 'Could not activate campaign.'),
+    onError: (err) => showMetaErrorToast(err, 'Could not activate campaign.', setLeadTosError),
   });
 
   const updateAdSet = (idx, patch) => {
@@ -291,6 +293,7 @@ export default function MetaCampaignStudioPage() {
   return (
     <div className="space-y-5">
       <MetaDevBanner />
+      <MetaLeadTosAlert message={leadTosError} onDismiss={() => setLeadTosError('')} />
 
       {/* Top Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">

@@ -14,6 +14,7 @@ import {
 import { toast } from 'react-toastify';
 import { crmApi } from '../../../api/crm';
 import MetaDevBanner, { UnderDevBadge } from '../../../components/crm/MetaDevBanner';
+import { showMetaErrorToast } from '../../../components/crm/MetaLeadTosAlert';
 import { getMetaAdSetUrl, getMetaAdUrl, getMetaCampaignUrl } from '../../../utils/metaDeepLinks';
 
 const RANGES = [7, 30, 90];
@@ -85,7 +86,7 @@ export default function MetaCampaignsPage() {
       setEditingBudgetId(null);
       queryClient.invalidateQueries({ queryKey: ['crm', 'meta'] });
     },
-    onError: (err) => toast.error(err?.response?.data?.detail || 'Could not update.'),
+    onError: (err) => showMetaErrorToast(err, 'Could not update.'),
   });
 
   const duplicateMutation = useMutation({
@@ -94,7 +95,7 @@ export default function MetaCampaignsPage() {
       toast.success('Campaign duplicated (PAUSED).');
       queryClient.invalidateQueries({ queryKey: ['crm', 'meta'] });
     },
-    onError: (err) => toast.error(err?.response?.data?.detail || 'Could not duplicate campaign.'),
+    onError: (err) => showMetaErrorToast(err, 'Could not duplicate campaign.'),
   });
 
   const summary = summaryQuery.data || {};
