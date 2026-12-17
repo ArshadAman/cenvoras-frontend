@@ -41,21 +41,28 @@ export default function CrmDashboard() {
   const settingsQuery = useQuery({
     queryKey: ['crm', 'settings'],
     queryFn: crmApi.getSettings,
+    staleTime: 60_000,
   });
 
   const overviewQuery = useQuery({
     queryKey: ['crm', 'analytics', 'overview', range],
     queryFn: () => crmApi.getAnalyticsOverview(range, false),
+    staleTime: 60_000,
+    retry: 1,
   });
 
   const forecastQuery = useQuery({
     queryKey: ['crm', 'analytics', 'forecast'],
     queryFn: crmApi.getRevenueForecast,
+    staleTime: 60_000,
+    retry: 1,
   });
 
   const leaderboardQuery = useQuery({
     queryKey: ['crm', 'analytics', 'leaderboard', range],
     queryFn: () => crmApi.getRepLeaderboard(range),
+    staleTime: 60_000,
+    retry: 1,
   });
 
   if (settingsQuery.data && settingsQuery.data.onboarding_completed === false) {
@@ -230,15 +237,15 @@ export default function CrmDashboard() {
         </motion.div>
       </div>
 
-      {/* Meta Ads ROI Strip (only shown when Meta spend or attributed deals exist) */}
-      {metaRoi.has_data && (
+      {/* Meta Ads ROI Strip (only shown when Meta connection or attributed data exists) */}
+      {(metaRoi.has_connection || metaRoi.has_data) && (
         <div className="p-4 sm:p-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <span className="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-[#1877F2]/10 text-[#1877F2] shrink-0">
               Meta Ads ROI
             </span>
             <span className="text-xs text-[var(--text-muted)] truncate">
-              {metaRoi.meta_deals_count || 0} attributed deals · {metaRoi.meta_won_count || 0} won
+              {metaRoi.leads || 0} Meta leads
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 text-xs">
