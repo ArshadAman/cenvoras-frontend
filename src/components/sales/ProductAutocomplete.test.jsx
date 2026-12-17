@@ -8,6 +8,7 @@ import { ProductAutocomplete } from './SalesForm';
 vi.mock('../../api/sales', () => ({
   createSalesInvoice: vi.fn(),
   updateSalesInvoice: vi.fn(),
+  getSalesInvoice: vi.fn(),
   getProducts: vi.fn().mockResolvedValue([]),
   getNextInvoiceNumber: vi.fn(),
 }));
