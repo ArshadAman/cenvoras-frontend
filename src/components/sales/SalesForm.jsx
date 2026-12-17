@@ -3,7 +3,11 @@ import { triggerMilestone } from '../motion/milestoneBus';
 import React, { useEffect, useRef, useState, useMemo } from "react";
 import { Formik, Form, Field, FieldArray, ErrorMessage } from "formik";
 import * as Yup from "yup";
-import { createSalesInvoice, updateSalesInvoice, getProducts, getNextInvoiceNumber } from "../../api/sales";
+import { createSalesInvoice, updateSalesInvoice, getSalesInvoice, getProducts, getNextInvoiceNumber } from "../../api/sales";
+import { getQuotation } from "../../api/quotation";
+import { getSalesOrder } from "../../api/sales_order";
+import { getDeliveryChallan } from "../../api/delivery_challan";
+import { FormSkeleton } from "../common/Skeletons";
 import { getCustomers, patchCustomer } from "../../api/customers";
 import { hasShippingBillingDifference, normalizeAddressText, shouldAutoSelectBillToShipToOnInit, isGstinStateMatch } from "../../utils/shipping";
 import { createProduct, patchProduct } from "../../api/inventory";
@@ -1029,29 +1033,69 @@ export default function SalesForm({
   forceDraft = false,
   createDocument = createSalesInvoice,
   updateDocument = updateSalesInvoice,
+  fetchDocument = null,
   getNextNumber = getNextInvoiceNumber,
   finalSubmitStatus = 'final',
   aiDraftData = null,
   onSaved = null,
   readOnly = false,
 }) {
+  const queryClient = useQueryClient();
   const isQuotation = documentType === "quotation";
   const isDeliveryChallan = documentType === "delivery_challan";
   const isSalesOrder = documentType === "sales_order";
   const isLocked = Boolean(readOnly);
+  const isEdit = !!editData && !!editData.id;
+
+  const detailQueryKey = isDeliveryChallan
+    ? "deliveryChallan"
+    : isQuotation
+    ? "quotation"
+    : isSalesOrder
+    ? "salesOrder"
+    : "salesInvoice";
+
+  const fetchDetailFn = fetchDocument || (
+    isDeliveryChallan
+      ? getDeliveryChallan
+      : isQuotation
+      ? getQuotation
+      : isSalesOrder
+      ? getSalesOrder
+      : getSalesInvoice
+  );
+
+  // Fetch full document details when editing so line items and totals are always populated
+  // even when the list endpoint/row omits nested items.
+  const { data: detailData, isLoading: isDetailLoading } = useQuery({
+    queryKey: [detailQueryKey, editData?.id],
+    queryFn: () => fetchDetailFn(editData.id),
+    enabled: Boolean(isOpen && editData?.id),
+    staleTime: 0,
+  });
+
+  const resolvedEditData = useMemo(
+    () => (detailData ? { ...editData, ...detailData } : editData),
+    [editData, detailData]
+  );
+
+  const isWaitingForDetail = Boolean(
+    isEdit && isDetailLoading && !(editData?.items && editData.items.length > 0)
+  );
+
   const hasLinkedSalesOrder = Boolean(
-    isQuotation && (editData?.status === 'converted' || editData?.status === 'partially_converted')
+    isQuotation && (resolvedEditData?.status === 'converted' || resolvedEditData?.status === 'partially_converted')
   );
   const protectedItemQtyById = useMemo(() => {
     const map = {};
     if (!hasLinkedSalesOrder) return map;
-    (editData?.items || []).forEach((item) => {
+    (resolvedEditData?.items || []).forEach((item) => {
       const isNote = item.row_type === 'note' || (!item.product && !!item.description);
       if (isNote || item.id == null || item.id === '') return;
       map[String(item.id)] = Number(item.quantity) || 0;
     });
     return map;
-  }, [hasLinkedSalesOrder, editData?.items]);
+  }, [hasLinkedSalesOrder, resolvedEditData?.items]);
   const getProtectedMinQty = (item) => {
     if (!item?.id) return 0;
     const minQty = protectedItemQtyById[String(item.id)];
@@ -1082,8 +1126,6 @@ export default function SalesForm({
       toast.info(`Saving ${isSalesOrder ? 'Sales Order' : isDeliveryChallan ? 'Delivery Challan' : isQuotation ? 'Quotation' : 'Invoice'}...`);
     },
   });
-  const queryClient = useQueryClient();
-  const isEdit = !!editData && !!editData.id;
   const formikRef = React.useRef(null);
   const itemsGridRef = React.useRef(null);
   const submitActionRef = React.useRef(forceDraft ? 'draft' : 'final');
@@ -1144,9 +1186,9 @@ export default function SalesForm({
 
   useEffect(() => {
     if (!isOpen) return;
-    const existingRoundOff = Number(editData?.round_off || 0);
+    const existingRoundOff = Number(resolvedEditData?.round_off || 0);
     setRoundOffApplied(existingRoundOff !== 0);
-  }, [isOpen, editData?.id, editData?.round_off]);
+  }, [isOpen, resolvedEditData?.id, resolvedEditData?.round_off]);
 
   // Round half up to the rupee on whole paise (avoids float error such as 1157.5 -> 1157.4999).
   const computeRoundedTotal = (amount) => {
@@ -1197,8 +1239,13 @@ export default function SalesForm({
   
   // State to track selected warehouse for stock filtering
   const [selectedWarehouseId, setSelectedWarehouseId] = useState(
-    typeof editData?.warehouse === 'object' ? editData.warehouse?.id : (editData?.warehouse || "")
+    typeof resolvedEditData?.warehouse === 'object' ? resolvedEditData.warehouse?.id : (resolvedEditData?.warehouse || "")
   );
+
+  useEffect(() => {
+    const wh = typeof resolvedEditData?.warehouse === 'object' ? resolvedEditData.warehouse?.id : (resolvedEditData?.warehouse || "");
+    setSelectedWarehouseId(wh);
+  }, [resolvedEditData?.warehouse]);
 
   const { data: stockPointsResult } = useQuery({
     queryKey: ["stockPoints", selectedWarehouseId],
@@ -1558,7 +1605,7 @@ export default function SalesForm({
 
   // Auto-focus removed: It scrolled the user to the bottom of the form which was disorienting
   
-  const storedDocNumber = editData?.order_number || editData?.quotation_number || editData?.invoice_number || editData?.challan_number || "";
+  const storedDocNumber = resolvedEditData?.order_number || resolvedEditData?.quotation_number || resolvedEditData?.invoice_number || resolvedEditData?.challan_number || "";
   const storedIsPlaceholder = !storedDocNumber || /^(DFT-|D-QT-|D-DC-|D-SO-|D-PO-|D-BILL-|D-CN-|D-DN-|PB-DRAFT-)/i.test(storedDocNumber);
 
   // Preview only — never write into Formik on open (avoids burning INV-### on drafts)
@@ -1745,71 +1792,71 @@ export default function SalesForm({
   };
 
   const initialValues = useMemo(() => {
-    const rawInvoiceDate = editData?.invoice_date || editData?.quotation_date || editData?.challan_date || editData?.date;
+    const rawInvoiceDate = resolvedEditData?.invoice_date || resolvedEditData?.quotation_date || resolvedEditData?.challan_date || resolvedEditData?.date;
     const parsedInvoiceDate = safeDateStr(rawInvoiceDate) || getTodayKolkata();
-    const editBillingAddr = editData?.customer_address || aiDraftData?.customer_address || "";
-    const editShippingAddr = editData?.delivery_address || aiDraftData?.delivery_address || "";
-    const rawEditPos = editData?.place_of_supply || aiDraftData?.place_of_supply || "";
+    const editBillingAddr = resolvedEditData?.customer_address || aiDraftData?.customer_address || "";
+    const editShippingAddr = resolvedEditData?.delivery_address || aiDraftData?.delivery_address || "";
+    const rawEditPos = resolvedEditData?.place_of_supply || aiDraftData?.place_of_supply || "";
     const editPos = stateToCode(rawEditPos) || rawEditPos;
-    const editCustId = editData?.customer_details?.id || editData?.customer?.id || editData?.customer || null;
+    const editCustId = resolvedEditData?.customer_details?.id || resolvedEditData?.customer?.id || resolvedEditData?.customer || null;
     const matchedInitCust = (customers || []).find(
       (c) =>
         (editCustId && String(c.id) === String(editCustId)) ||
-        (editData?.customer_name &&
-          c.name?.trim().toLowerCase() === editData.customer_name?.trim().toLowerCase())
+        (resolvedEditData?.customer_name &&
+          c.name?.trim().toLowerCase() === resolvedEditData.customer_name?.trim().toLowerCase())
     );
     const editDefaultPos =
       customerPosCode(
         matchedInitCust || {
-          gstin: editData?.customer_details?.gstin || editData?.customer_gstin || aiDraftData?.customer_gstin || "",
+          gstin: resolvedEditData?.customer_details?.gstin || resolvedEditData?.customer_gstin || aiDraftData?.customer_gstin || "",
           address: editBillingAddr,
-          state: editData?.customer_details?.state,
+          state: resolvedEditData?.customer_details?.state,
         }
       ) || "";
 
     return {
       // Required fields
-      customer_name: editData?.customer_name || aiDraftData?.customer_name || "",
+      customer_name: resolvedEditData?.customer_name || aiDraftData?.customer_name || "",
       // Use fetched next number or edit data
-      invoice_number: editData?.order_number || editData?.quotation_number || editData?.invoice_number || editData?.challan_number || "",
+      invoice_number: resolvedEditData?.order_number || resolvedEditData?.quotation_number || resolvedEditData?.invoice_number || resolvedEditData?.challan_number || "",
       invoice_date: parsedInvoiceDate,
       
       // Optional customer fields (for Customer record creation)
       customer: editCustId,
-      customer_email: editData?.customer_email || aiDraftData?.customer_email || "",
-      customer_phone: editData?.customer_phone || aiDraftData?.customer_phone || "",
+      customer_email: resolvedEditData?.customer_email || aiDraftData?.customer_email || "",
+      customer_phone: resolvedEditData?.customer_phone || aiDraftData?.customer_phone || "",
       customer_address: editBillingAddr,
-      customer_gstin: editData?.customer_details?.gstin || editData?.customer_gstin || aiDraftData?.customer_gstin || "",
+      customer_gstin: resolvedEditData?.customer_details?.gstin || resolvedEditData?.customer_gstin || aiDraftData?.customer_gstin || "",
       delivery_address: editShippingAddr,
-      vehicle_number: editData?.vehicle_number || "",
-      transport_mode: editData?.transport_mode || "",
-      eway_bill_number: editData?.eway_bill_number || "",
+      vehicle_number: resolvedEditData?.vehicle_number || "",
+      transport_mode: resolvedEditData?.transport_mode || "",
+      eway_bill_number: resolvedEditData?.eway_bill_number || "",
       
       // Optional invoice fields
-      due_date: safeDateStr(editData?.due_date),
-      po_number: editData?.po_number || "",
-      po_date: safeDateStr(editData?.po_date),
-      challan_number: editData?.challan_number || "",
-      challan_date: safeDateStr(editData?.challan_date),
+      due_date: safeDateStr(resolvedEditData?.due_date),
+      po_number: resolvedEditData?.po_number || "",
+      po_date: safeDateStr(resolvedEditData?.po_date),
+      challan_number: resolvedEditData?.challan_number || "",
+      challan_date: safeDateStr(resolvedEditData?.challan_date),
       delivery_challans: (() => {
-        if (Array.isArray(editData?.delivery_challans) && editData.delivery_challans.length > 0) {
-          return editData.delivery_challans
+        if (Array.isArray(resolvedEditData?.delivery_challans) && resolvedEditData.delivery_challans.length > 0) {
+          return resolvedEditData.delivery_challans
             .map((c) => ({
               challan_number: c.challan_number || "",
               challan_date: safeDateStr(c.challan_date) || "",
             }))
             .filter((c) => c.challan_number.trim());
         }
-        if (editData?.challan_number) {
-          const numbers = String(editData.challan_number).split(",").map((s) => s.trim()).filter(Boolean);
+        if (resolvedEditData?.challan_number) {
+          const numbers = String(resolvedEditData.challan_number).split(",").map((s) => s.trim()).filter(Boolean);
           return numbers.map((num) => ({
             challan_number: num,
-            challan_date: safeDateStr(editData.challan_date) || "",
+            challan_date: safeDateStr(resolvedEditData.challan_date) || "",
           }));
         }
         return [];
       })(),
-      gst_treatment: editData?.gst_treatment || "registered",
+      gst_treatment: resolvedEditData?.gst_treatment || "registered",
       place_of_supply: editPos,
       // Auto-select Bill-to-ship-to when billing & shipping differ (respecting pre-existing inter-state POS override on edit).
       bill_to_ship_to: isEdit
@@ -1821,14 +1868,14 @@ export default function SalesForm({
           })
         : hasShippingBillingDifference(editBillingAddr, editShippingAddr),
       default_pos: editDefaultPos,
-      warehouse: typeof editData?.warehouse === 'object' ? (editData.warehouse?.id || "") : (editData?.warehouse || aiDraftData?.warehouse || ""),
-      journal: editData?.journal || (isSalesOrder ? "Sales" : isQuotation ? "Quotation" : isDeliveryChallan ? "Challan" : "Sales"),
-      total_amount: editData?.total_amount || null,
-      notes: editData?.notes || "",
-      additional_charges: Array.isArray(editData?.additional_charges) ? editData.additional_charges : [],
+      warehouse: typeof resolvedEditData?.warehouse === 'object' ? (resolvedEditData.warehouse?.id || "") : (resolvedEditData?.warehouse || aiDraftData?.warehouse || ""),
+      journal: resolvedEditData?.journal || (isSalesOrder ? "Sales" : isQuotation ? "Quotation" : isDeliveryChallan ? "Challan" : "Sales"),
+      total_amount: resolvedEditData?.total_amount || null,
+      notes: resolvedEditData?.notes || "",
+      additional_charges: Array.isArray(resolvedEditData?.additional_charges) ? resolvedEditData.additional_charges : [],
       
       items: (() => {
-        const mapped = (editData?.items && editData.items.length > 0) ? editData.items.map((item, idx) => {
+        const mapped = (resolvedEditData?.items && resolvedEditData.items.length > 0) ? resolvedEditData.items.map((item, idx) => {
         const isNote = item.row_type === 'note' || (!item.product && !!item.description);
         const qty = Number(item.quantity) || (isNote ? 0 : 1);
         const price = Number(item.price || 0) || 0;
@@ -1914,7 +1961,7 @@ export default function SalesForm({
         return mapped;
       })(),
     };
-  }, [editData?.id, aiDraftData]);
+  }, [resolvedEditData, aiDraftData]);
 
   if (!isOpen) return null;
 
@@ -1951,6 +1998,11 @@ export default function SalesForm({
           </button>
         </div>
         
+        {isWaitingForDetail ? (
+          <div className="flex-1 overflow-y-auto p-6 sm:p-8">
+            <FormSkeleton />
+          </div>
+        ) : (
         <Formik
           innerRef={formikRef}
           initialValues={initialValues}
@@ -2323,7 +2375,7 @@ export default function SalesForm({
 
               if (isEdit) {
                 let payloadToSubmit = formData;
-                if (!isDeliveryChallan && !isQuotation && !isSalesOrder && editData?.has_linked_challans && editData?.challan_item_totals) {
+                if (!isDeliveryChallan && !isQuotation && !isSalesOrder && resolvedEditData?.has_linked_challans && resolvedEditData?.challan_item_totals) {
                   const newQtyByProd = {};
                   processedItems.forEach((it) => {
                     if (it.row_type === 'note' || !it.product) return;
@@ -2331,14 +2383,14 @@ export default function SalesForm({
                     newQtyByProd[pid] = (newQtyByProd[pid] || 0) + (Number(it.quantity) || 0) + (Number(it.free_quantity) || 0);
                   });
                   const prevQtyByProd = {};
-                  (editData.items || []).forEach((it) => {
+                  (resolvedEditData.items || []).forEach((it) => {
                     if (it.row_type === 'note') return;
                     const pid = String(it.product_id || it.product_detail?.id || (typeof it.product === 'object' ? it.product?.id : it.product) || '');
                     if (!pid) return;
                     prevQtyByProd[pid] = (prevQtyByProd[pid] || 0) + (Number(it.quantity) || 0) + (Number(it.free_quantity) || 0);
                   });
                   const localWarnings = [];
-                  Object.entries(editData.challan_item_totals).forEach(([pid, info]) => {
+                  Object.entries(resolvedEditData.challan_item_totals).forEach(([pid, info]) => {
                     const challanQty = Number(info?.quantity || 0);
                     const invQty = Number(newQtyByProd[pid] || 0);
                     const prevQty = prevQtyByProd[pid];
@@ -4355,6 +4407,7 @@ export default function SalesForm({
             );
           }}
         </Formik>
+        )}
 
         {/* Missing products: ask HSN/SAC for each before creating them in the catalog */}
         {missingHsnModal && (() => {
