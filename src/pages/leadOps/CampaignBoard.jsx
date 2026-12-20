@@ -2090,9 +2090,13 @@ export default function CampaignBoard() {
                   className="form-input min-h-[44px] text-xs"
                 >
                   <option value="">All Active Forms on Page</option>
-                  {(metaFormsQuery.data?.forms || metaFormsQuery.data?.results || []).map((f) => (
-                    <option key={f.id} value={f.id}>{f.name || f.id}</option>
-                  ))}
+                  {(metaFormsQuery.data?.forms || metaFormsQuery.data?.results || []).map((f) => {
+                    const formId = f.meta_form_id || f.id;
+                    const formName = f.meta_form_name || f.name || formId;
+                    return (
+                      <option key={f.id || formId} value={formId}>{formName}</option>
+                    );
+                  })}
                 </select>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

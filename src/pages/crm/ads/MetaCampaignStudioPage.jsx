@@ -906,9 +906,16 @@ export default function MetaCampaignStudioPage() {
                   onChange={(e) => updateAd(activeAdSetIdx, activeAdIdx, { lead_form_id: e.target.value })}
                 >
                   <option value="">Select Instant Lead Form...</option>
-                  {forms.map((f) => (
-                    <option key={f.id} value={f.id}>{f.name} ({f.status})</option>
-                  ))}
+                  {forms.map((f) => {
+                    const formId = f.meta_form_id || f.id;
+                    const formName = f.meta_form_name || f.name || formId;
+                    const formStatus = f.meta_form_status || f.status || 'ACTIVE';
+                    return (
+                      <option key={f.id || formId} value={formId}>
+                        {formName} ({formStatus})
+                      </option>
+                    );
+                  })}
                 </select>
                 {inlineFormOpen && (
                   <div className="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)] space-y-2.5">
