@@ -91,7 +91,7 @@ export default function MetaCampaignStudioPage() {
   const [previewSurface, setPreviewSurface] = useState('fb_feed');
   const [idemKey] = useState(() => `studio_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
   const [launched, setLaunched] = useState(null);
-  const [tosAlertMsg, setTosAlertMsg] = useState('');
+  const [liveError, setLiveError] = useState(null);
 
   const [campaign, setCampaign] = useState({
     connectionId: '',
@@ -213,7 +213,7 @@ export default function MetaCampaignStudioPage() {
       queryClient.invalidateQueries({ queryKey: ['crm', 'meta', 'forms', activeConn?.id] });
     },
     onError: (err) => {
-      showMetaErrorToast(err, 'Could not create Lead Form.', (msg) => setTosAlertMsg(msg));
+      showMetaErrorToast(err, 'Could not create Lead Form.', setLiveError);
     },
   });
 
@@ -259,28 +259,25 @@ export default function MetaCampaignStudioPage() {
       return crmApi.launchMetaStudio(activeConn.id, payload);
     },
     onSuccess: (data) => {
-      setTosAlertMsg('');
+      setLiveError(null);
       setLaunched(data);
       toast.success('Campaign created safely on Meta (PAUSED)!');
       queryClient.invalidateQueries({ queryKey: ['crm', 'meta'] });
     },
     onError: (err) => {
-      const detail = err?.response?.data?.detail || '';
-      if (isLeadAdsTosError(detail)) {
-        setTosAlertMsg(detail);
-      }
-      showMetaErrorToast(err, 'Launch failed. Review the error details.', (msg) => setTosAlertMsg(msg));
+      showMetaErrorToast(err, 'Launch failed. Review the error details.', setLiveError);
     },
   });
 
   const activateMutation = useMutation({
     mutationFn: () => crmApi.updateMetaCampaign(launched.meta_campaign_id, { status: 'ACTIVE' }),
     onSuccess: () => {
+      setLiveError(null);
       toast.success('Campaign is now LIVE on Meta!');
       navigate('/crm/ads/meta/campaigns');
     },
     onError: (err) => {
-      showMetaErrorToast(err, 'Could not activate campaign on Meta.', (msg) => setTosAlertMsg(msg));
+      showMetaErrorToast(err, 'Could not activate campaign on Meta.', setLiveError);
     },
   });
 
@@ -294,6 +291,25 @@ export default function MetaCampaignStudioPage() {
   const audiences = audiencesQuery.data?.audiences || audiencesQuery.data?.results || [];
   const maxCap = Number(activeConn?.max_daily_budget || 10000);
   const budgetOverCap = combinedBudget > maxCap || combinedBudget <= 0;
+
+  const step3Issues = useMemo(() => {
+    const issues = [];
+    for (const aset of campaign.adsets) {
+      for (const ad of aset.ads) {
+        if (campaign.goal === 'leads' && !String(ad.lead_form_id || '').trim()) {
+          issues.push(`${ad.name}: Select or create an Instant Lead Form`);
+        }
+        const hasMedia =
+          Boolean(ad.image_hash) ||
+          Boolean(ad.video_id) ||
+          (ad.format === 'carousel' && ad.carousel_cards.every((c) => Boolean(c.image_hash)));
+        if (!hasMedia) {
+          issues.push(`${ad.name}: Upload or choose an image/video`);
+        }
+      }
+    }
+    return issues;
+  }, [campaign.adsets, campaign.goal]);
 
   if (!connectionsQuery.isLoading && adConnections.length === 0) {
     return (
@@ -319,7 +335,13 @@ export default function MetaCampaignStudioPage() {
   if (launched) {
     return (
       <div className="max-w-xl mx-auto py-10 space-y-5">
-        <MetaLeadTosAlert message={tosAlertMsg} onDismiss={() => setTosAlertMsg('')} />
+        {liveError && (
+          <MetaLeadTosAlert
+            message={liveError.detail}
+            billingUrl={liveError.billing_url}
+            onDismiss={() => setLiveError(null)}
+          />
+        )}
         <div className="p-7 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-center space-y-4">
           <CheckCircleIcon className="w-12 h-12 text-[var(--status-success)] mx-auto" />
           <div className="space-y-1">
@@ -367,7 +389,13 @@ export default function MetaCampaignStudioPage() {
   return (
     <div className="space-y-5 max-w-6xl mx-auto pb-10">
       <MetaDevBanner />
-      <MetaLeadTosAlert message={tosAlertMsg} onDismiss={() => setTosAlertMsg('')} />
+      {liveError && (
+        <MetaLeadTosAlert
+          message={liveError.detail}
+          billingUrl={liveError.billing_url}
+          onDismiss={() => setLiveError(null)}
+        />
+      )}
 
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -1094,6 +1122,11 @@ export default function MetaCampaignStudioPage() {
       )}
 
       {/* Bottom Wizard Navigation Bar */}
+      {step === 3 && step3Issues.length > 0 && (
+        <div className="rounded-xl border border-[var(--status-warning)]/40 bg-[var(--status-warning-bg)] px-4 py-2.5 text-xs text-[var(--text-primary)]">
+          <strong className="font-semibold">Required before saving to Meta:</strong> {step3Issues.join(' · ')}
+        </div>
+      )}
       <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
@@ -1117,7 +1150,7 @@ export default function MetaCampaignStudioPage() {
         ) : (
           <button
             type="button"
-            disabled={!campaign.name.trim() || budgetOverCap || launchMutation.isPending}
+            disabled={!campaign.name.trim() || budgetOverCap || step3Issues.length > 0 || launchMutation.isPending}
             onClick={() => launchMutation.mutate()}
             className="min-h-[44px] px-5 rounded-xl bg-[#1877F2] text-white text-xs font-semibold inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
           >

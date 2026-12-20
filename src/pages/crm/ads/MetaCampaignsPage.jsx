@@ -15,7 +15,7 @@ import { toast } from 'react-toastify';
 import { crmApi } from '../../../api/crm';
 import MetaDevBanner, { UnderDevBadge } from '../../../components/crm/MetaDevBanner';
 import MetaLeadTosAlert, { showMetaErrorToast } from '../../../components/crm/MetaLeadTosAlert';
-import { getMetaAdSetUrl, getMetaAdUrl, getMetaCampaignUrl, isLeadAdsTosError, META_LEAD_ADS_TOS_URL } from '../../../utils/metaDeepLinks';
+import { getMetaAdSetUrl, getMetaAdUrl, getMetaCampaignUrl } from '../../../utils/metaDeepLinks';
 
 const RANGES = [7, 30, 90];
 const LEVEL_TABS = [
@@ -32,6 +32,7 @@ export default function MetaCampaignsPage() {
   const [expandedCampaignId, setExpandedCampaignId] = useState(null);
   const [editingBudgetId, setEditingBudgetId] = useState(null);
   const [budgetDraft, setBudgetDraft] = useState('');
+  const [liveError, setLiveError] = useState(null);
 
   const summaryQuery = useQuery({
     queryKey: ['crm', 'meta', 'insights', days],
@@ -76,35 +77,36 @@ export default function MetaCampaignsPage() {
     mutationFn: async () => {
       await Promise.all(adConnections.map((c) => crmApi.syncMetaInsights(c.id)));
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['crm', 'meta', 'insights'] }),
+    onSuccess: () => {
+      setLiveError(null);
+      queryClient.invalidateQueries({ queryKey: ['crm', 'meta', 'insights'] });
+    },
+    onError: (err) => showMetaErrorToast(err, 'Could not sync insights.', setLiveError),
   });
 
   const updateCampaignMutation = useMutation({
     mutationFn: ({ metaCampaignId, payload }) => crmApi.updateMetaCampaign(metaCampaignId, payload),
     onSuccess: () => {
+      setLiveError(null);
       toast.success('Updated on Meta.');
       setEditingBudgetId(null);
       queryClient.invalidateQueries({ queryKey: ['crm', 'meta'] });
     },
-    onError: (err) => showMetaErrorToast(err, 'Could not update.'),
+    onError: (err) => showMetaErrorToast(err, 'Could not update.', setLiveError),
   });
 
   const duplicateMutation = useMutation({
     mutationFn: (metaCampaignId) => crmApi.duplicateMetaCampaign(metaCampaignId),
     onSuccess: () => {
+      setLiveError(null);
       toast.success('Campaign duplicated (PAUSED).');
       queryClient.invalidateQueries({ queryKey: ['crm', 'meta'] });
     },
-    onError: (err) => showMetaErrorToast(err, 'Could not duplicate campaign.'),
+    onError: (err) => showMetaErrorToast(err, 'Could not duplicate campaign.', setLiveError),
   });
 
   const summary = summaryQuery.data || {};
   const managedList = managedQuery.data?.campaigns || [];
-  const failedManaged = useMemo(() => managedList.filter((m) => m.status === 'FAILED'), [managedList]);
-  const tosFailure = useMemo(
-    () => failedManaged.find((m) => isLeadAdsTosError(m.error_message)),
-    [failedManaged]
-  );
   const managedByMetaId = useMemo(() => {
     const map = {};
     managedList.forEach((m) => {
@@ -229,8 +231,14 @@ export default function MetaCampaignsPage() {
         </div>
       )}
 
-      {/* Lead Ads TOS Warning if any launch failed due to Terms */}
-      {tosFailure && <MetaLeadTosAlert message={tosFailure.error_message} />}
+      {/* Show alert ONLY when a live Meta action fails */}
+      {liveError && (
+        <MetaLeadTosAlert
+          message={liveError.detail}
+          billingUrl={liveError.billing_url}
+          onDismiss={() => setLiveError(null)}
+        />
+      )}
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
@@ -246,53 +254,6 @@ export default function MetaCampaignsPage() {
           </div>
         ))}
       </div>
-
-      {/* Failed / Rejected Draft Launches (so errors never vanish silently) */}
-      {failedManaged.length > 0 && (
-        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
-          <div className="px-4 py-3 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-xs font-bold text-[var(--text-primary)]">
-                Blocked Launches ({failedManaged.length})
-              </h2>
-              <p className="text-[11px] text-[var(--text-muted)]">
-                These campaigns were rolled back by Meta before spending ₹0. Fix the issue below and relaunch.
-              </p>
-            </div>
-            <Link
-              to="/crm/ads/meta/campaigns/new"
-              className="min-h-[36px] px-3 rounded-xl bg-[var(--accent-primary)] text-[var(--text-on-accent)] text-xs font-semibold inline-flex items-center"
-            >
-              Retry in Studio
-            </Link>
-          </div>
-          <div className="divide-y divide-[var(--border-subtle)]">
-            {failedManaged.slice(0, 5).map((m) => (
-              <div key={m.id} className="px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
-                <div className="min-w-0">
-                  <div className="font-semibold text-[var(--text-primary)] truncate">
-                    {m.name} <span className="font-mono text-[11px] text-[var(--text-muted)]">· ₹{Number(m.daily_budget || 0).toLocaleString('en-IN')}/day</span>
-                  </div>
-                  <div className="text-[11px] text-[var(--status-danger)] mt-0.5">
-                    {m.error_message || 'Meta rejected this campaign creation.'}
-                  </div>
-                </div>
-                {isLeadAdsTosError(m.error_message) && (
-                  <a
-                    href={META_LEAD_ADS_TOS_URL}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="min-h-[36px] px-3 rounded-lg bg-[#1877F2] text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0"
-                  >
-                    <span>Accept Lead Ads Terms</span>
-                    <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
-                  </a>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* 3-Tab Hierarchy Grid */}
       <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
