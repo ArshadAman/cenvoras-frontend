@@ -50,3 +50,10 @@ export function getMetaPixelUrl(pixelId) {
     ? `https://business.facebook.com/events_manager2/list/dataset/${pixelId}`
     : 'https://business.facebook.com/events_manager2';
 }
+
+export function getMetaBillingUrl(adAccountId) {
+  const act = cleanActId(adAccountId);
+  return act
+    ? `https://adsmanager.facebook.com/adsmanager/manage/billing?act=${act}`
+    : 'https://adsmanager.facebook.com/adsmanager/manage/billing';
+}
