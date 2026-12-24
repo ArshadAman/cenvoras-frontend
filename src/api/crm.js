@@ -251,11 +251,34 @@ export const crmApi = {
 
   listTickets: (params) => api.get('/crm/helpdesk/tickets/', { params }).then((r) => r.data),
   createTicket: (data) => api.post('/crm/helpdesk/tickets/', data).then((r) => r.data),
+  updateTicket: (id, data) => api.patch(`/crm/helpdesk/tickets/${id}/`, data).then((r) => r.data),
   resolveTicket: (id) => api.post(`/crm/helpdesk/tickets/${id}/resolve/`).then((r) => r.data),
+  listTicketComments: (id) => api.get(`/crm/helpdesk/tickets/${id}/comments/`).then((r) => r.data),
+  addTicketComment: (id, body, is_internal = false) =>
+    api.post(`/crm/helpdesk/tickets/${id}/comments/`, { body, is_internal }).then((r) => r.data),
+
+  listSlaPolicies: () => api.get('/crm/helpdesk/sla-policies/').then((r) => r.data),
+  createSlaPolicy: (data) => api.post('/crm/helpdesk/sla-policies/', data).then((r) => r.data),
+  updateSlaPolicy: (id, data) => api.patch(`/crm/helpdesk/sla-policies/${id}/`, data).then((r) => r.data),
 
   listKBArticles: (q) =>
     api.get('/crm/helpdesk/kb/', { params: q ? { q } : {} }).then((r) => r.data),
   createKBArticle: (data) => api.post('/crm/helpdesk/kb/', data).then((r) => r.data),
+  updateKBArticle: (id, data) => api.patch(`/crm/helpdesk/kb/${id}/`, data).then((r) => r.data),
+  deleteKBArticle: (id) => api.delete(`/crm/helpdesk/kb/${id}/`),
+
+  createPortalTicket: (slug, portalToken, data) =>
+    api
+      .post(`/crm/portal/${slug}/tickets/`, data, { headers: { 'X-Portal-Token': portalToken } })
+      .then((r) => r.data),
+  replyPortalTicket: (slug, portalToken, ticketId, body) =>
+    api
+      .post(
+        `/crm/portal/${slug}/tickets/${ticketId}/reply/`,
+        { body },
+        { headers: { 'X-Portal-Token': portalToken } }
+      )
+      .then((r) => r.data),
 
   // Layer 3: Booking Rules, Resources, Open-Shift Scheduling & Privacy
   listBookingRules: () => api.get('/crm/scheduling/booking-rules/').then((r) => r.data),
@@ -271,6 +294,8 @@ export const crmApi = {
   // Layer 4: Approval-Gated Automations, BYO SMTP Campaigns & Referrals
   listAutomationFlows: () => api.get('/crm/automations/flows/').then((r) => r.data),
   createAutomationFlow: (data) => api.post('/crm/automations/flows/', data).then((r) => r.data),
+  updateAutomationFlow: (id, data) => api.patch(`/crm/automations/flows/${id}/`, data).then((r) => r.data),
+  deleteAutomationFlow: (id) => api.delete(`/crm/automations/flows/${id}/`),
   triggerAutomationFlow: (id, payload) =>
     api.post(`/crm/automations/flows/${id}/trigger/`, payload || {}).then((r) => r.data),
   listAutomationRuns: (status) =>
@@ -280,8 +305,12 @@ export const crmApi = {
 
   listEmailCampaigns: () => api.get('/crm/campaigns/email/').then((r) => r.data),
   createEmailCampaign: (data) => api.post('/crm/campaigns/email/', data).then((r) => r.data),
+  deleteEmailCampaign: (id) => api.delete(`/crm/campaigns/email/${id}/`),
 
   listReferrals: () => api.get('/crm/referrals/').then((r) => r.data),
   createReferral: (data) => api.post('/crm/referrals/', data).then((r) => r.data),
+  approveReferral: (id) => api.post(`/crm/referrals/${id}/approve/`).then((r) => r.data),
   markReferralPaid: (id) => api.post(`/crm/referrals/${id}/mark-paid/`).then((r) => r.data),
+  getReferralsCsvBlob: () =>
+    api.get('/crm/referrals/export-csv/', { responseType: 'blob' }).then((r) => r.data),
 }

@@ -21,6 +21,11 @@ export default function PublicClientPortalPage() {
   const [promoInputs, setPromoInputs] = useState({});
   const [checkoutInfo, setCheckoutInfo] = useState({});
   const [commentMap, setCommentMap] = useState({});
+  const [ticketSubject, setTicketSubject] = useState('');
+  const [ticketDesc, setTicketDesc] = useState('');
+  const [ticketPriority, setTicketPriority] = useState('medium');
+  const [ticketReplies, setTicketReplies] = useState({});
+  const [kbQuery, setKbQuery] = useState('');
 
   const summaryQuery = useQuery({
     queryKey: ['crm', 'portal-summary', slug, token],
@@ -161,7 +166,29 @@ export default function PublicClientPortalPage() {
     sections.approvals && { id: 'approvals', label: 'Approvals' },
     sections.invoices && { id: 'invoices', label: 'Invoices' },
     (sections.tasks || sections.meetings) && { id: 'tasks', label: 'Schedule' },
+    { id: 'support', label: 'Help & Tickets' },
   ].filter(Boolean);
+
+  const handleSubmitTicket = async (e) => {
+    e.preventDefault();
+    if (!ticketSubject.trim()) return;
+    await crmApi.createPortalTicket(slug, token, {
+      subject: ticketSubject.trim(),
+      description: ticketDesc.trim(),
+      priority: ticketPriority,
+    });
+    setTicketSubject('');
+    setTicketDesc('');
+    queryClient.invalidateQueries({ queryKey: ['crm', 'portal-summary', slug, token] });
+  };
+
+  const handleTicketReply = async (ticketId) => {
+    const body = (ticketReplies[ticketId] || '').trim();
+    if (!body) return;
+    await crmApi.replyPortalTicket(slug, token, ticketId, body);
+    setTicketReplies((prev) => ({ ...prev, [ticketId]: '' }));
+    queryClient.invalidateQueries({ queryKey: ['crm', 'portal-summary', slug, token] });
+  };
 
   const handleDecide = async (approvalId, status) => {
     await crmApi.decidePortalApproval(
@@ -394,6 +421,111 @@ export default function PublicClientPortalPage() {
                 <span className="font-mono text-[var(--text-muted)] uppercase">{t.status}</span>
               </div>
             ))}
+          </div>
+        )}
+
+        {activeTab === 'support' && (
+          <div className="space-y-5">
+            <form
+              onSubmit={handleSubmitTicket}
+              className="p-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] space-y-3"
+            >
+              <div className="text-sm font-bold">Submit a Support Ticket</div>
+              <div className="grid sm:grid-cols-3 gap-2">
+                <input
+                  required
+                  value={ticketSubject}
+                  onChange={(e) => setTicketSubject(e.target.value)}
+                  placeholder="How can we help?"
+                  className="form-input text-xs min-h-[40px] sm:col-span-2"
+                />
+                <select
+                  value={ticketPriority}
+                  onChange={(e) => setTicketPriority(e.target.value)}
+                  className="form-input text-xs min-h-[40px]"
+                >
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                  <option value="urgent">Urgent</option>
+                </select>
+              </div>
+              <textarea
+                rows={2}
+                value={ticketDesc}
+                onChange={(e) => setTicketDesc(e.target.value)}
+                placeholder="Describe your issue..."
+                className="form-input text-xs"
+              />
+              <div className="flex justify-end">
+                <button type="submit" className="btn-primary !text-xs px-5 min-h-[40px]">
+                  Submit Ticket
+                </button>
+              </div>
+            </form>
+
+            <div className="space-y-3">
+              <div className="text-xs font-mono font-bold uppercase text-[var(--text-muted)]">My Tickets</div>
+              {(data.tickets || []).map((t) => (
+                <div key={t.id} className="p-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-[11px] font-mono text-[var(--text-muted)]">{t.ticket_number}</div>
+                      <div className="text-sm font-bold">{t.subject}</div>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full text-[10px] font-mono uppercase bg-[var(--accent-primary)]/10 text-[var(--accent-primary)]">
+                      {t.status}
+                    </span>
+                  </div>
+                  {(t.comments || []).length > 0 && (
+                    <div className="space-y-1.5">
+                      {t.comments.map((c) => (
+                        <div key={c.id} className="p-2.5 rounded-xl bg-[var(--bg-primary)] text-xs">
+                          <div className="text-[10px] font-mono text-[var(--text-muted)] font-bold">{c.author}</div>
+                          <p className="mt-0.5 whitespace-pre-line">{c.body}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex gap-2">
+                    <input
+                      value={ticketReplies[t.id] || ''}
+                      onChange={(e) => setTicketReplies((prev) => ({ ...prev, [t.id]: e.target.value }))}
+                      placeholder="Reply to this ticket..."
+                      className="form-input text-xs min-h-[38px]"
+                    />
+                    <button type="button" onClick={() => handleTicketReply(t.id)} className="btn-secondary !text-xs px-4 min-h-[38px]">
+                      Send
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {(data.kb_articles || []).length > 0 && (
+              <div className="space-y-3">
+                <div className="text-xs font-mono font-bold uppercase text-[var(--text-muted)]">Help Articles</div>
+                <input
+                  value={kbQuery}
+                  onChange={(e) => setKbQuery(e.target.value)}
+                  placeholder="Search help articles..."
+                  className="form-input text-xs min-h-[40px]"
+                />
+                {(data.kb_articles || [])
+                  .filter((a) => {
+                    const q = kbQuery.trim().toLowerCase();
+                    if (!q) return true;
+                    return a.title.toLowerCase().includes(q) || a.body.toLowerCase().includes(q) || a.category.toLowerCase().includes(q);
+                  })
+                  .map((a) => (
+                    <div key={a.id} className="p-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] space-y-1">
+                      <div className="text-sm font-bold">{a.title}</div>
+                      <div className="text-[10px] font-mono uppercase text-[var(--text-muted)]">{a.category}</div>
+                      <p className="text-xs text-[var(--text-muted)] whitespace-pre-line pt-1">{a.body}</p>
+                    </div>
+                  ))}
+              </div>
+            )}
           </div>
         )}
       </div>
