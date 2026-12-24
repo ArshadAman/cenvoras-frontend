@@ -47,10 +47,16 @@ export default function CrmBilling() {
     quantity: 1,
     unit_price: '',
     gst_rate: 18,
+    requires_signature: true,
+    deposit_on_sign_percent: '',
   });
+  const [promoCode, setPromoCode] = useState('');
+  const [promoType, setPromoType] = useState('percent');
+  const [promoValue, setPromoValue] = useState('');
 
   const quotesQuery = useQuery({ queryKey: ['crm', 'quotes'], queryFn: () => crmApi.listQuotes() });
   const invoicesQuery = useQuery({ queryKey: ['crm', 'invoices'], queryFn: () => crmApi.listInvoices() });
+  const promosQuery = useQuery({ queryKey: ['crm', 'promo-codes'], queryFn: () => crmApi.listPromoCodes() });
   const accountsQuery = useQuery({ queryKey: ['crm', 'accounts', 'billing'], queryFn: () => crmApi.listAccounts({}), enabled: showNewQuote });
   const contactsQuery = useQuery({ queryKey: ['crm', 'contacts', 'billing'], queryFn: () => crmApi.listContacts({}), enabled: showNewQuote });
   const dealsQuery = useQuery({ queryKey: ['crm', 'deals', 'billing'], queryFn: () => crmApi.listDeals({}), enabled: showNewQuote });
@@ -67,6 +73,8 @@ export default function CrmBilling() {
         contact: quoteForm.contact || null,
         deal: quoteForm.deal || null,
         place_of_supply: quoteForm.place_of_supply || '',
+        requires_signature: Boolean(quoteForm.requires_signature),
+        deposit_on_sign_percent: quoteForm.deposit_on_sign_percent ? Number(quoteForm.deposit_on_sign_percent) : null,
         items: [
           {
             name: quoteForm.itemName,
@@ -122,6 +130,29 @@ export default function CrmBilling() {
 
   const quotes = quotesQuery.data?.results || quotesQuery.data || [];
   const invoices = invoicesQuery.data?.results || invoicesQuery.data || [];
+  const promos = promosQuery.data?.results || promosQuery.data || [];
+
+  const handleCreatePromo = async (e) => {
+    e.preventDefault();
+    if (!promoCode.trim() || !promoValue) return;
+    try {
+      await crmApi.createPromoCode({
+        code: promoCode.trim().toUpperCase(),
+        discount_type: promoType,
+        value: Number(promoValue),
+      });
+      setPromoCode('');
+      setPromoValue('');
+      queryClient.invalidateQueries({ queryKey: ['crm', 'promo-codes'] });
+    } catch (err) {
+      setBillingError(err?.response?.data?.detail || 'Could not create promo code');
+    }
+  };
+
+  const handleDeletePromo = async (id) => {
+    await crmApi.deletePromoCode(id);
+    queryClient.invalidateQueries({ queryKey: ['crm', 'promo-codes'] });
+  };
 
   return (
     <div className="space-y-6">
@@ -141,23 +172,12 @@ export default function CrmBilling() {
         }
       />
 
-      {quotes.length === 0 && invoices.length === 0 && !quotesQuery.isLoading && (
-        <CrmEmptyState
-          icon={DocumentTextIcon}
-          title="No agency quotations or invoices yet"
-          description="Create GST-compliant service proposals with shareable client approval links, PDF export, and milestone or retainer invoicing."
-          primaryLabel="Create First Quotation"
-          onPrimaryAction={() => setShowNewQuote(true)}
-          secondaryLabel="Link to Deals Pipeline"
-          secondaryTo="/crm/deals"
-        />
-      )}
-
-      {/* Tabs */}
-      <div className="inline-flex p-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+      {/* Tabs (always above content & empty state) */}
+      <div className="inline-flex p-1 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] flex-wrap">
         {[
           { id: 'quotes', label: `Quotations (${quotes.length})` },
           { id: 'invoices', label: `Service Invoices (${invoices.length})` },
+          { id: 'promos', label: `Promo Codes (${promos.length})` },
         ].map((t) => {
           const active = tab === t.id;
           return (
@@ -177,6 +197,55 @@ export default function CrmBilling() {
           );
         })}
       </div>
+
+      {tab === 'promos' && (
+        <div className="space-y-4">
+          <form
+            onSubmit={handleCreatePromo}
+            className="p-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] grid sm:grid-cols-4 gap-3"
+          >
+            <input required value={promoCode} onChange={(e) => setPromoCode(e.target.value)} placeholder="Code (e.g. SAVE10)" className="form-input text-xs min-h-[42px] font-mono uppercase" />
+            <select value={promoType} onChange={(e) => setPromoType(e.target.value)} className="form-input text-xs min-h-[42px]">
+              <option value="percent">Percentage (%)</option>
+              <option value="fixed">Fixed Amount (INR)</option>
+            </select>
+            <input required type="number" step="0.01" value={promoValue} onChange={(e) => setPromoValue(e.target.value)} placeholder="Value" className="form-input text-xs min-h-[42px]" />
+            <button type="submit" className="btn-primary !text-xs min-h-[42px]">Create Promo</button>
+          </form>
+          <div className="space-y-2.5">
+            {promos.map((p) => (
+              <div key={p.id} className="p-4 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] flex items-center justify-between text-xs">
+                <div>
+                  <span className="font-mono font-bold text-sm">{p.code}</span>
+                  <span className="ml-2 text-[var(--text-muted)]">
+                    {p.discount_type === 'percent' ? `${p.value}% off` : `INR ${p.value} off`} · Used {p.used_count}x
+                  </span>
+                </div>
+                <button type="button" onClick={() => handleDeletePromo(p.id)} className="text-red-500 font-bold hover:underline">
+                  Delete
+                </button>
+              </div>
+            ))}
+            {promos.length === 0 && (
+              <div className="p-6 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-xs text-[var(--text-muted)]">
+                No promo codes yet. Create one above for client invoice checkout.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === 'quotes' && quotes.length === 0 && !quotesQuery.isLoading && (
+        <CrmEmptyState
+          icon={DocumentTextIcon}
+          title="No agency quotations yet"
+          description="Create GST-compliant service proposals with e-signature links, PDF export, and automatic deposit invoicing."
+          primaryLabel="Create First Quotation"
+          onPrimaryAction={() => setShowNewQuote(true)}
+          secondaryLabel="Link to Deals Pipeline"
+          secondaryTo="/crm/deals"
+        />
+      )}
 
       {tab === 'quotes' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -220,7 +289,7 @@ export default function CrmBilling() {
             </div>
           ))}
         </div>
-      ) : (
+      ) : tab === 'invoices' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {invoices.map((inv) => (
             <div key={inv.id} className="p-5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] space-y-3">
@@ -266,7 +335,7 @@ export default function CrmBilling() {
             </div>
           ))}
         </div>
-      )}
+      ) : null}
 
       {/* New Quote Modal */}
       {showNewQuote && (
@@ -340,6 +409,28 @@ export default function CrmBilling() {
                   <option value="28">28% GST</option>
                 </select>
               </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-[var(--bg-primary)]/60 border border-[var(--border-subtle)] text-xs">
+              <label className="flex items-center gap-2 cursor-pointer font-semibold">
+                <input
+                  type="checkbox"
+                  checked={Boolean(quoteForm.requires_signature)}
+                  onChange={(e) => setQuoteForm({ ...quoteForm, requires_signature: e.target.checked })}
+                />
+                <span>Require E-Signature on /q/:token</span>
+              </label>
+              <label className="flex items-center justify-between gap-2 font-semibold">
+                <span className="text-[var(--text-muted)]">Deposit on Sign %</span>
+                <input
+                  type="number"
+                  min="0"
+                  max="100"
+                  placeholder="e.g. 50"
+                  className="form-input min-h-[36px] text-xs w-24"
+                  value={quoteForm.deposit_on_sign_percent}
+                  onChange={(e) => setQuoteForm({ ...quoteForm, deposit_on_sign_percent: e.target.value })}
+                />
+              </label>
             </div>
             <div className="p-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] flex items-center justify-between text-xs">
               <span className="text-[var(--text-muted)]">Subtotal {formatInr(subtotalPreview)} + GST {formatInr(gstPreview)}</span>

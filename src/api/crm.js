@@ -228,10 +228,12 @@ export const crmApi = {
   listApprovals: (dealId) =>
     api.get('/crm/approvals/', { params: dealId ? { deal: dealId } : {} }).then((r) => r.data),
   createApproval: (data) => api.post('/crm/approvals/', data).then((r) => r.data),
+  deleteApproval: (id) => api.delete(`/crm/approvals/${id}/`),
 
   listDealExpenses: (dealId) =>
     api.get('/crm/deal-expenses/', { params: dealId ? { deal: dealId } : {} }).then((r) => r.data),
   createDealExpense: (data) => api.post('/crm/deal-expenses/', data).then((r) => r.data),
+  deleteDealExpense: (id) => api.delete(`/crm/deal-expenses/${id}/`),
   approveDealExpense: (id) => api.post(`/crm/deal-expenses/${id}/approve/`).then((r) => r.data),
   rejectDealExpense: (id) => api.post(`/crm/deal-expenses/${id}/reject/`).then((r) => r.data),
 
@@ -242,6 +244,7 @@ export const crmApi = {
   // Layer 2: Unified Inbox & Helpdesk
   listInboxChannels: () => api.get('/crm/inbox/channels/').then((r) => r.data),
   createInboxChannel: (data) => api.post('/crm/inbox/channels/', data).then((r) => r.data),
+  deleteInboxChannel: (id) => api.delete(`/crm/inbox/channels/${id}/`),
   listConversations: (params) => api.get('/crm/inbox/conversations/', { params }).then((r) => r.data),
   getConversation: (id) => api.get(`/crm/inbox/conversations/${id}/`).then((r) => r.data),
   replyConversation: (id, body) =>
@@ -283,10 +286,16 @@ export const crmApi = {
   // Layer 3: Booking Rules, Resources, Open-Shift Scheduling & Privacy
   listBookingRules: () => api.get('/crm/scheduling/booking-rules/').then((r) => r.data),
   createBookingRule: (data) => api.post('/crm/scheduling/booking-rules/', data).then((r) => r.data),
+  deleteBookingRule: (id) => api.delete(`/crm/scheduling/booking-rules/${id}/`),
+  listBookings: () => api.get('/crm/scheduling/bookings/').then((r) => r.data),
+  createBooking: (data) => api.post('/crm/scheduling/bookings/', data).then((r) => r.data),
+  deleteBooking: (id) => api.delete(`/crm/scheduling/bookings/${id}/`),
   listResources: () => api.get('/crm/scheduling/resources/').then((r) => r.data),
   createResource: (data) => api.post('/crm/scheduling/resources/', data).then((r) => r.data),
+  deleteResource: (id) => api.delete(`/crm/scheduling/resources/${id}/`),
   listReservations: (params) => api.get('/crm/scheduling/reservations/', { params }).then((r) => r.data),
   createReservation: (data) => api.post('/crm/scheduling/reservations/', data).then((r) => r.data),
+  deleteReservation: (id) => api.delete(`/crm/scheduling/reservations/${id}/`),
   claimOpenShift: (id) => api.post(`/crm/scheduling/reservations/${id}/claim/`).then((r) => r.data),
   getPublicBookingRule: (slug) => api.get(`/crm/public/book/${slug}/`).then((r) => r.data),
   reservePublicBooking: (slug, data) => api.post(`/crm/public/book/${slug}/reserve/`, data).then((r) => r.data),
