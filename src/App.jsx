@@ -101,6 +101,15 @@ import MetaMediaLibraryPage from './pages/crm/ads/MetaMediaLibraryPage'
 import MetaRulesPage from './pages/crm/ads/MetaRulesPage'
 import PublicWebFormPage from './pages/crm/PublicWebFormPage'
 import PublicQuotePage from './pages/crm/PublicQuotePage'
+import PublicClientPortalPage from './pages/crm/PublicClientPortalPage'
+import CrmApprovalsPage from './pages/crm/CrmApprovalsPage'
+import CrmProfitPage from './pages/crm/CrmProfitPage'
+import CrmPortalSettingsPage from './pages/crm/CrmPortalSettingsPage'
+import CrmInboxPage from './pages/crm/CrmInboxPage'
+import CrmHelpdeskPage from './pages/crm/CrmHelpdeskPage'
+import PublicBookingPage from './pages/crm/PublicBookingPage'
+import CrmSchedulingPage from './pages/crm/CrmSchedulingPage'
+import CrmAutomationsPage from './pages/crm/CrmAutomationsPage'
 
 // Critical Gap Pages
 import GSTDashboard from './pages/reports/GSTDashboard'
@@ -219,6 +228,8 @@ function App() {
         />
         <Route path="/f/:slug" element={<PublicWebFormPage />} />
         <Route path="/q/:token" element={<PublicQuotePage />} />
+        <Route path="/p/:slug" element={<PublicClientPortalPage />} />
+        <Route path="/book/:slug" element={<PublicBookingPage />} />
 
         {/* --- PROTECTED ROUTES WITH LAYOUT --- */}
         <Route element={isAuthenticated ? <AppLayout onLogout={handleLogout} /> : <Navigate to="/" replace />}>
@@ -525,9 +536,16 @@ function App() {
           <Route path="/crm/accounts" element={<CrmAccounts />} />
           <Route path="/crm/tasks" element={<CrmTasks />} />
           <Route path="/crm/billing" element={<CrmBilling />} />
+          <Route path="/crm/approvals" element={<CrmApprovalsPage />} />
+          <Route path="/crm/profit" element={<CrmProfitPage />} />
+          <Route path="/crm/inbox" element={<CrmInboxPage />} />
+          <Route path="/crm/helpdesk" element={<CrmHelpdeskPage />} />
+          <Route path="/crm/scheduling" element={<CrmSchedulingPage />} />
+          <Route path="/crm/automations" element={<CrmAutomationsPage />} />
           <Route path="/crm/webforms" element={<CrmWebForms />} />
           <Route path="/crm/templates" element={<CrmTemplatesAndScripts />} />
           <Route path="/crm/settings" element={<CrmSettingsPage />} />
+          <Route path="/crm/settings/portal" element={<CrmPortalSettingsPage />} />
           <Route path="/crm/ads/meta/campaigns" element={<MetaCampaignsPage />} />
           <Route path="/crm/ads/meta/campaigns/new" element={<MetaCampaignStudioPage />} />
           <Route path="/crm/ads/meta/media" element={<MetaMediaLibraryPage />} />
