@@ -13,7 +13,9 @@ import {
   PrinterIcon,
   ClockIcon,
   ArrowUturnLeftIcon,
+  TruckIcon,
 } from "@heroicons/react/24/outline";
+import CompliancePanel from "../compliance/CompliancePanel";
 
 // Schema
 const transferSchema = Yup.object().shape({
@@ -54,6 +56,7 @@ export default function StockTransfer({ onClose }) {
   const [preview, setPreview] = useState(null);
   const [reverseTarget, setReverseTarget] = useState(null);
   const [reverseReason, setReverseReason] = useState("");
+  const [ewbTarget, setEwbTarget] = useState(null);
 
   // Queries
   const { data: warehousesData } = useQuery({ 
@@ -307,6 +310,17 @@ export default function StockTransfer({ onClose }) {
                         <PrinterIcon className="w-4 h-4" />
                         Challan
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReverseTarget(null);
+                          setEwbTarget((prev) => (prev === tr.id ? null : tr.id));
+                        }}
+                        className="px-3 py-1.5 rounded-lg border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/10 text-xs font-medium text-[var(--accent-primary)] hover:bg-[var(--accent-primary)]/20 flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <TruckIcon className="w-4 h-4" />
+                        e-Way Bill
+                      </button>
                       {tr.status === 'completed' && (
                         <button
                           type="button"
@@ -332,6 +346,11 @@ export default function StockTransfer({ onClose }) {
                       )}
                     </div>
                   </div>
+                  {ewbTarget === tr.id && (
+                    <div className="pt-2 border-t border-[var(--border-subtle)]">
+                      <CompliancePanel docType="TRF" docId={tr.id} />
+                    </div>
+                  )}
                   {reverseTarget === tr.id && (
                     <div className="pt-2 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
                       <input

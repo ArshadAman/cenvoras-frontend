@@ -1,6 +1,7 @@
 import { documentTitle } from '../../utils/gstStatus';
 import React, { useRef, useState, useEffect, useMemo } from "react";
 import CompliancePanel from "../compliance/CompliancePanel";
+import { getDocumentComplianceStatus } from "../../api/gst";
 import { FormSkeleton } from "../common/Skeletons";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -309,6 +310,17 @@ export default function SalesDetailsModal({ isOpen, onClose, invoice, businessIn
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, showDesigner, emailPromptOpen, onClose]);
+
+  // Fetch active e-Invoice / e-Way Bill metadata (shares cache key with CompliancePanel)
+  const complianceDocType = !isQuotation && !isSalesOrder ? (isDeliveryChallan ? 'CHL' : 'INV') : null;
+  const { data: complianceData } = useQuery({
+    queryKey: ['docComplianceStatus', complianceDocType, invoice?.id],
+    queryFn: () => getDocumentComplianceStatus(complianceDocType, invoice.id),
+    enabled: Boolean(isOpen && complianceDocType && invoice?.id),
+    staleTime: 60 * 1000,
+  });
+  const activeEInvoice = complianceData?.einvoice?.status === 'generated' ? complianceData.einvoice : null;
+  const activeEWayBill = complianceData?.eway_bill?.status === 'generated' ? complianceData.eway_bill : null;
 
   // Fetch tenant invoice settings
   const { data: invoiceSettings } = useQuery({
@@ -797,6 +809,24 @@ export default function SalesDetailsModal({ isOpen, onClose, invoice, businessIn
                 )}
               </div>
 
+              {/* Quick e-Way Bill / e-Invoice Jump Pill */}
+              {complianceDocType && invoice?.id && (
+                <button
+                  type="button"
+                  onClick={() => document.getElementById('compliance-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                  className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 h-8 rounded-lg border text-[11px] font-semibold transition cursor-pointer whitespace-nowrap ${
+                    activeEWayBill || activeEInvoice
+                      ? 'border-[var(--status-success)]/40 bg-[var(--status-success)]/10 text-[var(--status-success)]'
+                      : complianceData?.ewb_required
+                      ? 'border-[var(--status-warning)]/40 bg-[var(--status-warning)]/10 text-[var(--status-warning)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                  title="Jump to e-Way Bill & e-Invoice panel"
+                >
+                  {activeEWayBill ? 'EWB ✓' : activeEInvoice ? 'IRN ✓' : complianceData?.ewb_required ? 'EWB Required' : 'e-Way / IRN'}
+                </button>
+              )}
+
               {/* Email Button */}
               <div className="relative group">
                 <button
@@ -885,6 +915,36 @@ export default function SalesDetailsModal({ isOpen, onClose, invoice, businessIn
                       businessInfo={effectiveBusinessInfo}
                       invoiceSettings={invoiceSettings || {}}
                     />
+                    {(activeEInvoice || activeEWayBill) && (
+                      <div className="mx-6 mb-6 mt-2 rounded-lg border border-slate-300 bg-slate-50 px-4 py-2.5 text-[10px] text-slate-700 break-inside-avoid">
+                        {activeEInvoice && (
+                          <div className="space-y-0.5">
+                            <div className="font-bold text-slate-900">
+                              e-Invoice Details{activeEInvoice.is_demo ? ' [SANDBOX]' : ''}
+                            </div>
+                            <div className="font-mono break-all">
+                              <span className="font-sans font-semibold">IRN:</span> {activeEInvoice.irn}
+                            </div>
+                            <div>
+                              <span className="font-semibold">Ack No:</span> {activeEInvoice.ack_number || '—'}
+                              {' · '}
+                              <span className="font-semibold">Ack Date:</span>{' '}
+                              {activeEInvoice.ack_date ? new Date(activeEInvoice.ack_date).toLocaleString('en-IN') : '—'}
+                            </div>
+                          </div>
+                        )}
+                        {activeEWayBill && (
+                          <div className={activeEInvoice ? 'mt-1.5 pt-1.5 border-t border-slate-200' : ''}>
+                            <span className="font-semibold">e-Way Bill No:</span> {activeEWayBill.eway_bill_number || '—'}
+                            {' · '}
+                            <span className="font-semibold">Vehicle:</span> {activeEWayBill.vehicle_number || 'Part-A'}
+                            {' · '}
+                            <span className="font-semibold">Valid Until:</span>{' '}
+                            {activeEWayBill.valid_until ? new Date(activeEWayBill.valid_until).toLocaleString('en-IN') : '—'}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

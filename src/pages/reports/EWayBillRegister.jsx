@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { PrinterIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
-import { getEWayBillPdfUrl, getEWayBills } from '../../api/gst';
+import { PrinterIcon, MagnifyingGlassIcon, ArrowDownTrayIcon } from '@heroicons/react/24/outline';
+import { openEWayBillPdf, getEWayBills } from '../../api/gst';
 
 /**
  * Clean, cursor-paginated e-Way Bill & e-Challan Register across
@@ -26,6 +26,26 @@ export default function EWayBillRegister() {
   });
 
   const rows = data?.results || [];
+
+  const handleExportCsv = () => {
+    if (!rows.length) return;
+    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const headers = ['EWB Number', 'Doc Type', 'Document No', 'From Pincode', 'To Pincode', 'Vehicle No', 'Distance (km)', 'Status', 'Valid Until'];
+    const lines = [
+      headers.map(esc).join(','),
+      ...rows.map((r) => [
+        r.eway_bill_number || 'Draft', r.doc_type, r.source_document_number,
+        r.from_pincode, r.to_pincode, r.vehicle_number, r.distance_km, r.status, r.valid_until || '',
+      ].map(esc).join(',')),
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `eway_bill_register_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <section className="mt-8 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-hidden">
@@ -54,6 +74,7 @@ export default function EWayBillRegister() {
             <option value="">All Docs</option>
             <option value="INV">Invoices</option>
             <option value="CHL">Challans / Transfers</option>
+            <option value="OTH">Credit / Debit Notes</option>
           </select>
           <select
             value={statusFilter}
@@ -67,6 +88,14 @@ export default function EWayBillRegister() {
             <option value="cancelled">Cancelled</option>
             <option value="failed">Failed</option>
           </select>
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={!rows.length}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-primary)] text-xs font-medium text-[var(--text-primary)] disabled:opacity-50 cursor-pointer"
+          >
+            <ArrowDownTrayIcon className="w-3.5 h-3.5" /> CSV
+          </button>
         </div>
       </div>
 
@@ -109,14 +138,13 @@ export default function EWayBillRegister() {
                     </span>
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <a
-                      href={getEWayBillPdfUrl(ewb.id)}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-xs text-[var(--accent-primary)] hover:underline"
+                    <button
+                      type="button"
+                      onClick={() => openEWayBillPdf(ewb.id)}
+                      className="inline-flex items-center gap-1 text-xs text-[var(--accent-primary)] hover:underline cursor-pointer"
                     >
                       <PrinterIcon className="w-3.5 h-3.5" /> Slip
-                    </a>
+                    </button>
                   </td>
                 </tr>
               ))}

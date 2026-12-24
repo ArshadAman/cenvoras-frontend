@@ -66,6 +66,16 @@ export const extendEWayBillValidity = (ewbId, data) =>
 export const cancelEWayBill = (ewbId, data) =>
   api.post(`/integration/compliance/eway-bills/${ewbId}/cancel/`, data).then(res => res.data);
 
+export const generateComplianceEInvoice = (invoiceId, data = {}, idempotencyKey) =>
+  api.post(
+    '/integration/compliance/einvoices/generate/',
+    { invoice_id: invoiceId, ...data },
+    idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : undefined
+  ).then(res => res.data);
+
+export const cancelEInvoice = (einvId, data) =>
+  api.post(`/integration/compliance/einvoices/${einvId}/cancel/`, data).then(res => res.data);
+
 export const clearComplianceDemoRecords = () =>
   api.post('/integration/compliance/demo/clear/').then(res => res.data);
 
@@ -80,6 +90,16 @@ export const generateStockTransferEWayBill = (transferId, data) =>
 
 export const getEWayBillPdfUrl = (ewbId) =>
   `${api.defaults.baseURL || ''}/integration/compliance/eway-bills/${ewbId}/pdf/`;
+
+export const openEWayBillPdf = async (ewbId) => {
+  const response = await api.get(`/integration/compliance/eway-bills/${ewbId}/pdf/`, {
+    responseType: 'blob',
+  });
+  const blob = new Blob([response.data], { type: 'text/html; charset=utf-8' });
+  const url = window.URL.createObjectURL(blob);
+  window.open(url, '_blank', 'noopener,noreferrer');
+  setTimeout(() => window.URL.revokeObjectURL(url), 60_000);
+};
 
 // ==================== GST SHIELD & GSTR-2B RECONCILIATION ====================
 

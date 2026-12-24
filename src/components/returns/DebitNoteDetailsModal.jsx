@@ -10,6 +10,7 @@ import { formatDateKolkata, parseDateOnly } from "../../utils/date";
 import useEscKey from "../../hooks/useEscStack";
 import useResizableColumns from "../../hooks/useResizableColumns";
 import { LIST_THEAD, LIST_TH } from "../common/tableHeaderClasses";
+import CompliancePanel from "../compliance/CompliancePanel";
 
 const DEFAULT_COLUMN_WIDTHS = {
   product: 180,
@@ -236,6 +237,12 @@ export default function DebitNoteDetailsModal({ isOpen, onClose, debitNoteId }) 
                   </table>
                 </div>
               </div>
+
+              {note?.id && (
+                <div className="pt-4">
+                  <CompliancePanel docType="DBN" docId={note.id} />
+                </div>
+              )}
             </>
           )}
         </div>

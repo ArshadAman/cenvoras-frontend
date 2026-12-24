@@ -9,6 +9,7 @@ import { getCurrencySymbol } from "../../utils/currency";
 import { formatDateKolkata } from "../../utils/date";
 import useEscKey from "../../hooks/useEscStack";
 import SalesDetailsModal from "../sales/SalesDetailsModal";
+import CompliancePanel from "../compliance/CompliancePanel";
 import useResizableColumns from "../../hooks/useResizableColumns";
 import { LIST_THEAD, LIST_TH } from "../common/tableHeaderClasses";
 
@@ -282,6 +283,12 @@ export default function CreditNoteDetailsModal({ isOpen, onClose, creditNoteId }
                       </div>
                     ))}
                   </div>
+                </div>
+              )}
+
+              {note?.id && (
+                <div className="pt-4">
+                  <CompliancePanel docType="CRN" docId={note.id} />
                 </div>
               )}
             </>
