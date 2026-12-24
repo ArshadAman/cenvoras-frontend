@@ -79,6 +79,28 @@ export default function CrmInboxPage() {
     retry: false,
   });
 
+  useEffect(() => {
+    const connected = searchParams.get('connected');
+    const metaErr = searchParams.get('meta_error');
+    if (connected) {
+      toast.success(`Connected ${connected} channel(s) to Unified Inbox!`);
+      setView('channels');
+      queryClient.invalidateQueries({ queryKey: ['crm', 'inbox-channels'] });
+      searchParams.delete('connected');
+      searchParams.delete('count');
+      setSearchParams(searchParams, { replace: true });
+    } else if (metaErr) {
+      toast.error(
+        metaErr === 'no_pages_found'
+          ? 'No Facebook Pages were returned. Make sure your account manages a Page.'
+          : `Facebook connection failed (${metaErr}).`
+      );
+      setView('channels');
+      searchParams.delete('meta_error');
+      setSearchParams(searchParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams, queryClient]);
+
   if (listQuery.isLoading) return <Loader />;
   const conversations = listQuery.data?.results || listQuery.data || [];
   const connectedChannels = channelsQuery.data?.results || channelsQuery.data || [];
@@ -134,28 +156,6 @@ export default function CrmInboxPage() {
       setOauthLoading(false);
     }
   };
-
-  useEffect(() => {
-    const connected = searchParams.get('connected');
-    const metaErr = searchParams.get('meta_error');
-    if (connected) {
-      toast.success(`Connected ${connected} channel(s) to Unified Inbox!`);
-      setView('channels');
-      queryClient.invalidateQueries({ queryKey: ['crm', 'inbox-channels'] });
-      searchParams.delete('connected');
-      searchParams.delete('count');
-      setSearchParams(searchParams, { replace: true });
-    } else if (metaErr) {
-      toast.error(
-        metaErr === 'no_pages_found'
-          ? 'No Facebook Pages were returned. Make sure your account manages a Page.'
-          : `Facebook connection failed (${metaErr}).`
-      );
-      setView('channels');
-      searchParams.delete('meta_error');
-      setSearchParams(searchParams, { replace: true });
-    }
-  }, [searchParams, setSearchParams, queryClient]);
 
   const handleSaveChannel = async (e) => {
     e.preventDefault();
