@@ -106,8 +106,8 @@ export const crmApi = {
   getRepLeaderboard: (range = '30d') =>
     api.get('/crm/analytics/leaderboard/', { params: { range } }).then((r) => r.data),
 
-  // Meta Ads Integration
-  getMetaAuthUrl: () => api.get('/crm/integrations/meta/auth-url/').then((r) => r.data),
+  // Meta Ads / Inbox Integration
+  getMetaAuthUrl: (params) => api.get('/crm/integrations/meta/auth-url/', { params }).then((r) => r.data),
   getMetaPendingAssets: (sessionKey) =>
     api.get('/crm/integrations/meta/pending-assets/', { params: { session_key: sessionKey } }).then((r) => r.data),
   listMetaConnections: () => api.get('/crm/integrations/meta/connections/').then((r) => r.data),
