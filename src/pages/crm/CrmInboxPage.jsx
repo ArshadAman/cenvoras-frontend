@@ -477,25 +477,44 @@ export default function CrmInboxPage() {
                       </button>
                     </div>
                   </div>
-                  <div className="p-3 rounded-xl bg-[var(--bg-primary)] space-y-1.5 text-xs">
-                    <div className="font-semibold text-[var(--text-muted)]">
-                      {ch.channel === 'live_chat'
-                        ? 'Live Chat Endpoint (POST JSON: { name, email, body })'
-                        : 'Inbound Webhook URL (paste into provider settings)'}
+                  {ch.channel === 'live_chat' ? (
+                    <div className="p-3 rounded-xl bg-[var(--bg-primary)] space-y-1.5 text-xs">
+                      <div className="font-semibold text-[var(--text-muted)]">
+                        Live Chat Endpoint (POST JSON: {'{ name, email, body }'})
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <code className="text-[11px] font-mono break-all flex-1">{liveChatUrl}</code>
+                        <button
+                          type="button"
+                          onClick={() => copyText(liveChatUrl, 'URL')}
+                          className="btn-secondary !p-2 min-h-[34px]"
+                        >
+                          <ClipboardDocumentIcon className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <code className="text-[11px] font-mono break-all flex-1">
-                        {ch.channel === 'live_chat' ? liveChatUrl : webhookUrl}
-                      </code>
-                      <button
-                        type="button"
-                        onClick={() => copyText(ch.channel === 'live_chat' ? liveChatUrl : webhookUrl, 'URL')}
-                        className="btn-secondary !p-2 min-h-[34px]"
-                      >
-                        <ClipboardDocumentIcon className="w-4 h-4" />
-                      </button>
+                  ) : (ch.channel === 'messenger' || ch.channel === 'instagram' || ch.channel === 'whatsapp') && ch.has_credentials ? (
+                    <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-700 font-semibold flex items-center gap-2">
+                      <CheckCircleIcon className="w-4 h-4 shrink-0" />
+                      <span>Connected automatically — no webhook setup needed for your account.</span>
                     </div>
-                  </div>
+                  ) : (
+                    <div className="p-3 rounded-xl bg-[var(--bg-primary)] space-y-1.5 text-xs">
+                      <div className="font-semibold text-[var(--text-muted)]">
+                        Inbound Webhook URL (paste into provider settings)
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <code className="text-[11px] font-mono break-all flex-1">{webhookUrl}</code>
+                        <button
+                          type="button"
+                          onClick={() => copyText(webhookUrl, 'URL')}
+                          className="btn-secondary !p-2 min-h-[34px]"
+                        >
+                          <ClipboardDocumentIcon className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })}
