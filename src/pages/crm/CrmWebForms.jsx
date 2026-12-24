@@ -423,13 +423,47 @@ export default function CrmWebForms() {
             {(submissionsQuery.data || []).length === 0 ? (
               <p className="text-xs text-[var(--text-muted)] py-6 text-center">No submissions logged yet.</p>
             ) : (
-              <div className="space-y-2">
-                {(submissionsQuery.data || []).map((log) => (
-                  <div key={log.id} className="p-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs space-y-1">
-                    <div className="font-semibold">{log.subject}</div>
-                    <div className="text-[11px] text-[var(--text-muted)]">{new Date(log.created_at).toLocaleString()}</div>
-                  </div>
-                ))}
+              <div className="space-y-2.5">
+                {(submissionsQuery.data || []).map((log) => {
+                  const entries = Object.entries(log.submitted_data || log.metadata?.data || {});
+                  return (
+                    <div key={log.id} className="p-3.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="font-semibold">{log.subject}</div>
+                        <div className="text-[10px] font-mono text-[var(--text-muted)]">
+                          {new Date(log.created_at).toLocaleString()}
+                        </div>
+                      </div>
+                      {entries.length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-2 border-t border-[var(--border-subtle)]">
+                          {entries.map(([k, v]) => (
+                            <div key={k} className="text-[11px]">
+                              <span className="font-mono uppercase text-[var(--text-muted)] mr-1">{k.replace(/_/g, ' ')}:</span>
+                              <span className="font-semibold break-all">{String(v)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      <div className="flex flex-wrap gap-3 pt-1 text-[11px]">
+                        {log.contact && (
+                          <a href="/crm/contacts" className="text-[var(--accent-primary)] font-semibold underline">
+                            View in Contacts →
+                          </a>
+                        )}
+                        {log.deal && (
+                          <a href="/crm/deals" className="text-[var(--accent-primary)] font-semibold underline">
+                            View in Deals →
+                          </a>
+                        )}
+                        {log.lead && (
+                          <a href="/lead-ops/dashboard" className="text-[var(--accent-primary)] font-semibold underline">
+                            View in Lead Ops →
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
