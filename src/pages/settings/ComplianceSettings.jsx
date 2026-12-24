@@ -96,6 +96,30 @@ export default function ComplianceSettings() {
         </div>
       )}
 
+      {/* Guided 3-Step Setup Status */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        {[
+          { step: '1. Business GSTIN', done: Boolean((config?.gstin || form.gstin)?.length === 15), hint: 'Enter 15-char GSTIN' },
+          { step: '2. NIC Credentials', done: Boolean(config?.has_live_nic_auth || (form.nic_username && form.nic_password)), hint: 'API username & password' },
+          { step: '3. Test Connection', done: Boolean(connResult?.eway?.ok || connResult?.einvoice?.ok), hint: 'Verify PeriOne auth' },
+        ].map((s) => (
+          <div
+            key={s.step}
+            className={`rounded-xl border px-3.5 py-2.5 flex items-center gap-2.5 ${
+              s.done
+                ? 'border-[var(--status-success)]/40 bg-[var(--status-success)]/10 text-[var(--status-success)]'
+                : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)]'
+            }`}
+          >
+            <CheckCircleIcon className={`w-4 h-4 shrink-0 ${s.done ? 'opacity-100' : 'opacity-30'}`} />
+            <div className="min-w-0">
+              <div className="font-semibold text-[var(--text-primary)]">{s.step}</div>
+              <div className="truncate">{s.done ? 'Ready' : s.hint}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+
       <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
           <label className="space-y-1">
