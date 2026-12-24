@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import {
@@ -35,6 +36,7 @@ const CHANNEL_CARDS = [
 
 export default function CrmInboxPage() {
   const queryClient = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [view, setView] = useState('inbox'); // 'inbox' | 'channels'
   const [channel, setChannel] = useState('all');
   const [selectedId, setSelectedId] = useState(null);
@@ -118,7 +120,7 @@ export default function CrmInboxPage() {
   const startMetaOAuth = async () => {
     setOauthLoading(true);
     try {
-      const res = await crmApi.getMetaAuthUrl();
+      const res = await crmApi.getMetaAuthUrl({ purpose: 'inbox', channel: wizardChannel || 'messenger' });
       if (res?.auth_url) {
         window.location.href = res.auth_url;
         return;
@@ -132,6 +134,28 @@ export default function CrmInboxPage() {
       setOauthLoading(false);
     }
   };
+
+  useEffect(() => {
+    const connected = searchParams.get('connected');
+    const metaErr = searchParams.get('meta_error');
+    if (connected) {
+      toast.success(`Connected ${connected} channel(s) to Unified Inbox!`);
+      setView('channels');
+      queryClient.invalidateQueries({ queryKey: ['crm', 'inbox-channels'] });
+      searchParams.delete('connected');
+      searchParams.delete('count');
+      setSearchParams(searchParams, { replace: true });
+    } else if (metaErr) {
+      toast.error(
+        metaErr === 'no_pages_found'
+          ? 'No Facebook Pages were returned. Make sure your account manages a Page.'
+          : `Facebook connection failed (${metaErr}).`
+      );
+      setView('channels');
+      searchParams.delete('meta_error');
+      setSearchParams(searchParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams, queryClient]);
 
   const handleSaveChannel = async (e) => {
     e.preventDefault();
