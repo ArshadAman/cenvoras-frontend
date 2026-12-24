@@ -34,9 +34,17 @@ export default function CrmWebForms() {
     target_pipeline: '',
     target_campaign: '',
     fields_config: DEFAULT_FIELDS,
+    theme_config: {
+      background: 'light',
+      primary_color: '#2563EB',
+      logo_url: '',
+      subtitle: '',
+      button_text: 'Submit Inquiry',
+    },
   });
   const [newFieldLabel, setNewFieldLabel] = useState('');
   const [newFieldType, setNewFieldType] = useState('text');
+  const [newFieldOptions, setNewFieldOptions] = useState('');
 
   const formsQuery = useQuery({ queryKey: ['crm', 'webforms'], queryFn: crmApi.listWebForms });
   const pipelinesQuery = useQuery({ queryKey: ['crm', 'pipelines'], queryFn: crmApi.listPipelines, enabled: showNew });
@@ -279,22 +287,121 @@ export default function CrmWebForms() {
                   <option value="tel">Phone</option>
                   <option value="email">Email</option>
                   <option value="number">Number</option>
+                  <option value="textarea">Long Text</option>
+                  <option value="select">Dropdown</option>
                 </select>
                 <button
                   type="button"
                   onClick={() => {
                     if (!newFieldLabel.trim()) return;
                     const key = newFieldLabel.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
+                    const options =
+                      newFieldType === 'select'
+                        ? newFieldOptions.split(',').map((s) => s.trim()).filter(Boolean)
+                        : undefined;
                     setForm({
                       ...form,
-                      fields_config: [...form.fields_config, { key, label: newFieldLabel.trim(), type: newFieldType, required: false }],
+                      fields_config: [
+                        ...form.fields_config,
+                        { key, label: newFieldLabel.trim(), type: newFieldType, required: false, ...(options ? { options } : {}) },
+                      ],
                     });
                     setNewFieldLabel('');
+                    setNewFieldOptions('');
                   }}
                   className="btn-secondary !text-xs px-3 min-h-[40px]"
                 >
                   Add
                 </button>
+              </div>
+              {newFieldType === 'select' && (
+                <input
+                  className="form-input min-h-[38px] text-xs"
+                  placeholder="Dropdown options (comma-separated, e.g. Basic, Pro, Enterprise)"
+                  value={newFieldOptions}
+                  onChange={(e) => setNewFieldOptions(e.target.value)}
+                />
+              )}
+            </div>
+
+            {/* Look & Branding Customizer */}
+            <div className="space-y-3 pt-3 border-t border-[var(--border-subtle)]">
+              <div className="text-xs font-bold">Look &amp; Branding</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="form-label">Background Style</label>
+                  <select
+                    className="form-input min-h-[40px] text-xs"
+                    value={form.theme_config.background}
+                    onChange={(e) => setForm({ ...form, theme_config: { ...form.theme_config, background: e.target.value } })}
+                  >
+                    <option value="light">Clean Light</option>
+                    <option value="dark">Modern Dark</option>
+                    <option value="gradient">Indigo Gradient</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="form-label">Primary Button Color</label>
+                  <div className="flex gap-2 items-center">
+                    <input
+                      type="color"
+                      value={form.theme_config.primary_color}
+                      onChange={(e) => setForm({ ...form, theme_config: { ...form.theme_config, primary_color: e.target.value } })}
+                      className="h-10 w-12 rounded-lg border border-[var(--border-subtle)] cursor-pointer"
+                    />
+                    <input
+                      className="form-input min-h-[40px] text-xs font-mono flex-1"
+                      value={form.theme_config.primary_color}
+                      onChange={(e) => setForm({ ...form, theme_config: { ...form.theme_config, primary_color: e.target.value } })}
+                    />
+                  </div>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="form-label">Subtitle / Short Pitch</label>
+                  <input
+                    className="form-input min-h-[40px] text-xs"
+                    placeholder="e.g. Tell us about your project and we'll reply within 1 hour."
+                    value={form.theme_config.subtitle}
+                    onChange={(e) => setForm({ ...form, theme_config: { ...form.theme_config, subtitle: e.target.value } })}
+                  />
+                </div>
+                <div>
+                  <label className="form-label">Logo URL (optional)</label>
+                  <input
+                    type="url"
+                    className="form-input min-h-[40px] text-xs"
+                    placeholder="https://..."
+                    value={form.theme_config.logo_url}
+                    onChange={(e) => setForm({ ...form, theme_config: { ...form.theme_config, logo_url: e.target.value } })}
+                  />
+                </div>
+                <div>
+                  <label className="form-label">Submit Button Text</label>
+                  <input
+                    className="form-input min-h-[40px] text-xs"
+                    placeholder="Submit Inquiry"
+                    value={form.theme_config.button_text}
+                    onChange={(e) => setForm({ ...form, theme_config: { ...form.theme_config, button_text: e.target.value } })}
+                  />
+                </div>
+              </div>
+              <div
+                className={`p-3 rounded-xl border text-center text-xs space-y-1.5 ${
+                  form.theme_config.background === 'light'
+                    ? 'bg-white text-slate-900 border-slate-200'
+                    : form.theme_config.background === 'gradient'
+                    ? 'bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white border-white/10'
+                    : 'bg-slate-900 text-white border-slate-700'
+                }`}
+              >
+                <div className="font-bold">{form.name || 'Live Form Preview'}</div>
+                {form.theme_config.subtitle && <div className="opacity-75 text-[11px]">{form.theme_config.subtitle}</div>}
+                <div
+                  className="inline-block px-4 py-1.5 rounded-lg text-white text-[11px] font-bold"
+                  style={{ backgroundColor: form.theme_config.primary_color }}
+                >
+                  {form.theme_config.button_text || 'Submit Inquiry'}
+                </div>
               </div>
             </div>
 

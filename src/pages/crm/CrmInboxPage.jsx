@@ -10,6 +10,7 @@ import {
   ChatBubbleLeftRightIcon,
   GlobeAltIcon,
   QuestionMarkCircleIcon,
+  TrashIcon,
 } from '@heroicons/react/24/outline';
 import { crmApi } from '../../api/crm';
 import Loader from '../../components/Loader';
@@ -86,6 +87,16 @@ export default function CrmInboxPage() {
   const copyText = (text, label = 'Copied') => {
     navigator.clipboard?.writeText(text);
     toast.success(`${label} copied`);
+  };
+
+  const handleDeleteChannel = async (id) => {
+    try {
+      await crmApi.deleteInboxChannel(id);
+      toast.success('Channel removed');
+      queryClient.invalidateQueries({ queryKey: ['crm', 'inbox-channels'] });
+    } catch (err) {
+      toast.error(err?.response?.data?.detail || 'Delete requires manager/admin role');
+    }
   };
 
   const resetWizard = () => {
@@ -428,9 +439,19 @@ export default function CrmInboxPage() {
                         {ch.channel.replace('_', ' ')}{ch.identifier ? ` · ${ch.identifier}` : ''}
                       </div>
                     </div>
-                    <span className="px-2.5 py-1 rounded-full text-[10px] font-mono uppercase bg-emerald-500/10 text-emerald-600 self-start">
-                      {ch.is_active ? 'Active' : 'Paused'}
-                    </span>
+                    <div className="flex items-center gap-2 self-start">
+                      <span className="px-2.5 py-1 rounded-full text-[10px] font-mono uppercase bg-emerald-500/10 text-emerald-600">
+                        {ch.is_active ? 'Active' : 'Paused'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteChannel(ch.id)}
+                        className="p-1.5 text-red-500 hover:bg-red-500/10 rounded-lg"
+                        title="Delete channel"
+                      >
+                        <TrashIcon className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                   <div className="p-3 rounded-xl bg-[var(--bg-primary)] space-y-1.5 text-xs">
                     <div className="font-semibold text-[var(--text-muted)]">
