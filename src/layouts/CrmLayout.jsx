@@ -66,12 +66,18 @@ const CRM_NAV_GROUPS = [
       { to: '/lead-ops/groups', label: 'Lead Groups', shortLabel: 'Groups', icon: UserGroupIcon },
       { to: '/crm/webforms', label: 'Web Forms', shortLabel: 'Forms', icon: GlobeAltIcon },
       { to: '/crm/templates', label: 'Templates & Scripts', shortLabel: 'Templates', icon: FolderOpenIcon },
+      { to: '/crm/inbox', label: 'Unified Inbox', shortLabel: 'Inbox', icon: BoltIcon },
+      { to: '/crm/helpdesk', label: 'Helpdesk & KB', shortLabel: 'Support', icon: ClipboardDocumentCheckIcon },
+      { to: '/crm/scheduling', label: 'Scheduling & Crew', shortLabel: 'Schedule', icon: CalendarDaysIcon },
+      { to: '/crm/automations', label: 'Automations & Referrals', shortLabel: 'Flows', icon: BoltIcon },
     ],
   },
   {
     title: 'Billing & HR',
     items: [
       { to: '/crm/billing', label: 'Quotes & Billing', shortLabel: 'Billing', icon: DocumentTextIcon },
+      { to: '/crm/approvals', label: 'Client Approvals', shortLabel: 'Approvals', icon: ShieldCheckIcon },
+      { to: '/crm/profit', label: 'Deal Profit', shortLabel: 'Profit', icon: BanknotesIcon },
       { to: '/hr/dashboard', label: 'HR Dashboard', icon: ChartBarIcon },
       { to: '/hr/employees', label: 'Employees', icon: UsersIcon },
       { to: '/hr/departments', label: 'Departments', icon: BuildingOfficeIcon },
@@ -85,6 +91,7 @@ const CRM_NAV_GROUPS = [
     title: 'Governance',
     items: [
       { to: '/crm/settings', label: 'CRM Settings', shortLabel: 'Settings', icon: Cog6ToothIcon },
+      { to: '/crm/settings/portal', label: 'Client Portal', shortLabel: 'Portal', icon: GlobeAltIcon },
     ],
   },
 ];
@@ -142,17 +149,38 @@ export default function CrmLayout({ onLogout }) {
   const metaConns = metaConnsQuery.data?.results || metaConnsQuery.data || [];
   const hasConnectedMetaAds = Array.isArray(metaConns) && metaConns.some((c) => c.status !== 'disconnected');
 
+  const crmSettingsQuery = useQuery({
+    queryKey: ['crm', 'settings'],
+    queryFn: crmApi.getSettings,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const term = crmSettingsQuery.data?.terminology_labels || {};
+
   const navGroups = useMemo(() => {
-    if (!hasConnectedMetaAds) return CRM_NAV_GROUPS;
+    const labelMap = {
+      '/crm/deals': term.deals ? `${term.deals} Pipeline` : null,
+      '/crm/contacts': term.contacts || null,
+      '/crm/accounts': term.accounts || null,
+      '/crm/tasks': term.tasks ? `${term.tasks} & Agenda` : null,
+      '/crm/billing': term.quotes && term.invoices ? `${term.quotes} & ${term.invoices}` : null,
+    };
+    const localized = CRM_NAV_GROUPS.map((g) => ({
+      ...g,
+      items: g.items.map((item) =>
+        labelMap[item.to] ? { ...item, label: labelMap[item.to] } : item
+      ),
+    }));
+    if (!hasConnectedMetaAds) return localized;
     const out = [];
-    for (const g of CRM_NAV_GROUPS) {
+    for (const g of localized) {
       out.push(g);
       if (g.title === 'Lead Ops & Outreach') {
         out.push(ADS_AND_GROWTH_GROUP);
       }
     }
     return out;
-  }, [hasConnectedMetaAds]);
+  }, [hasConnectedMetaAds, term.accounts, term.contacts, term.deals, term.invoices, term.quotes, term.tasks]);
 
   const [moreOpen, setMoreOpen] = useState(false);
   const [quickJumpOpen, setQuickJumpOpen] = useState(false);
@@ -220,12 +248,13 @@ export default function CrmLayout({ onLogout }) {
   }, [footerMenuOpen]);
 
   const filteredQuickItems = useMemo(() => {
+    const allItems = navGroups.flatMap((g) => g.items);
     const q = quickQuery.trim().toLowerCase();
-    if (!q) return FLAT_NAV_ITEMS;
-    return FLAT_NAV_ITEMS.filter(
+    if (!q) return allItems;
+    return allItems.filter(
       (item) => item.label.toLowerCase().includes(q) || item.to.toLowerCase().includes(q)
     );
-  }, [quickQuery]);
+  }, [navGroups, quickQuery]);
 
   const handleLogout = () => {
     void onLogout;

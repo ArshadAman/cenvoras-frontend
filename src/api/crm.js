@@ -4,6 +4,15 @@ export const crmApi = {
   // Settings & Onboarding
   getSettings: () => api.get('/crm/settings/').then((r) => r.data),
   updateSettings: (data) => api.patch('/crm/settings/', data).then((r) => r.data),
+  uploadBrandingLogo: (file) => {
+    const formData = new FormData()
+    formData.append('logo', file)
+    return api
+      .post('/crm/settings/branding-logo/', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      .then((r) => r.data)
+  },
   applyIndustryTemplate: (template) =>
     api.post('/crm/onboarding/apply-template/', { template }).then((r) => r.data),
 
@@ -11,7 +20,13 @@ export const crmApi = {
   listCustomFields: (entityType) =>
     api.get('/crm/custom-fields/', { params: entityType ? { entity_type: entityType } : {} }).then((r) => r.data),
   createCustomField: (data) => api.post('/crm/custom-fields/', data).then((r) => r.data),
+  updateCustomField: (id, data) => api.patch(`/crm/custom-fields/${id}/`, data).then((r) => r.data),
   deleteCustomField: (id) => api.delete(`/crm/custom-fields/${id}/`),
+
+  // Role Privacy & RBAC Matrix
+  listRolePrivacy: () => api.get('/crm/settings/role-privacy/').then((r) => r.data),
+  createRolePrivacy: (data) => api.post('/crm/settings/role-privacy/', data).then((r) => r.data),
+  updateRolePrivacy: (id, data) => api.patch(`/crm/settings/role-privacy/${id}/`, data).then((r) => r.data),
 
   // Accounts & Contacts
   listAccounts: (params) => api.get('/crm/accounts/', { params }).then((r) => r.data),
@@ -164,4 +179,109 @@ export const crmApi = {
         ...(targetSurface ? { target_surface: targetSurface } : {}),
       })
       .then((r) => r.data),
+
+  // Layer 1: Client Portal, E-Sign, Promo, Checkout, Approvals & Deal Profit
+  getPortalSettings: () => api.get('/crm/portal/settings/').then((r) => r.data),
+  updatePortalSettings: (data) => api.patch('/crm/portal/settings/', data).then((r) => r.data),
+
+  requestPortalOtp: (slug, channel, destination) =>
+    api.post(`/crm/portal/${slug}/request-otp/`, { channel, destination }).then((r) => r.data),
+  verifyPortalOtp: (slug, destination, code) =>
+    api.post(`/crm/portal/${slug}/verify-otp/`, { destination, code }).then((r) => r.data),
+  getPortalSummary: (slug, portalToken) =>
+    api
+      .get(`/crm/portal/${slug}/summary/`, {
+        headers: { 'X-Portal-Token': portalToken },
+      })
+      .then((r) => r.data),
+  decidePortalApproval: (slug, portalToken, approvalId, status, client_comment = '') =>
+    api
+      .post(
+        `/crm/portal/${slug}/approvals/${approvalId}/decide/`,
+        { status, client_comment },
+        { headers: { 'X-Portal-Token': portalToken } }
+      )
+      .then((r) => r.data),
+
+  previewPublicQuoteTotal: (token, selected_package_id, selected_addon_ids = []) =>
+    api
+      .post(`/crm/public/quotes/${token}/preview-total/`, {
+        selected_package_id,
+        selected_addon_ids,
+      })
+      .then((r) => r.data),
+  signPublicQuote: (token, payload) =>
+    api.post(`/crm/public/quotes/${token}/sign/`, payload).then((r) => r.data),
+
+  applyInvoicePromo: (invoiceId, code) =>
+    api.post(`/crm/public/invoices/${invoiceId}/apply-promo/`, { code }).then((r) => r.data),
+  checkoutPublicInvoice: (invoiceId, tip_amount = 0) =>
+    api.post(`/crm/public/invoices/${invoiceId}/checkout/`, { tip_amount }).then((r) => r.data),
+
+  listPromoCodes: () => api.get('/crm/promo-codes/').then((r) => r.data),
+  createPromoCode: (data) => api.post('/crm/promo-codes/', data).then((r) => r.data),
+  deletePromoCode: (id) => api.delete(`/crm/promo-codes/${id}/`),
+
+  listAssetCollections: () => api.get('/crm/asset-collections/').then((r) => r.data),
+  createAssetCollection: (data) => api.post('/crm/asset-collections/', data).then((r) => r.data),
+
+  listApprovals: (dealId) =>
+    api.get('/crm/approvals/', { params: dealId ? { deal: dealId } : {} }).then((r) => r.data),
+  createApproval: (data) => api.post('/crm/approvals/', data).then((r) => r.data),
+
+  listDealExpenses: (dealId) =>
+    api.get('/crm/deal-expenses/', { params: dealId ? { deal: dealId } : {} }).then((r) => r.data),
+  createDealExpense: (data) => api.post('/crm/deal-expenses/', data).then((r) => r.data),
+  approveDealExpense: (id) => api.post(`/crm/deal-expenses/${id}/approve/`).then((r) => r.data),
+  rejectDealExpense: (id) => api.post(`/crm/deal-expenses/${id}/reject/`).then((r) => r.data),
+
+  getDealProfitReport: () => api.get('/crm/analytics/deal-profit/').then((r) => r.data),
+  getDealProfitCsvBlob: () =>
+    api.get('/crm/analytics/deal-profit/', { params: { export: 'csv' }, responseType: 'blob' }).then((r) => r.data),
+
+  // Layer 2: Unified Inbox & Helpdesk
+  listInboxChannels: () => api.get('/crm/inbox/channels/').then((r) => r.data),
+  createInboxChannel: (data) => api.post('/crm/inbox/channels/', data).then((r) => r.data),
+  listConversations: (params) => api.get('/crm/inbox/conversations/', { params }).then((r) => r.data),
+  getConversation: (id) => api.get(`/crm/inbox/conversations/${id}/`).then((r) => r.data),
+  replyConversation: (id, body) =>
+    api.post(`/crm/inbox/conversations/${id}/reply/`, { body }).then((r) => r.data),
+  markConversationRead: (id) =>
+    api.post(`/crm/inbox/conversations/${id}/mark-read/`).then((r) => r.data),
+
+  listTickets: (params) => api.get('/crm/helpdesk/tickets/', { params }).then((r) => r.data),
+  createTicket: (data) => api.post('/crm/helpdesk/tickets/', data).then((r) => r.data),
+  resolveTicket: (id) => api.post(`/crm/helpdesk/tickets/${id}/resolve/`).then((r) => r.data),
+
+  listKBArticles: (q) =>
+    api.get('/crm/helpdesk/kb/', { params: q ? { q } : {} }).then((r) => r.data),
+  createKBArticle: (data) => api.post('/crm/helpdesk/kb/', data).then((r) => r.data),
+
+  // Layer 3: Booking Rules, Resources, Open-Shift Scheduling & Privacy
+  listBookingRules: () => api.get('/crm/scheduling/booking-rules/').then((r) => r.data),
+  createBookingRule: (data) => api.post('/crm/scheduling/booking-rules/', data).then((r) => r.data),
+  listResources: () => api.get('/crm/scheduling/resources/').then((r) => r.data),
+  createResource: (data) => api.post('/crm/scheduling/resources/', data).then((r) => r.data),
+  listReservations: (params) => api.get('/crm/scheduling/reservations/', { params }).then((r) => r.data),
+  createReservation: (data) => api.post('/crm/scheduling/reservations/', data).then((r) => r.data),
+  claimOpenShift: (id) => api.post(`/crm/scheduling/reservations/${id}/claim/`).then((r) => r.data),
+  getPublicBookingRule: (slug) => api.get(`/crm/public/book/${slug}/`).then((r) => r.data),
+  reservePublicBooking: (slug, data) => api.post(`/crm/public/book/${slug}/reserve/`, data).then((r) => r.data),
+
+  // Layer 4: Approval-Gated Automations, BYO SMTP Campaigns & Referrals
+  listAutomationFlows: () => api.get('/crm/automations/flows/').then((r) => r.data),
+  createAutomationFlow: (data) => api.post('/crm/automations/flows/', data).then((r) => r.data),
+  triggerAutomationFlow: (id, payload) =>
+    api.post(`/crm/automations/flows/${id}/trigger/`, payload || {}).then((r) => r.data),
+  listAutomationRuns: (status) =>
+    api.get('/crm/automations/runs/', { params: status ? { status } : {} }).then((r) => r.data),
+  approveAutomationRun: (id) => api.post(`/crm/automations/runs/${id}/approve/`).then((r) => r.data),
+  rejectAutomationRun: (id) => api.post(`/crm/automations/runs/${id}/reject/`).then((r) => r.data),
+
+  listEmailCampaigns: () => api.get('/crm/campaigns/email/').then((r) => r.data),
+  createEmailCampaign: (data) => api.post('/crm/campaigns/email/', data).then((r) => r.data),
+
+  listReferrals: () => api.get('/crm/referrals/').then((r) => r.data),
+  createReferral: (data) => api.post('/crm/referrals/', data).then((r) => r.data),
+  markReferralPaid: (id) => api.post(`/crm/referrals/${id}/mark-paid/`).then((r) => r.data),
 }
