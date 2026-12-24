@@ -26,6 +26,7 @@ export default function CrmWebForms() {
   const [showNew, setShowNew] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
   const [logsForm, setLogsForm] = useState(null);
+  const [selectedSubmission, setSelectedSubmission] = useState(null);
   const [testResult, setTestResult] = useState('');
   const [form, setForm] = useState({
     name: '',
@@ -417,49 +418,117 @@ export default function CrmWebForms() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
           <div className="w-full max-w-lg max-h-[80dvh] overflow-y-auto p-6 rounded-2xl bg-[var(--bg-surface)] border border-[var(--border-subtle)] space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-base font-bold">Delivery Logs — {logsForm.name}</h2>
-              <button type="button" onClick={() => setLogsForm(null)} className="btn-secondary !text-xs px-3 py-1.5">Close</button>
+              <h2 className="font-display text-base font-bold">
+                {selectedSubmission ? `Submission Details — ${logsForm.name}` : `Delivery Logs — ${logsForm.name}`}
+              </h2>
+              <div className="flex gap-2">
+                {selectedSubmission && (
+                  <button type="button" onClick={() => setSelectedSubmission(null)} className="btn-secondary !text-xs px-3 py-1.5">
+                    Back
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedSubmission(null);
+                    setLogsForm(null);
+                  }}
+                  className="btn-secondary !text-xs px-3 py-1.5"
+                >
+                  Close
+                </button>
+              </div>
             </div>
-            {(submissionsQuery.data || []).length === 0 ? (
+            {selectedSubmission ? (
+              <div className="space-y-4 text-xs">
+                <div className="p-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] flex items-center justify-between">
+                  <span className="font-semibold">{selectedSubmission.subject}</span>
+                  <span className="text-[11px] font-mono text-[var(--text-muted)]">
+                    {new Date(selectedSubmission.created_at).toLocaleString()}
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  <div className="text-[11px] font-mono uppercase font-bold text-[var(--text-muted)]">
+                    Submitted Fields
+                  </div>
+                  <div className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-primary)]/60">
+                    {Object.entries(selectedSubmission.submitted_data || selectedSubmission.metadata?.data || {}).map(([k, v]) => (
+                      <div key={k} className="p-3 flex flex-col sm:flex-row sm:items-start justify-between gap-1">
+                        <span className="font-mono uppercase text-[11px] text-[var(--text-muted)] shrink-0">
+                          {k.replace(/_/g, ' ')}
+                        </span>
+                        <span className="font-semibold break-words text-left sm:text-right">{String(v)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                {selectedSubmission.metadata?.utm && Object.values(selectedSubmission.metadata.utm).some(Boolean) && (
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-mono uppercase font-bold text-[var(--text-muted)]">UTM / Source</div>
+                    <div className="p-3 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] font-mono text-[11px] space-y-0.5">
+                      {Object.entries(selectedSubmission.metadata.utm).filter(([, v]) => Boolean(v)).map(([k, v]) => (
+                        <div key={k}>{k}: {String(v)}</div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (submissionsQuery.data || []).length === 0 ? (
               <p className="text-xs text-[var(--text-muted)] py-6 text-center">No submissions logged yet.</p>
             ) : (
               <div className="space-y-2.5">
                 {(submissionsQuery.data || []).map((log) => {
                   const entries = Object.entries(log.submitted_data || log.metadata?.data || {});
                   return (
-                    <div key={log.id} className="p-3.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs space-y-2">
+                    <div
+                      key={log.id}
+                      onClick={() => setSelectedSubmission(log)}
+                      className="p-3.5 rounded-xl bg-[var(--bg-primary)] border border-[var(--border-subtle)] hover:border-[var(--accent-primary)] transition text-xs space-y-2 cursor-pointer"
+                    >
                       <div className="flex items-center justify-between gap-2">
                         <div className="font-semibold">{log.subject}</div>
-                        <div className="text-[10px] font-mono text-[var(--text-muted)]">
+                        <div className="text-[10px] font-mono text-[var(--text-muted)] shrink-0">
                           {new Date(log.created_at).toLocaleString()}
                         </div>
                       </div>
                       {entries.length > 0 && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-2 border-t border-[var(--border-subtle)]">
                           {entries.map(([k, v]) => (
-                            <div key={k} className="text-[11px]">
+                            <div key={k} className="text-[11px] min-w-0">
                               <span className="font-mono uppercase text-[var(--text-muted)] mr-1">{k.replace(/_/g, ' ')}:</span>
-                              <span className="font-semibold break-all">{String(v)}</span>
+                              <span className="font-semibold break-words">{String(v)}</span>
                             </div>
                           ))}
                         </div>
                       )}
-                      <div className="flex flex-wrap gap-3 pt-1 text-[11px]">
-                        {log.contact && (
-                          <a href="/crm/contacts" className="text-[var(--accent-primary)] font-semibold underline">
-                            View in Contacts →
-                          </a>
-                        )}
-                        {log.deal && (
-                          <a href="/crm/deals" className="text-[var(--accent-primary)] font-semibold underline">
-                            View in Deals →
-                          </a>
-                        )}
-                        {log.lead && (
-                          <a href="/lead-ops/dashboard" className="text-[var(--accent-primary)] font-semibold underline">
-                            View in Lead Ops →
-                          </a>
-                        )}
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedSubmission(log);
+                          }}
+                          className="text-[var(--accent-primary)] font-bold underline"
+                        >
+                          View Full Submission →
+                        </button>
+                        <div className="flex gap-3" onClick={(e) => e.stopPropagation()}>
+                          {log.contact && (
+                            <a href="/crm/contacts" className="text-[var(--text-muted)] hover:text-[var(--accent-primary)] underline">
+                              Contact
+                            </a>
+                          )}
+                          {log.deal && (
+                            <a href="/crm/deals" className="text-[var(--text-muted)] hover:text-[var(--accent-primary)] underline">
+                              Deal
+                            </a>
+                          )}
+                          {log.lead && (
+                            <a href="/lead-ops/dashboard" className="text-[var(--text-muted)] hover:text-[var(--accent-primary)] underline">
+                              Lead
+                            </a>
+                          )}
+                        </div>
                       </div>
                     </div>
                   );
