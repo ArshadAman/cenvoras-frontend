@@ -9,6 +9,7 @@ import Seo from '../components/Seo';
 import AuthPrismCanvas from '../components/3d/AuthPrismCanvas';
 import BrandLogo from '../components/common/BrandLogo';
 import CenvyMascot from '../components/motion/CenvyMascot';
+import { clearAuthStorage } from '../utils/appSurface';
 
 const LoginSchema = Yup.object().shape({
   username: Yup.string().required('Please enter your email address'),
@@ -52,6 +53,7 @@ export default function Login({ onLogin }) {
       !window.location.hostname.startsWith('crm.') &&
       !window.location.hostname.includes('localhost')
     ) {
+      clearAuthStorage();
       window.location.href = `https://crm.cenvora.co.in/auth/handoff?code=${encodeURIComponent(data.handoff_code)}`;
       return true;
     }
