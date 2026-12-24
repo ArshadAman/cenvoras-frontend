@@ -95,6 +95,7 @@ export async function switchPortalSurface(targetSurface, navigate) {
       return res.data;
     }
     const baseUrl = getSurfaceBaseUrl(targetSurface);
+    clearAuthStorage();
     window.location.href = `${baseUrl}/auth/handoff?code=${encodeURIComponent(handoffCode)}&surface=${encodeURIComponent(targetSurface)}`;
   }
   return res.data;

@@ -130,7 +130,17 @@ import MilestoneCelebrationListener from './components/motion/MilestoneCelebrati
 import { ToastContainer } from 'react-toastify'
 import 'react-toastify/dist/ReactToastify.css'
 
-const getToken = () => !!localStorage.getItem('token')
+const getToken = () => {
+  if (typeof window !== 'undefined') {
+    const params = new URLSearchParams(window.location.search || '');
+    if (params.get('logged_out') === '1') {
+      clearAuthStorage();
+      window.history.replaceState({}, '', window.location.pathname);
+      return false;
+    }
+  }
+  return !!localStorage.getItem('token');
+};
 
 const RoleBasedRedirect = () => {
   const role = localStorage.getItem('role');

@@ -11,6 +11,7 @@ import AuthPrismCanvas from '../components/3d/AuthPrismCanvas';
 import BrandLogo from '../components/common/BrandLogo';
 import CenvyMascot from '../components/motion/CenvyMascot';
 import { yupGstinOptional } from '../utils/gstin';
+import { clearAuthStorage } from '../utils/appSurface';
 
 const selectStyles = {
   control: (provided, state) => ({
@@ -171,6 +172,7 @@ export default function Signup() {
           !window.location.hostname.startsWith('crm.') &&
           !window.location.hostname.includes('localhost')
         ) {
+          clearAuthStorage();
           window.location.href = `https://crm.cenvora.co.in/auth/handoff?code=${encodeURIComponent(res.data.handoff_code)}`;
           return;
         }
