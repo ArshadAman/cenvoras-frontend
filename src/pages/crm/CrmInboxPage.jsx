@@ -125,19 +125,21 @@ export default function CrmInboxPage() {
     setSyncing(true);
     let total = 0;
     try {
+      let showedDetail = false;
       for (const ch of syncable) {
         try {
           const res = await crmApi.syncInboxChannel(ch.id);
           total += res?.synced || 0;
-          if (res?.status === 'webhook_only') {
-            toast.info(res.detail);
+          if (res?.status === 'webhook_only' || (res?.synced === 0 && res?.detail)) {
+            toast.info(res.detail, { autoClose: 10000 });
+            showedDetail = true;
           }
         } catch (err) {
           toast.error(`${ch.name}: ${err?.response?.data?.detail || 'Sync failed'}`);
         }
       }
       if (total > 0) toast.success(`Synced ${total} message(s)!`);
-      else toast.info('Sync complete — no new messages found.');
+      else if (!showedDetail) toast.info('Sync complete — no new messages found.');
       queryClient.invalidateQueries({ queryKey: ['crm', 'inbox-conversations'] });
     } finally {
       setSyncing(false);
