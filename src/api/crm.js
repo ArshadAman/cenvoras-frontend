@@ -244,6 +244,7 @@ export const crmApi = {
   // Layer 2: Unified Inbox & Helpdesk
   listInboxChannels: () => api.get('/crm/inbox/channels/').then((r) => r.data),
   createInboxChannel: (data) => api.post('/crm/inbox/channels/', data).then((r) => r.data),
+  syncInboxChannel: (id) => api.post(`/crm/inbox/channels/${id}/sync/`).then((r) => r.data),
   deleteInboxChannel: (id) => api.delete(`/crm/inbox/channels/${id}/`),
   listConversations: (params) => api.get('/crm/inbox/conversations/', { params }).then((r) => r.data),
   getConversation: (id) => api.get(`/crm/inbox/conversations/${id}/`).then((r) => r.data),

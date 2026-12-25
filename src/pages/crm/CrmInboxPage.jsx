@@ -56,6 +56,7 @@ export default function CrmInboxPage() {
   const [showManualMeta, setShowManualMeta] = useState(false);
   const [creatingChannel, setCreatingChannel] = useState(false);
   const [oauthLoading, setOauthLoading] = useState(false);
+  const [syncing, setSyncing] = useState(false);
 
   const listQuery = useQuery({
     queryKey: ['crm', 'inbox-conversations', channel],
@@ -111,6 +112,34 @@ export default function CrmInboxPage() {
   const copyText = (text, label = 'Copied') => {
     navigator.clipboard?.writeText(text);
     toast.success(`${label} copied`);
+  };
+
+  const handleSyncAll = async () => {
+    const syncable = connectedChannels.filter((c) => ['messenger', 'instagram', 'whatsapp'].includes(c.channel));
+    if (syncable.length === 0) {
+      toast.info('Connect Messenger, Instagram, or WhatsApp first.');
+      return;
+    }
+    setSyncing(true);
+    let total = 0;
+    try {
+      for (const ch of syncable) {
+        try {
+          const res = await crmApi.syncInboxChannel(ch.id);
+          total += res?.synced || 0;
+          if (res?.status === 'webhook_only') {
+            toast.info(res.detail);
+          }
+        } catch (err) {
+          toast.error(`${ch.name}: ${err?.response?.data?.detail || 'Sync failed'}`);
+        }
+      }
+      if (total > 0) toast.success(`Synced ${total} message(s)!`);
+      else toast.info('Sync complete — no new messages found.');
+      queryClient.invalidateQueries({ queryKey: ['crm', 'inbox-conversations'] });
+    } finally {
+      setSyncing(false);
+    }
   };
 
   const handleDeleteChannel = async (id) => {
@@ -233,17 +262,29 @@ export default function CrmInboxPage() {
             Email, WhatsApp Cloud API, Instagram/Messenger DMs, and Live Chat in one thread list.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setView(view === 'inbox' ? 'channels' : 'inbox');
-            resetWizard();
-          }}
-          className="btn-secondary !text-xs px-4 min-h-[40px] inline-flex items-center gap-1.5 self-start sm:self-auto"
-        >
-          <Cog6ToothIcon className="w-4 h-4" />
-          <span>{view === 'inbox' ? `Connect Channels (${connectedChannels.length})` : 'Back to Inbox'}</span>
-        </button>
+        <div className="flex flex-wrap gap-2 self-start sm:self-auto">
+          {view === 'inbox' && connectedChannels.length > 0 && (
+            <button
+              type="button"
+              disabled={syncing}
+              onClick={handleSyncAll}
+              className="btn-primary !text-xs px-4 min-h-[40px]"
+            >
+              {syncing ? 'Syncing...' : 'Sync Messages'}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setView(view === 'inbox' ? 'channels' : 'inbox');
+              resetWizard();
+            }}
+            className="btn-secondary !text-xs px-4 min-h-[40px] inline-flex items-center gap-1.5"
+          >
+            <Cog6ToothIcon className="w-4 h-4" />
+            <span>{view === 'inbox' ? `Connect Channels (${connectedChannels.length})` : 'Back to Inbox'}</span>
+          </button>
+        </div>
       </div>
 
       {view === 'channels' ? (
@@ -570,14 +611,29 @@ export default function CrmInboxPage() {
               ))}
               {conversations.length === 0 && (
                 <div className="p-6 text-xs text-[var(--text-muted)] space-y-3">
-                  <div>No conversations yet.</div>
-                  <button
-                    type="button"
-                    onClick={() => setView('channels')}
-                    className="btn-primary !text-xs px-4 min-h-[38px]"
-                  >
-                    Connect your first channel
-                  </button>
+                  <div>
+                    {connectedChannels.length === 0
+                      ? 'No conversations yet.'
+                      : 'No messages yet. Click Sync Messages to pull existing chats, or wait for new incoming messages.'}
+                  </div>
+                  {connectedChannels.length === 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setView('channels')}
+                      className="btn-primary !text-xs px-4 min-h-[38px]"
+                    >
+                      Connect your first channel
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={syncing}
+                      onClick={handleSyncAll}
+                      className="btn-primary !text-xs px-4 min-h-[38px]"
+                    >
+                      {syncing ? 'Syncing...' : 'Sync Messages'}
+                    </button>
+                  )}
                 </div>
               )}
             </div>
