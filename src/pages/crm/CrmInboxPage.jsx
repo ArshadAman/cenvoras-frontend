@@ -4,10 +4,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
 import {
   ArrowLeftIcon,
+  ArrowPathIcon,
   CheckCircleIcon,
   ClipboardDocumentIcon,
   Cog6ToothIcon,
   EnvelopeIcon,
+  ExclamationTriangleIcon,
   ChatBubbleLeftRightIcon,
   GlobeAltIcon,
   QuestionMarkCircleIcon,
@@ -168,10 +170,11 @@ export default function CrmInboxPage() {
     setSmtpPort(EMAIL_PRESETS[key].port);
   };
 
-  const startMetaOAuth = async () => {
+  const startMetaOAuth = async (targetChannel) => {
+    const ch = typeof targetChannel === 'string' && targetChannel ? targetChannel : (wizardChannel || 'messenger');
     setOauthLoading(true);
     try {
-      const res = await crmApi.getMetaAuthUrl({ purpose: 'inbox', channel: wizardChannel || 'messenger' });
+      const res = await crmApi.getMetaAuthUrl({ purpose: 'inbox', channel: ch });
       if (res?.auth_url) {
         window.location.href = res.auth_url;
         return;
@@ -508,6 +511,18 @@ export default function CrmInboxPage() {
                       <span className="px-2.5 py-1 rounded-full text-[10px] font-mono uppercase bg-emerald-500/10 text-emerald-600">
                         {ch.is_active ? 'Active' : 'Paused'}
                       </span>
+                      {(ch.channel === 'messenger' || ch.channel === 'instagram' || ch.channel === 'whatsapp') && (
+                        <button
+                          type="button"
+                          disabled={oauthLoading}
+                          onClick={() => startMetaOAuth(ch.channel)}
+                          className="btn-secondary !text-[11px] !px-2.5 !py-1 min-h-[30px] inline-flex items-center gap-1"
+                          title={`Reconnect ${ch.channel}`}
+                        >
+                          <ArrowPathIcon className="w-3.5 h-3.5" />
+                          <span>Reconnect</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleDeleteChannel(ch.id)}
@@ -534,10 +549,27 @@ export default function CrmInboxPage() {
                         </button>
                       </div>
                     </div>
+                  ) : ch.channel === 'instagram' && ch.has_credentials && !ch.config_json?.ig_account_id ? (
+                    <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-800 space-y-1">
+                      <div className="font-semibold flex items-center gap-2">
+                        <ExclamationTriangleIcon className="w-4 h-4 shrink-0" />
+                        <span>Instagram Business ID not linked yet</span>
+                      </div>
+                      <p className="text-[11px] opacity-90">
+                        Meta did not return an Instagram Business Account for Page ID {ch.identifier}. Confirm your Instagram is a Professional/Business account linked to this Facebook Page, then click <strong>Reconnect</strong>.
+                      </p>
+                    </div>
                   ) : (ch.channel === 'messenger' || ch.channel === 'instagram' || ch.channel === 'whatsapp') && ch.has_credentials ? (
-                    <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-700 font-semibold flex items-center gap-2">
+                    <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-700 font-semibold flex flex-wrap items-center gap-2">
                       <CheckCircleIcon className="w-4 h-4 shrink-0" />
-                      <span>Connected automatically — no webhook setup needed for your account.</span>
+                      <span>
+                        Connected automatically — no webhook setup needed for your account.
+                        {ch.channel === 'instagram' && ch.config_json?.ig_account_id && (
+                          <span className="font-mono font-normal ml-1">
+                            ({ch.config_json.ig_username ? `@${ch.config_json.ig_username} · ` : ''}IG ID: {ch.config_json.ig_account_id})
+                          </span>
+                        )}
+                      </span>
                     </div>
                   ) : (
                     <div className="p-3 rounded-xl bg-[var(--bg-primary)] space-y-1.5 text-xs">
